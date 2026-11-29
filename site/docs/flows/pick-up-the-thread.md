@@ -9,7 +9,7 @@ is somewhere. These bring it back to you, without you having to go looking.
 
 ## Where you were, every morning
 
-**On by default.** At seven your phone shows yesterday in one notification, and the whole of it
+**On by default.** At eight your phone shows yesterday in one notification, and the whole of it
 is in `workspace/ai/you-were-here.md`:
 
 - **The picture**: two or three sentences.
@@ -24,7 +24,7 @@ is in `workspace/ai/you-were-here.md`:
 
 Every claim links to the note it came from. Each day is kept, never rewritten, in
 `workspace/ai/you-were-here/<year>/<date>.md`. Without a model it still writes the parts built
-from your files. A day with nothing new sends nothing.
+from your files. A day with nothing waiting on you, or nothing new, sends nothing.
 
 ```bash
 ./existential.sh plugin off you_were_here     # if you'd rather not

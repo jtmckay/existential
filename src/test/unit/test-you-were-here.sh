@@ -12,6 +12,7 @@
 #   day 2   model up, feeds.md present: The picture and a feed reason appear; the
 #           checkbox ticked since day 1 is under Done; day 1's archive is unchanged
 #   day 3   a feed item shown on day 2 is not shown again
+#   day 4   nothing waiting on you: the note is written, nothing is pushed
 #   learn   Worth learning: no model, no section; the model's subject is looked up
 #           on (stubbed) Wikipedia; an article shown before or linked from a note
 #           is skipped
@@ -228,6 +229,13 @@ assert_lacks "an article already suggested is not suggested again" "$LEARN" "Dri
 assert_lacks "an article a note links to is skipped" "$LEARN" "wiki/Irrigation)"
 assert_has "...so the next one Wikipedia found is suggested" "$LEARN" "[Rain barrel](https://en.wikipedia.org/wiki/Rain_barrel)"
 assert_eq "the archive is per day" "3" "$(find "$W/ai/you-were-here" -name '*.md' | wc -l | tr -d ' ')"
+
+# ── day 4: nothing waiting on you, so no push however much else changed ───────
+rm "$W/.decree/attention/20260930T110000.000000Z-bbbbbb.md"
+before="$(pushes)"
+assert_eq "day 4 runs" "0" "$(run_digest 2026-10-04T07:00:00Z)"
+assert_has "...and writes the note" "$(section "$NOTE" "Waiting on you")" "Nothing is waiting on you."
+assert_eq "nothing waiting on you, so nothing is pushed" "$before" "$(pushes)"
 
 # ── wiring ────────────────────────────────────────────────────────────────────
 assert_eq "the cron template runs this machine" "you_were_here" \

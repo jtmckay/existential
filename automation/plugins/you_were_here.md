@@ -5,7 +5,7 @@ needs:
   - model
   - rss
 machine:
-  description: The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something changed.
+  description: The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something waits on you and changed.
   data:
     workspace: {type: string, default: /workspace}
     ntfy_topic: {type: string, default: digest}
@@ -38,7 +38,7 @@ scripts:
     # unreachable the digest is written and sent without them.
     #
     # Writes workspace/ai/you-were-here.md and ai/you-were-here/<YYYY>/<date>.md,
-    # and pushes through notify only when something changed since the last digest.
+    # and pushes through notify only when something is waiting on you and changed since the last digest.
     # automation-webhook's POST /you-were-here runs it on demand.
     set -euo pipefail
     # shellcheck source=../../lib/model.sh
@@ -89,7 +89,7 @@ x-exist-lib:
     //                      store; writes $DECREE_RUN_DIR/facts.json and prompt.txt
     //   digest.ts write    renders facts.json (+ model.json when the model answered) into
     //                      ai/you-were-here.md and today's archive, saves the store, and
-    //                      writes $DECREE_RUN_DIR/ntfy.md only when something changed
+    //                      writes $DECREE_RUN_DIR/ntfy.md only when something waits on you and changed
     //
     // Every section but The picture, One next thing, the feed reasons and Worth learning's
     // subject is built here, from files, so the digest works with no model at all. Links are
@@ -466,6 +466,10 @@ x-exist-lib:
       ])).digest("hex");
       writeAtomic(path.join(STORE, "state.json"), JSON.stringify({ ...f.next, fingerprint }, null, 2));
 
+      if (!f.waiting.length) {
+        console.log("write: nothing is waiting on you, so no push");
+        return;
+      }
       if (fingerprint === f.prev_fingerprint) {
         console.log("write: nothing changed since the last digest, so no push");
         return;
@@ -501,14 +505,14 @@ x-exist-endpoints:
 cron:
   you-were-here.md: |
     ---
-    cron: "0 7 * * *"
+    cron: "0 8 * * *"
     machine: you_were_here
     ---
 
     The morning "you were here" digest: what is waiting on you, what is holding steady,
     where you left off, written to workspace/ai/you-were-here.md (and that day's
     archive, ai/you-were-here/<YYYY>/<date>.md) and pushed through ntfy when something
-    changed since the last one.
+    is waiting on you and changed since the last one.
 
     On by default. Edit the active copy in
     volumes/workspace_data/.decree/machines/you_were_here/cron/ to change the time;
@@ -518,7 +522,7 @@ cron:
 ---
 # you_were_here
 
-The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something changed.
+The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something waits on you and changed.
 
 It needs, on the stack that installs it:
 

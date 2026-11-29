@@ -177,8 +177,8 @@ What it changes, in `src/generate-compose.ts`:
   enabled, then asked once.
 - **`EXIST_PUID` / `EXIST_PGID`**: the user and group every container runs as, so files in volumes
   stay yours. Detected from `id -u` / `id -g` on the first run.
-- **`EXIST_TZ`**: the time zone the decree daemons keep (`America/Denver`), so a `0 7 * * *` cron is
-  7am where you are, not in UTC. Filled in from this host the first run it is blank; edit it to change.
+- **`EXIST_TZ`**: the time zone the decree daemons keep (`America/Denver`), so a `0 8 * * *` cron is
+  8am where you are, not in UTC. Filled in from this host the first run it is blank; edit it to change.
 
 ## Hostnames, DNS and TLS
 
