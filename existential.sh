@@ -189,6 +189,18 @@ _core_bind() {
     return 0
 }
 
+# The zone the decree daemons run their crons in (EXIST_TZ): this host's, filled
+# in once when blank and never overwritten, since containers otherwise run UTC.
+_host_tz() {
+    local f="${SCRIPT_DIR}/.env.shared" tz
+    grep -q '^EXIST_TZ=.' "$f" && return 0
+    tz="${TZ:-$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*zoneinfo/||p')}"
+    [[ -n "$tz" ]] || return 0
+    if grep -q '^EXIST_TZ=' "$f"; then _sed_i "s|^EXIST_TZ=.*|EXIST_TZ=$tz|" "$f"
+    else printf 'EXIST_TZ=%s\n' "$tz" >> "$f"; fi
+    echo "Set EXIST_TZ=$tz (this host's time zone, for every cron)"
+}
+
 # ── Core over Tailscale ───────────────────────────────────────────────────────
 #
 # Core's two web apps need a certificate every device already trusts: the editor
@@ -1106,6 +1118,7 @@ _build() {
         return 0
     fi
     if _tailscale_serve_core; then _core_bind 127.0.0.1; else _core_bind 0.0.0.0; fi
+    _host_tz
     _start_on_boot
     _check_nas || exit 1
     echo ""

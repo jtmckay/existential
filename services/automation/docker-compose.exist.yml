@@ -24,6 +24,8 @@ services:
     # Nothing here may start DECREE_: decree strips every inherited DECREE_*
     # variable before it runs a script.
     environment:
+      # Crons fire on this host's clock, not UTC (EXIST_TZ, set by ./existential.sh).
+      - TZ=${EXIST_TZ:-}
       # whisperx-transcribe.ts reads it: 0 means no GPU, so it asks for CPU.
       - EXIST_VRAM_GB=${EXIST_VRAM_GB:-}
       # whisperx-transcribe.ts must send device/compute_type on every request —
