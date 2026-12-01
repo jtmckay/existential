@@ -5,14 +5,16 @@
 # is a file, and one local server that is both the feed and the model:
 #
 #   day 1   model unreachable: the attention item is under Waiting on you, the
-#           machine that succeeded under Holding steady, and the push has both;
+#           machine that succeeded under Holding steady; the push has only the first;
 #           Where you left off shows each session's last prompt, by project;
 #           no feeds.md, so no feeds section; the day's archive is written
 #   day 1   again with nothing changed: the note is refreshed, nothing is pushed
 #   day 2   model up, feeds.md present: The picture and a feed reason appear; the
-#           checkbox ticked since day 1 is under Done; day 1's archive is unchanged
+#           checkbox ticked since day 1 is under Done; day 1's archive is unchanged;
+#           the same item still waiting, so nothing is pushed
 #   day 3   a feed item shown on day 2 is not shown again
 #   day 4   nothing waiting on you: the note is written, nothing is pushed
+#   day 5   something to remember today (ai/remember.md): its section, and a push
 #   learn   Worth learning: no model, no section; the model's subject is looked up
 #           on (stubbed) Wikipedia; an article shown before or linked from a note
 #           is skipped
@@ -167,9 +169,10 @@ assert_lacks "no model, no Worth learning" "$(cat "$NOTE")" "## Worth learning"
 assert_eq "one push" "1" "$(pushes)"
 PUSH="$(cat "${TMP}/pushes/1")"
 assert_has "the push carries the attention item" "$PUSH" "**gmail** is failed in fetch"
-assert_has "the push carries the steady machine" "$PUSH" "**newsletter**: last run succeeded"
-assert_has "the push ends with the note" "$PUSH" "Full digest: workspace/ai/you-were-here.md"
-assert_lacks "the push leaves out Everything else" "$PUSH" "Everything else"
+assert_lacks "the push leaves out Holding steady" "$PUSH" "Holding steady"
+assert_lacks "...and Everything else" "$PUSH" "Everything else"
+assert_lacks "...and where the note is" "$PUSH" "you-were-here.md"
+assert_has "the push shows link text, not paths" "$PUSH" "(details)"
 assert_has "the push goes to notify" "$(cat "${TMP}/pushes/1.args")" "emit --machine notify --param ntfy_topic=exist"
 assert_eq "the day's archive is written" "yes" "$([[ -f "$DAY1" ]] && echo yes)"
 assert_has "the archive has a Done section" "$(cat "$DAY1")" "## Done"
@@ -204,11 +207,7 @@ assert_eq "three items shown" "3" "$(grep -c '^- ' <<<"$FEEDS")"
 LEARN="$(section "$NOTE" "Worth learning")"
 assert_has "Worth learning links the article Wikipedia found for the model's subject" "$LEARN" "[Drip irrigation](https://en.wikipedia.org/wiki/Drip_irrigation): About Drip irrigation."
 assert_has "...and says what it is for" "$LEARN" "For what you've been looking into: drip irrigation."
-assert_eq "day 2 is pushed" "2" "$(pushes)"
-assert_has "the push starts with The picture" "$(head -n1 "${TMP}/pushes/2")" "## The picture"
-assert_lacks "the push leaves out Worth learning" "$(cat "${TMP}/pushes/2")" "Worth learning"
-assert_has "the push shows link text, not paths" "$(cat "${TMP}/pushes/2")" "The garden is moving;"
-assert_has "with a tailnet name, the push links to code-server there" "$(cat "${TMP}/pushes/2")" "Full digest: ai/you-were-here.md, in https://box.tail1234.ts.net"
+assert_eq "the same thing waiting on you is not pushed again, however much else changed" "1" "$(pushes)"
 assert_has "the ticked checkbox is under Done" "$(section "$DAY2" "Done")" "Ticked: compost delivery"
 assert_has "what you worked on today is under Done, with its source" "$(section "$DAY2" "Done")" "Worked on **shed**: 1 prompt via opencode"
 assert_has "feeds.md is a new note under Done" "$(section "$DAY2" "Done")" "New note: [notes/feeds.md]"
@@ -236,6 +235,15 @@ before="$(pushes)"
 assert_eq "day 4 runs" "0" "$(run_digest 2026-10-04T07:00:00Z)"
 assert_has "...and writes the note" "$(section "$NOTE" "Waiting on you")" "Nothing is waiting on you."
 assert_eq "nothing waiting on you, so nothing is pushed" "$before" "$(pushes)"
+
+# ── day 5: something to remember today is pushed, nothing waiting or not ──────
+printf -- '---\ndate: 2026-10-05\n---\n\n- the shed key is under the blue pot\n' > "$W/ai/remember.md"
+assert_eq "day 5 runs" "0" "$(run_digest 2026-10-05T07:00:00Z)"
+assert_has "Remember shows today's bullet" "$(section "$NOTE" "Remember")" "- the shed key is under the blue pot"
+assert_eq "something to remember, so it is pushed" "$((before + 1))" "$(pushes)"
+assert_has "...with the Remember section" "$(cat "${TMP}/pushes/$((before + 1))")" "the shed key is under the blue pot"
+assert_eq "a day it is not due, ai/remember.md from an earlier day shows nothing" "0" "$(run_digest 2026-10-06T07:00:00Z)"
+assert_lacks "...no Remember section" "$(cat "$NOTE")" "## Remember"
 
 # ── wiring ────────────────────────────────────────────────────────────────────
 assert_eq "the cron template runs this machine" "you_were_here" \

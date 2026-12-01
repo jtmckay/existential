@@ -124,7 +124,7 @@ the commands shown; Enter runs them:
 
 ```
   Missing here: decree yq tmux alloy. Install now? This runs:
-       curl -fsSL https://github.com/jtmckay/decree/releases/download/v0.6.1/install.sh | sh -s -- v0.6.1
+       curl -fsSL https://github.com/jtmckay/decree/releases/download/v0.6.2/install.sh | sh -s -- v0.6.2
        mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/yq https://github.com/mikefarah/yq/…
        sudo apt-get install -y tmux
        …
@@ -242,6 +242,8 @@ The `report_host` plugin sends one push to Loki every 5 minutes, labelled `job="
 
 A container in the last day's reports that is missing from the last 10 minutes', on a host still
 reporting, sends one ntfy notification on the `host` topic: Grafana's `container stopped` alert, on the controller.
+A host in the last day's reports with none in the last 15 minutes sends one too, `host stopped reporting`:
+it is down, off the network, or its host daemon stopped.
 
 Each report also makes sure alloy is shipping this host's decree runs to that Loki, in a tmux
 session, `reporting-alloy` (`tmux attach -t reporting-alloy` shows it): every step of every run

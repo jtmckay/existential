@@ -5,12 +5,10 @@ needs:
   - model
   - rss
 machine:
-  description: The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something waits on you and changed.
+  description: The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something new waits on you or there is something to remember.
   data:
     workspace: {type: string, default: /workspace}
     ntfy_topic: {type: string, default: digest}
-    # The last line of the push. Blank: the note in code-server on EXIST_TAILNET_NAME. A URL to it (Nextcloud, Obsidian) works too.
-    note_link: {type: string, default: ""}
     # Worth learning's Wikipedia edition (en, de, fr…). Blank: no Worth learning, and nothing is sent to Wikipedia.
     wikipedia: {type: string, default: en}
   state_files:
@@ -114,7 +112,6 @@ x-exist-lib:
     const pad = (n: number) => String(n).padStart(2, "0");
     const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const TODAY = day(NOW);
-    const NTFY_LIMIT = 4096; // bytes; ntfy turns a longer message into an attachment
 
     interface State {
       last_at: string | null;      // the last digest
@@ -297,6 +294,10 @@ x-exist-lib:
       const facts = {
         now: NOW.toISOString(), today: TODAY, window_from: from, prev_fingerprint: prev?.fingerprint ?? "",
         waiting,
+        // The remember plugin's bullets, when it wrote them today (ai/remember.md).
+        remember: frontmatter(read(path.join(WS, "ai", "remember.md"))).date === TODAY
+          ? read(path.join(WS, "ai", "remember.md")).split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2))
+          : [],
         steady, schedules,
         threads: threads(caps),
         decisions: decisionNotes.filter((n) => n.mtime > from).map((n) => ({ path: n.path, title: n.title })),
@@ -340,6 +341,7 @@ x-exist-lib:
     const loadFacts = () => JSON.parse(read(path.join(RUN, "facts.json"))) as {
       today: string; prev_fingerprint: string;
       waiting: { machine: string; status: string; state: string; since: string; path: string }[];
+      remember: string[];
       steady: { machine: string; path: string }[];
       schedules: { name: string; cron: string; machine: string; path: string }[];
       threads: { project: string; count: number; sessions: { text: string; file: string }[] }[];
@@ -411,6 +413,7 @@ x-exist-lib:
       return {
         picture: m.picture?.trim() ? `## The picture\n\n${m.picture.trim()}` : "",
         waiting: `## Waiting on you\n\n${list(waiting, "Nothing is waiting on you.")}`,
+        remember: f.remember?.length ? `## Remember\n\n${list(f.remember, "")}` : "",
         next: m.next?.trim() ? `## One next thing\n\n${m.next.trim()}` : "",
         steady: `## Holding steady\n\n${list(steady, "Nothing has run yet.")}`,
         leftOff: `## Where you left off\n\n${list(f.threads.map((t) => `**${md(t.project)}**: ${t.count} prompt${t.count === 1 ? "" : "s"}${t.sessions.map((s) => `\n  - last: "${md(s.text)}" ([capture](${s.file}))`).join("")}`), "Nothing captured since the last digest.")}`,
@@ -449,7 +452,7 @@ x-exist-lib:
       try { l = JSON.parse(read(path.join(RUN, "learn.json")) || "null"); } catch { l = null; }
       const s = sections(f, m, l);
       const head = `# You were here, ${f.today}`;
-      const body = [s.picture, s.waiting, s.next, s.steady, s.leftOff, s.feeds, s.learn, s.rest].filter(Boolean).join("\n\n");
+      const body = [s.picture, s.waiting, s.remember, s.next, s.steady, s.leftOff, s.feeds, s.learn, s.rest].filter(Boolean).join("\n\n");
 
       writeAtomic(path.join(WS, "ai", "you-were-here.md"), rebase(`${head}\n\n${body}\n`, "../"));
       const archive = path.join(WS, "ai", "you-were-here", f.today.slice(0, 4), `${f.today}.md`);
@@ -459,34 +462,24 @@ x-exist-lib:
       fs.mkdirSync(STORE, { recursive: true });
       if (f.feeds?.length) fs.appendFileSync(path.join(STORE, "feeds-shown.tsv"), f.feeds.map((i) => `${i.link}\t${f.today}\n`).join(""));
       if (l) fs.appendFileSync(path.join(STORE, "learn-shown.tsv"), `${l.url}\t${f.today}\n`);
-      // Only what the data says, never the model's prose or a run id, decides "changed".
-      const fingerprint = crypto.createHash("sha256").update(JSON.stringify([
-        f.waiting.map((w) => [w.path, w.status, w.state]), f.steady.map((x) => x.machine), f.schedules,
-        f.threads.map((t) => [t.project, t.count, t.sessions.map((s) => s.text)]), f.decisions, f.candidates, f.notes, f.feeds?.map((i) => i.link) ?? null, l?.url ?? null,
-      ])).digest("hex");
+      // What is waiting on you, nothing else, decides "changed".
+      const fingerprint = crypto.createHash("sha256").update(JSON.stringify(
+        f.waiting.map((w) => [w.path, w.status, w.state]))).digest("hex");
       writeAtomic(path.join(STORE, "state.json"), JSON.stringify({ ...f.next, fingerprint }, null, 2));
 
-      if (!f.waiting.length) {
+      // Something to remember today is pushed every day it is due.
+      if (!f.remember?.length && !f.waiting.length) {
         console.log("write: nothing is waiting on you, so no push");
         return;
       }
-      if (fingerprint === f.prev_fingerprint) {
+      if (!f.remember?.length && fingerprint === f.prev_fingerprint) {
         console.log("write: nothing changed since the last digest, so no push");
         return;
       }
-      // The push: The picture, Waiting on you, One next thing, Holding steady, then the
-      // note. Cut at a section boundary to stay under ntfy's limit.
-      // note_link wins; else code-server on the tailnet name Core is served on.
-      const tailnet = process.env.EXIST_TAILNET_NAME;
-      const link = process.env.DECREE_DATA_NOTE_LINK ||
-        (tailnet ? `ai/you-were-here.md, in https://${tailnet}` : "workspace/ai/you-were-here.md");
-      const footer = `Full digest: ${link}`;
-      let push = "";
-      for (const part of [s.picture, s.waiting, s.next, s.steady].filter(Boolean).map(plain)) {
-        if (Buffer.byteLength(`${push}${part}\n\n${footer}`) > NTFY_LIMIT) break;
-        push += `${part}\n\n`;
-      }
-      writeAtomic(path.join(RUN, "ntfy.md"), `${push}${footer}\n`);
+      // The push is only what needs you: Waiting on you, when something is, and Remember.
+      // The rest is in the note.
+      const push = [f.waiting.length ? s.waiting : "", s.remember].filter(Boolean).map(plain).join("\n\n");
+      writeAtomic(path.join(RUN, "ntfy.md"), `${push}\n`);
       console.log("write: ntfy.md ready");
     }
 
@@ -522,7 +515,7 @@ cron:
 ---
 # you_were_here
 
-The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something waits on you and changed.
+The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something new waits on you or there is something to remember.
 
 It needs, on the stack that installs it:
 

@@ -24,7 +24,7 @@ Dashboards for [Prometheus](./prometheus.md) metrics and [Loki](./loki.md) logs,
 | Decree Run Detail dashboard | `provisioning/dashboards/decree-run-detail.json` | One run's `events.jsonl` and script output, by run ID |
 | Hosts dashboard | `provisioning/dashboards/hosts.json` | Every host that reports: free disk space, CPU, RAM and VRAM, containers running, plugins and crons per project ([Controller and Workers](./controller-and-workers.md)) |
 | Notifications dashboard | `provisioning/dashboards/notifications.json` | Every notification the stack sent to ntfy: which topics, and what each said |
-| decree alerts | `provisioning/alerting/decree.yaml` | A failed run in `automation-backup` or a host's own project, a backup with no `done` run in 48h, or a container that stopped running on a host → one ntfy notification |
+| decree alerts | `provisioning/alerting/decree.yaml` | A failed run in `automation-backup` or a host's own project, a backup with no `done` run in 48h, a container that stopped running on a host, or a host that stopped reporting → one ntfy notification |
 
 Grafana re-reads the dashboards directory every 30 seconds, so a dashboard JSON edit lands without a restart. Datasource provisioning is applied at startup only — restart grafana after editing a datasource YAML.
 

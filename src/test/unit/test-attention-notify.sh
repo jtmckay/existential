@@ -2,7 +2,8 @@
 # test-attention-notify.sh — automation/lib/attention-notify.sh sends one ntfy
 # message per run that needs you (failed, or waiting on a person with no timeout), naming the
 # machine and the command that continues it; a later pass sends nothing new; a
-# failed `notify` run is never reported, so a broken ntfy cannot loop.
+# failed `notify` run is never reported, so a broken ntfy cannot loop; a
+# host notification names its host in its title.
 #
 # Real decree, the real notify machine and script, and a fake `curl` that records
 # each publish instead of sending it. Needs decree (the adhoc image has it).
@@ -109,6 +110,11 @@ check "a waiting run says it is waiting" "grep -qF 'Title: decree: ask is waitin
 check "a wait with a timeout ends without you, so it is not sent" "! grep -qF 'poll' '$TMP/published'"
 check "...and how to answer" "grep -qF 'docker exec automation decree reply ${ASK}.w1 yes' '$TMP/published'"
 
+
+# A host notification names the host it is about, in its title.
+echo "2 pinned images behind" | decree emit --machine notify --param ntfy_topic=host --param ntfy_title="Image updates available" >/dev/null
+EXIST_HOST_NAME=box decree daemon --once --quiet >/dev/null 2>&1
+check "a host notification's title names the host" "grep -qF 'Title: box: Image updates available' '$TMP/published'"
 # ntfy down: a new failure's notify run fails too, and that failure is not reported.
 touch "$TMP/ntfy-down"
 echo | decree emit --machine boom >/dev/null

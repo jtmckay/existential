@@ -45,7 +45,8 @@ UPDATE="${I}/.decree/machines/pull_existential/scripts/pull.sh"
 mkdir -p "${TMP}/bin"
 printf '#!/usr/bin/env bash\n[[ "$1" == --version || "$1" == info ]] && exit 0\necho "$*" >> "%s/docker"; cat >> "%s/told" 2>/dev/null || true\n' "$TMP" "$TMP" > "${TMP}/bin/docker"
 chmod +x "${TMP}/bin/docker"
-run() { (cd "${I}" && env PATH="${TMP}/bin:${PATH}" bash "$UPDATE") </dev/null > "${TMP}/log" 2>&1; echo $?; }
+mkdir -p "${TMP}/state"
+run() { (cd "${I}" && env PATH="${TMP}/bin:${PATH}" DECREE_STATE_DIR="${TMP}/state" bash "$UPDATE") </dev/null > "${TMP}/log" 2>&1; echo $?; }
 reset() { rm -f "${TMP}/existential-ran" "${TMP}/docker" "${TMP}/told" "${I}/docker-compose.yml"; }
 
 echo ""; echo "=== current ==="
@@ -78,6 +79,11 @@ assert_eq "an install with a commit of its own does not update" "1" "$(run)"
 assert_eq "...nothing changes" "$mine" "$(git -C "$I" rev-parse HEAD)"
 assert_eq "...nothing runs" "no" "$([[ -e "${TMP}/existential-ran" ]] && echo yes || echo no)"
 assert_has "...and you are told" "$(cat "${TMP}/docker" 2>/dev/null)" "ntfy_title=Update stopped"
+assert_has "...with git's reason, not its noise" "$(cat "${TMP}/told" 2>/dev/null)" "Not possible to fast-forward"
+assert_eq "...and no \"Aborting\"" "0" "$(grep -c '^Aborting' "${TMP}/told" 2>/dev/null || true)"
+reset
+assert_eq "the same failure again" "1" "$(run)"
+assert_eq "...is not told twice" "no" "$([[ -e "${TMP}/docker" ]] && echo yes || echo no)"
 
 echo ""; echo "=== update_ubuntu ==="
 # Its root half is compared with the installed copy, so a wrong path means "set it up again" every week.

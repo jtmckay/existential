@@ -35,17 +35,17 @@ scripts:
     # Not set up, or the repo's upgrade.sh changed since: a person runs setup again.
     if ! cmp -s "${lib}/upgrade.sh" "$root" || ! sudo -n -l "$root" >/dev/null 2>&1; then
         echo "update_ubuntu: set it up once, as root, then retry:  sudo bash ${lib}/setup.sh" >&2
-        tell "Ubuntu upgrade needs setup" "$(hostname): sudo bash ${lib}/setup.sh"
+        tell "Ubuntu upgrade needs setup" "Run once, as root, in ${repo}: sudo bash ${lib}/setup.sh"
         exit 1
     fi
     if ! out="$(sudo -n "$root" 2>&1)"; then
         printf '%s\n' "$out" >&2
-        tell "Ubuntu upgrade failed" "$(hostname): $(printf '%s\n' "$out" | tail -5)"
+        tell "Ubuntu upgrade failed" "$(printf '%s\n' "$out" | tail -5)"
         exit 1
     fi
     printf '%s\n' "$out"
     reboot="$(printf '%s\n' "$out" | grep '^reboot: ' || true)"
-    [[ -z "$reboot" ]] || tell "Ubuntu upgraded" "$(hostname) ${reboot}"
+    [[ -z "$reboot" ]] || tell "Ubuntu upgraded" "A reboot is ${reboot#reboot: }."
 x-exist-lib:
   update_ubuntu/upgrade.sh: |
     #!/usr/bin/env bash

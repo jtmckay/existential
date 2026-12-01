@@ -201,7 +201,7 @@ scripts:
             # v, not to nothing, so the set branch once emitted "high" + "ollama "
             # = "highollama". Plain variables first.
             _title=""
-            [ -n "$_broke" ] && _title="Stack: ${_broke% } stopped working"
+            [ -n "$_broke" ] && _title="${_broke% } stopped working"
             [ -n "$_fixed" ] && _title="${_title:+${_title} · }${_fixed% } recovered"
             if [ -n "$_broke" ]; then
                 _priority="high";    _tags="warning"

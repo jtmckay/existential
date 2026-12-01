@@ -29,6 +29,8 @@ services:
     environment:
       # Crons fire on this host's clock, not UTC (EXIST_TZ, set by ./existential.sh).
       - TZ=${EXIST_TZ:-}
+      # notify names this host in the title of every host notification.
+      - EXIST_HOST_NAME=${EXIST_HOST_NAME:-}
       # This daemon's own machines just need "is the service up" — they cannot
       # reach the routing stack the way a full check does. Triage also runs here
       # and explicitly clears this per test, because it DOES want the full check.

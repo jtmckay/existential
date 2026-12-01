@@ -349,7 +349,7 @@ from the repo root against the generated `docker-compose.yml`.
 
 ## Decree (Automations)
 
-decree **0.6** (0.6.1): the `/decree` skill covers decree itself, and `.claude/reference/decree.md`
+decree **0.6** (0.6.2): the `/decree` skill covers decree itself, and `.claude/reference/decree.md`
 covers how existential uses it. The rules worth keeping here:
 
 **Three decree projects, all installed from `automation/plugins/` by `x-exist-project` tag, not one per

@@ -34,7 +34,7 @@ scripts:
         $4 ~ /^→/ { printf "  • %s: %s → %s\n", $1, $2, $3 }
         $4 ~ /^✗/ { printf "  • %s: %s %s\n", $1, $2, $4 }')"
     [ -n "$behind" ] || exit 0
-    body="$(hostname): $(printf '%s\n' "$behind" | wc -l | tr -d ' ') pinned image(s) behind
+    body="$(printf '%s\n' "$behind" | wc -l | tr -d ' ') pinned image(s) behind
     ${behind}
 
     Apply: ./existential.sh run check-versions --update

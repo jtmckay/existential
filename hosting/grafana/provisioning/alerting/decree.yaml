@@ -1,4 +1,4 @@
-# Two alerts on decree runs, and one on containers (at the end), each one ntfy notification:
+# Two alerts on decree runs, one on containers and one on hosts (at the end), each one ntfy notification:
 # - a run that ended in `failed`, in automation-backup or a host's own project.
 #   The `automation` daemon reports its own failed and waiting runs, with the
 #   command that continues each (automation/lib/attention-notify.sh), so it is
@@ -11,10 +11,21 @@
 # (automation/plugins/report_host.md). These alerts query that.
 # ntfy has no Grafana integration, so the contact point is a plain webhook and
 # ntfy's own message templating (tpl=1) renders Grafana's JSON: t and m are the
-# URL-encoded templates {{.title}} and {{.message}}. It authenticates as the
+# URL-encoded templates {{.title}} and {{.message}}, which the webhook's own title
+# and message settings fill from the ntfy.* templates below: "<host>: <summary>"
+# and each alert's description, not Grafana's labels, values and links. It authenticates as the
 # shared publisher, EXIST_NTFY_USER, like every other service. Grafana expands
-# $VAR in provisioning files, which is why the alert templates say $$labels.
+# $VAR in provisioning files, so the alert templates say .Labels, never $labels.
 apiVersion: 1
+
+# The host comes first, as in every host notification (notify puts it there too).
+templates:
+  - orgId: 1
+    name: ntfy
+    template: |
+      {{ define "ntfy.title" }}{{ with index .Alerts 0 }}{{ .Labels.host }}: {{ .Annotations.summary }}{{ end }}{{ if eq .Status "resolved" }}: resolved{{ end }}{{ end }}
+      {{ define "ntfy.message" }}{{ range .Alerts }}{{ if eq .Status "resolved" }}Resolved: {{ end }}{{ .Annotations.description }}
+      {{ end }}{{ end }}
 
 contactPoints:
   - orgId: 1
@@ -25,6 +36,8 @@ contactPoints:
         settings:
           url: ${NTFY_URL}/host?tpl=1&t=%7B%7B.title%7D%7D&m=%7B%7B.message%7D%7D
           httpMethod: POST
+          title: '{{ template "ntfy.title" . }}'
+          message: '{{ template "ntfy.message" . }}'
           username: ${NTFY_USER}
           password: ${NTFY_PASSWORD}
   # The same ntfy, for news that needs no all-clear: one push, never a resolved one.
@@ -37,6 +50,8 @@ contactPoints:
         settings:
           url: ${NTFY_URL}/host?tpl=1&t=%7B%7B.title%7D%7D&m=%7B%7B.message%7D%7D
           httpMethod: POST
+          title: '{{ template "ntfy.title" . }}'
+          message: '{{ template "ntfy.message" . }}'
           username: ${NTFY_USER}
           password: ${NTFY_PASSWORD}
 
@@ -51,6 +66,11 @@ policies:
       - receiver: ntfy-once
         object_matchers: [["alertname", "=", "container stopped"]]
         group_by: [alertname, host, name]
+        repeat_interval: 25h
+      # A host that stopped reporting: one push, for at most a day (its window).
+      - receiver: ntfy-once
+        object_matchers: [["alertname", "=", "host stopped reporting"]]
+        group_by: [alertname, host]
         repeat_interval: 25h
 
 groups:
@@ -83,9 +103,9 @@ groups:
         for: 0s
         labels: { severity: warning }
         annotations:
-          summary: "decree: {{ $$labels.machine }} failed on {{ $$labels.host }}"
+          summary: "{{ .Labels.machine }} failed"
           description: >-
-            A {{ $$labels.machine }} run in {{ $$labels.project }} on {{ $$labels.host }}
+            A {{ .Labels.machine }} run in {{ .Labels.project }} on {{ .Labels.host }}
             ended in failed. Grafana's Decree Overview lists it under Failed runs,
             and opens its events and script output.
       - uid: decree-backup-not-run
@@ -114,9 +134,9 @@ groups:
         for: 0s
         labels: { severity: warning }
         annotations:
-          summary: "Backup {{ $$labels.machine }} has not succeeded in 48h"
+          summary: "backup {{ .Labels.machine }} has not succeeded in 48h"
           description: >-
-            No run of {{ $$labels.machine }} on {{ $$labels.host }} ended in done for
+            No run of {{ .Labels.machine }} on {{ .Labels.host }} ended in done for
             48h. `docker exec automation-backup decree status` lists its recent runs.
       # Each host's report lists its running containers every 5 minutes. One in the
       # last day's reports but not the last 10 minutes', on a host still reporting,
@@ -148,7 +168,41 @@ groups:
         for: 0s
         labels: { severity: warning }
         annotations:
-          summary: "{{ $$labels.name }} stopped on {{ $$labels.host }}"
+          summary: "{{ .Labels.name }} stopped"
           description: >-
-            {{ $$labels.name }} was running on {{ $$labels.host }} and is not any more.
-            `docker ps -a --filter name={{ $$labels.name }}` there says how it ended.
+            {{ .Labels.name }} was running on {{ .Labels.host }} and is not any more.
+            `docker ps -a --filter name={{ .Labels.name }}` there says how it ended.
+      # Every host reports every 5 minutes (report_host), its load line each time. One
+      # in the last day's reports but none in the last 15 minutes has stopped: it is
+      # down, off the network, or its host daemon is.
+      - uid: host-stopped-reporting
+        title: host stopped reporting
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 86400, to: 0 }
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                count by (host) (count_over_time({job="exist", kind="load"} [24h]))
+                unless count by (host) (count_over_time({job="exist", kind="load"} [15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning }
+        annotations:
+          summary: "stopped reporting"
+          description: >-
+            {{ .Labels.host }} sent its last report over 15 minutes ago. It is down,
+            off the network, or its host daemon stopped: `./existential.sh run host-daemon install`
+            there starts it again.

@@ -26,6 +26,8 @@ services:
     environment:
       # Crons fire on this host's clock, not UTC (EXIST_TZ, set by ./existential.sh).
       - TZ=${EXIST_TZ:-}
+      # notify names this host in the title of every host notification.
+      - EXIST_HOST_NAME=${EXIST_HOST_NAME:-}
       # whisperx-transcribe.ts reads it: 0 means no GPU, so it asks for CPU.
       - EXIST_VRAM_GB=${EXIST_VRAM_GB:-}
       # whisperx-transcribe.ts must send device/compute_type on every request —

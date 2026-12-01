@@ -3,7 +3,7 @@
 decree itself (messages, machines, scripts, plugins, `decree check`, `emit`, `install`,
 `status`) is the `/decree` skill (`.claude/skills/decree/`, the files `decree init` writes;
 copy them from a fresh `decree init` on a version bump, never hand-edit them). This file is
-only what existential adds on top. Every daemon runs decree **0.6.1**, pinned in
+only what existential adds on top. Every daemon runs decree **0.6.2**, pinned in
 `services/automation/decree/Dockerfile` (`DECREE_TAG`), which CI and a host's install steps
 read too, and the webhook image is decree-go-rest 0.6.0, which bundles decree 0.6.0 (there is no 0.6.1).
 

@@ -4,6 +4,8 @@ x-exist-topic: host
 x-exist-project: host
 machine:
   description: Follow this checkout's upstream - pull it fast-forward only, then run ./existential.sh, which installs every plugin you have on at its new version, then docker compose up -d.
+  state_files:
+    stopped.txt: The last "Update stopped" sent, so the same failure is told once, not every run.
   initial: pull
   states:
     pull:
@@ -32,11 +34,15 @@ scripts:
             --param ntfy_title="$1" --param ntfy_tags=arrows_counterclockwise >/dev/null 2>&1 || true
     }
     before="$(git rev-parse HEAD)"
-    git fetch --quiet
-    if ! out="$(git merge --ff-only '@{u}' 2>&1)"; then
-        tell "Update stopped" "$(hostname): $(printf '%s\n' "$out" | tail -3)"
+    stopped="${DECREE_STATE_DIR}/stopped.txt"
+    if ! out="$(git fetch --quiet 2>&1 && git merge --ff-only '@{u}' 2>&1)"; then
+        # git's reason, without its "Aborting" and "Updating a..b" noise; told once.
+        why="$(printf '%s\n' "$out" | grep -vE '^(Aborting|Updating [0-9a-f]+\.\.[0-9a-f]+)$' | sed 's/^fatal: //; s/^error: //' | head -8)"
+        [[ "$why" == "$(cat "$stopped" 2>/dev/null)" ]] || tell "Update stopped" "$why"
+        printf '%s\n' "$why" > "$stopped"
         echo "update: ${out}" >&2; exit 1
     fi
+    rm -f "$stopped"
     if [[ "$(git rev-parse HEAD)" == "$before" ]]; then echo "update: up to date"; exit 0; fi
     ./existential.sh </dev/null
     # A host with an engine but no services (a worker) has no docker-compose.yml.
@@ -48,7 +54,7 @@ scripts:
         # And the decree image's old build layers, which no prune of images reaches.
         $DOCKER_CMD builder prune -af >/dev/null 2>&1 || true
     fi
-    tell "Updated" "$(hostname) is at $(git log -1 --format='%h %s')."
+    tell "Updated" "Now at $(git log -1 --format='%h %s') ($(git log --oneline "${before}..HEAD" | wc -l | tr -d ' ') new)."
     echo "pull_existential: $(git log --oneline "${before}..HEAD" | wc -l) commits, now $(git log -1 --format=%h)"
 cron:
   pull_existential.md: |

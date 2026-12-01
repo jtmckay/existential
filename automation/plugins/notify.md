@@ -45,6 +45,14 @@ scripts:
     ntfy_priority="$(strip_crlf "$ntfy_priority")"
     ntfy_tags="$(strip_crlf "$ntfy_tags")"
 
+    # Which host it is about: every host notification, and every one relayed through
+    # the controller (any topic), carries this host's name in its title.
+    tailnet="${EXIST_TAILNET_NAME:-}"
+    host_name="${EXIST_HOST_NAME:-${tailnet%%.*}}"
+    if [[ -n "$host_name" ]] && [[ "$ntfy_topic" == host || "$ntfy_url" == */loki/api/v1/push ]]; then
+        ntfy_title="${host_name}${ntfy_title:+: $ntfy_title}"
+    fi
+
     # Strip YAML frontmatter and leading/trailing whitespace
     body=$(awk 'NR==1 && /^---$/{skip=1; next} skip && /^---$/{skip=0; next} !skip' "$DECREE_MESSAGE" | sed '/./,$!d' | sed -e :a -e '/^[[:space:]]*$/{ $d; N; ba; }')
 
@@ -60,7 +68,7 @@ scripts:
     if [[ "$ntfy_url" == */loki/api/v1/push ]]; then
         line="$(jq -nc --arg topic "$ntfy_topic" --arg title "$ntfy_title" --arg priority "$ntfy_priority" \
             --arg tags "$ntfy_tags" --arg body "$body" '{topic: $topic, title: $title, priority: $priority, tags: $tags, body: $body}')"
-        jq -nc --arg host "${EXIST_TAILNET_NAME:-automation}" --arg ts "$(date +%s%N)" --arg line "$line" \
+        jq -nc --arg host "${host_name:-automation}" --arg ts "$(date +%s%N)" --arg line "$line" \
             '{streams: [{stream: {job: "exist", kind: "notify", host: $host}, values: [[$ts, $line]]}]}' |
             curl -fsS --max-time 20 -H 'Content-Type: application/json' -H "Authorization: Bearer ${EXIST_FLEET_SECRET:-}" \
                 --data-binary @- "$ntfy_url" || {

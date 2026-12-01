@@ -189,6 +189,15 @@ _core_bind() {
     return 0
 }
 
+# This host's short name (EXIST_HOST_NAME), the name report_host gives it too: notify
+# puts it in the title of every host notification. Set every run, so a rename follows.
+_host_name() {
+    local f="${SCRIPT_DIR}/.env.shared" n
+    n="$(hostname -s 2>/dev/null || hostname)"
+    if grep -q '^EXIST_HOST_NAME=' "$f"; then _sed_i "s|^EXIST_HOST_NAME=.*|EXIST_HOST_NAME=$n|" "$f"
+    else printf 'EXIST_HOST_NAME=%s\n' "$n" >> "$f"; fi
+}
+
 # The zone the decree daemons run their crons in (EXIST_TZ): this host's, filled
 # in once when blank and never overwritten, since containers otherwise run UTC.
 _host_tz() {
@@ -1119,6 +1128,7 @@ _build() {
     fi
     if _tailscale_serve_core; then _core_bind 127.0.0.1; else _core_bind 0.0.0.0; fi
     _host_tz
+    _host_name
     _start_on_boot
     _check_nas || exit 1
     echo ""
