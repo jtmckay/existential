@@ -41,12 +41,27 @@ host in the fleet has. `EXIST_MODEL_CHAT` blank means the first model the fleet 
 | Call | |
 |---|---|
 | `GET /v1/models` | Every model a GPU host offers now (its `lease_gpu` plugin reports them to the controller). |
+| `POST /v1/feedback` | One host's [feedback](#feedback), into the controller's Loki. |
 | `POST /v1/...` | Finds the host whose offer lists `model`, leases it (`fleet_use`, the same lib decree scripts use) and streams that host's answer back. |
 | No host offers the model | 404, saying so. |
 | The host would not lease it | 503, saying why. |
 
 Calls in a burst share one lease, given back 5 seconds after the last (`FLEET_IDLE`). Decree
 scripts on the controller lease the same way, so they wait their turn with your editor.
+
+## Feedback
+
+A host, or an agent working on one, tells the controller what the stack should change:
+
+```bash
+curl -fsS -H "Authorization: Bearer $EXIST_FLEET_SECRET" -H 'Content-Type: application/json' \
+  https://model-gateway.<controller's domain>/v1/feedback \
+  -d '{"host":"<this host>","component":"fleet lib","happened":"...","expected":"...","evidence":"..."}'
+```
+
+`host`, `component` and `happened` are required (64 KB in all); the answer is `202` with the
+item's id. It is text for a person, never run: the controller's `feedback` plugin collects it
+([It Looks After Itself](../flows/looks-after-itself.md#what-your-other-hosts-would-change)).
 
 ## Check it
 

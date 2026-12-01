@@ -8,6 +8,7 @@
 //
 //   GET  /v1/models   every model a GPU host offers now
 //   POST /v1/...      to the host serving body.model (blank: the first one offered)
+//   POST /v1/feedback    one host's feedback, into this host's Loki for the feedback plugin
 //   GET  /plugins/fleet_gpu.md   the fleet lib as a decree plugin, for a project of your own
 //   *    /loki/api/v1/{push,query_range,labels,status/buildinfo}   this host's Loki, for the
 //                     other hosts, as https://model-gateway.<domain> through Caddy (Loki has no login)
@@ -161,6 +162,35 @@ function toLoki(req: http.IncomingMessage, res: http.ServerResponse, url: string
   req.pipe(up);
 }
 
+// POST /v1/feedback: one item from a host, into this host's Loki ({job="exist", kind="feedback"}),
+// where the feedback plugin collects it for a person. Text only, and only these fields: it is
+// data a person reads, never anything this host runs.
+const FEEDBACK_FIELDS: Record<string, number> = { host: 63, component: 200, happened: 4000, expected: 4000, evidence: 16000 };
+async function feedback(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  let item: Record<string, unknown>;
+  try {
+    const raw = await body(req);
+    if (raw.length > 64 * 1024) return fail(res, 413, 'feedback is at most 64 KB');
+    item = JSON.parse(raw.toString() || '{}');
+  } catch { return fail(res, 400, 'the body is not JSON'); }
+  for (const [k, max] of Object.entries(FEEDBACK_FIELDS)) {
+    const v = item[k] ?? '';
+    if (typeof v !== 'string' || v.length > max) return fail(res, 400, `${k} is text of at most ${max} characters`);
+  }
+  for (const k of ['host', 'component', 'happened']) if (!String(item[k] ?? '').trim()) return fail(res, 400, `${k} is required`);
+  if (!/^[a-z0-9][a-z0-9.-]*$/i.test(String(item.host))) return fail(res, 400, 'host is a hostname');
+  const line = Object.fromEntries(Object.keys(FEEDBACK_FIELDS).filter(k => k !== 'host').map(k => [k, String(item[k] ?? '')]));
+  const ts = `${Date.now()}000000`;
+  const push = JSON.stringify({ streams: [{ stream: { job: 'exist', kind: 'feedback', host: String(item.host) }, values: [[ts, JSON.stringify(line)]] }] });
+  const up = http.request(`${LOKI}/loki/api/v1/push`, { method: 'POST', headers: { 'content-type': 'application/json' } }, upRes => {
+    upRes.resume();
+    if ((upRes.statusCode ?? 500) >= 300) return fail(res, 502, `loki: ${upRes.statusCode}`);
+    send(res, 202, { id: `${item.host}-${ts}` });
+  });
+  up.on('error', e => fail(res, 502, `loki: ${e.message}`));
+  up.end(push);
+}
+
 http.createServer(async (req, res) => {
   const path = (req.url ?? '/').split('?')[0];
   if (path === '/health') return send(res, 200, { ok: true });
@@ -174,6 +204,7 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/markdown' }); return res.end(md);
   }
   if (!path.startsWith('/v1/')) return fail(res, 404, 'not found: the API is under /v1');
+  if (req.method === 'POST' && path === '/v1/feedback') return feedback(req, res);
 
   const all = await offers();
   if (req.method === 'GET' && path === '/v1/models') {

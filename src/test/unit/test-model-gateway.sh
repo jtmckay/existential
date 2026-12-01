@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # test-model-gateway.sh — ai/model-gateway/gateway.ts, against a stub fleet lib, a stub GPU
-# host and a stub Loki: it keeps out a call without the fleet secret, fronts Loki behind it, lists what the fleet offers,
+# host and a stub Loki: it keeps out a call without the fleet secret, fronts Loki behind it, takes
+# feedback into it, lists what the fleet offers,
 # sends a call to the host whose offer lists its model under that host's lease (fleet_use,
 # then fleet_done once the answer is back), and says so when no host offers the model.
 set -euo pipefail
@@ -36,8 +37,11 @@ node "${TMP}/up.js" & PIDS+=($!)
 # This host's Loki: answers with the path and the key it was sent.
 cat > "${TMP}/loki.js" <<EOF
 require('http').createServer((req, res) => {
-  res.writeHead(200, {'content-type': 'application/json'});
-  res.end(JSON.stringify({path: req.url, auth: req.headers.authorization || ''}));
+  let b = ''; req.on('data', d => b += d).on('end', () => {
+    if (b) require('fs').writeFileSync('${TMP}/loki-body', b);
+    res.writeHead(200, {'content-type': 'application/json'});
+    res.end(JSON.stringify({path: req.url, auth: req.headers.authorization || ''}));
+  });
 }).listen(${LK});
 EOF
 node "${TMP}/loki.js" & PIDS+=($!)
@@ -92,6 +96,19 @@ assert_eq "no other Loki path is reachable" "404" \
 assert_eq "/ready is Loki's, with no key" "/ready" "$(curl -fsS "http://127.0.0.1:${GW}/ready" | jq -r .path)"
 
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
+
+# Feedback: one item into Loki as kind="feedback", labelled with the host that sent it.
+fb='{"host":"box","component":"fleet lib","happened":"offers unreachable","expected":"a clear error"}'
+assert_eq "feedback is behind the fleet secret" "401" \
+    "$(curl -s -o /dev/null -w '%{http_code}' -X POST -d "$fb" "http://127.0.0.1:${GW}/v1/feedback")"
+out="$(curl -s -w ' %{http_code}' "${auth[@]}" -X POST -d "$fb" "http://127.0.0.1:${GW}/v1/feedback")"
+assert_eq "feedback is taken, with an id" "202 box-" "${out##* } $(jq -r .id <<<"${out% *}" | cut -c1-4)"
+assert_eq "...into Loki as kind=feedback from its host" "feedback box" "$(jq -r '.streams[0].stream | "\(.kind) \(.host)"' "${TMP}/loki-body")"
+assert_eq "...its line the item, without the host" "offers unreachable null" "$(jq -r '.streams[0].values[0][1] | fromjson | "\(.happened) \(.host)"' "${TMP}/loki-body")"
+assert_eq "feedback without what happened is refused" "400" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST -d '{"host":"box","component":"x"}' "http://127.0.0.1:${GW}/v1/feedback")"
+assert_eq "...and a host that is no hostname" "400" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST -d '{"host":"a b","component":"x","happened":"y"}' "http://127.0.0.1:${GW}/v1/feedback")"
 
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed ==="

@@ -60,3 +60,13 @@ be started once.
   ([Ubuntu](../hosting/updates.md#ubuntu)).
 
 Without them, upgrading is `git pull && ./existential.sh && docker compose up -d`.
+
+## What your other hosts would change
+
+A host that runs into something the stack should do differently, on its own or in an agent's
+session there, can say so: it sends the controller one item through the
+[model gateway](../ai/model-gateway.md#feedback) (what broke, what was expected, the evidence).
+On the controller, `./existential.sh plugin on feedback` collects them each morning into
+`workspace/ai/feedback.md`, the same report from several hosts as one entry, and the morning
+digest says it is waiting on you. You run a Claude session on it by hand, review what it
+changed and commit it yourself, then answer `handled`. Nothing a host sends runs on its own.
