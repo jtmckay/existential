@@ -136,24 +136,25 @@ else
     bash "${_LIB}/capture/capture.sh" uninstall >/dev/null \
         || echo "[code-server] WARN: Claude Code capture hook not removed"
 fi
-# The add-ons' MCP servers, for both CLIs: search (ai/qmd) over the workspace and
-# the web through firecrawl, each when its add-on is on. Claude Code gets them at
-# user scope with their tools allowed without a prompt, plus the recall skill at
-# the workspace root, which says when and how to search; opencode gets them in its
-# config; the terminal gets a `search` command (ai/qmd/recall/search.sh). An
-# add-on turned off is removed on the next boot. Never fatal.
+# The add-ons' MCP servers, for both CLIs: search (ai/qmd) over the workspace, the
+# web through firecrawl and a browser (ai/mcp's Playwright), each when its add-on
+# is on. Claude Code gets them at user scope with their tools allowed without a
+# prompt, plus the recall skill at the workspace root, which says when and how to
+# search; opencode gets them in its config; the terminal gets a `search` command
+# (ai/qmd/recall/search.sh). An add-on turned off is removed on the next boot. Never fatal.
 _mcp='{}'
 [[ "${EXIST_IS_AI_QMD:-false}" == true ]] && _mcp="$(jq -c '. + {qmd: "http://qmd:8181/mcp"}' <<<"$_mcp")"
 [[ "${EXIST_IS_AI_FIRECRAWL:-false}" == true ]] && _mcp="$(jq -c '. + {firecrawl: "http://firecrawl-mcp:3003/mcp"}' <<<"$_mcp")"
+[[ "${EXIST_IS_AI_MCP:-false}" == true ]] && _mcp="$(jq -c '. + {playwright: "http://mcp-playwright:8931/mcp"}' <<<"$_mcp")"
 _claude_settings="${CLAUDE_CONFIG_DIR}/settings.json"
 {
     [[ -s "$_claude_settings" ]] || echo '{}' > "$_claude_settings"
-    for _name in qmd firecrawl; do
+    for _name in qmd firecrawl playwright; do
         claude mcp remove "$_name" --scope user >/dev/null 2>&1 || true
         _url="$(jq -r --arg n "$_name" '.[$n] // empty' <<<"$_mcp")"
         [[ -z "$_url" ]] || claude mcp add --transport http --scope user "$_name" "$_url" >/dev/null
     done
-    jq --argjson mcp "$_mcp" '.permissions.allow = (((.permissions.allow // []) - ["mcp__qmd", "mcp__firecrawl"]) + ($mcp | keys | map("mcp__" + .)))' \
+    jq --argjson mcp "$_mcp" '.permissions.allow = (((.permissions.allow // []) - ["mcp__qmd", "mcp__firecrawl", "mcp__playwright"]) + ($mcp | keys | map("mcp__" + .)))' \
         "$_claude_settings" > "$_claude_settings.tmp" && mv "$_claude_settings.tmp" "$_claude_settings"
     if [[ "${EXIST_IS_AI_QMD:-false}" == true ]]; then
         mkdir -p /workspace/.claude/skills/recall
@@ -162,7 +163,7 @@ _claude_settings="${CLAUDE_CONFIG_DIR}/settings.json"
     else
         rm -rf /workspace/.claude/skills/recall "$NPM_BIN/search"
     fi
-} || echo "[code-server] WARN: MCP servers (qmd, firecrawl) not wired into Claude Code"
+} || echo "[code-server] WARN: MCP servers (qmd, firecrawl, playwright) not wired into Claude Code"
 if [[ ! -f "${_LIB}/model.sh" ]]; then
     echo "[code-server] WARN: no model lib in the workspace (is automation on?), so opencode is not configured"
 else

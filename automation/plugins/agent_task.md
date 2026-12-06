@@ -121,15 +121,77 @@ scripts:
 
     echo "Wrote ${out}"
 
+    # --- Images from the pages it cites ----------------------------------------
+
+    # With Firecrawl here, the images in the articles the answer links to are saved
+    # beside it, in <name>-images/. One text call to the model, shown the task and each
+    # image's file name and alt text, picks those about the task and captions them. The picked
+    # ones close the report, under the page each came from, linked relative to it so a
+    # Markdown preview shows them; the rest follow under "Probably unrelated", or are
+    # deleted with AGENT_IMAGES_DROP=true.
+    _images=""
+    if [ -f .decree/lib/firecrawl.sh ]; then
+        # shellcheck source=/dev/null
+        source .decree/lib/firecrawl.sh
+        if firecrawl_on; then
+            _dir="${AGENT_OUTPUT_DIR}/${_name}-images"
+            _found="$(mktemp "${DECREE_RUN_DIR}/agent_task_images.XXXXXX")"
+            while IFS= read -r page; do
+                web_images "$page" "$_dir" | sed "s|^|${page}\t|" >> "$_found" || true
+            done < <({ grep -oE 'https://[^] )>"`]+' "$_raw" || true; } | sed 's/[.,;:]*$//' | awk '!seen[$0]++' | head -n "${AGENT_IMAGE_PAGES:-10}")
+
+            if [ -s "$_found" ]; then
+                # page \t path \t alt  →  "N | file | alt" for the model
+                _list="$(awk -F '\t' '{f = $2; sub(/.*\//, "", f); printf "%d | %s | %s\n", NR, f, $3}' "$_found")"
+                _picked="$(model_chat "You choose which images belong in a report. Reply only with lines of the form: number | caption of at most 12 words. List only images that show the subject of the task; leave out ads, people or products that are not the subject, and anything unrelated. Reply NONE if none fit." \
+                    "Task: ${prompt}"$'\n\nImages (number | file name | alt text):\n'"${_list}" 800 2>/dev/null)" || _picked=""
+                # No answer from the model: keep every image, uncaptioned, rather than lose them.
+                if [ -z "$_picked" ]; then
+                    _picked="$(awk '{print NR " | "}' "$_found")"
+                fi
+                _section="" _last="" _rest=""
+                _n=0
+                while IFS=$'\t' read -r page path _alt; do
+                    _n=$((_n + 1))
+                    _cap="$(awk -F '|' -v n="$_n" '$1 + 0 == n {sub(/^[^|]*\|[ ]*/, ""); print; exit}' <<<"$_picked")"
+                    if ! awk -F '|' -v n="$_n" '$1 + 0 == n {found = 1} END {exit !found}' <<<"$_picked"; then
+                        if [ "${AGENT_IMAGES_DROP:-false}" = true ]; then rm -f "$path"; else
+                            _rest+="![${_alt}](${_name}-images/${path##*/}) "$'\n'
+                        fi
+                        continue
+                    fi
+                    if [ "$page" != "$_last" ]; then
+                        _section+=$'\n'"### <${page}>"$'\n\n'; _last="$page"
+                    fi
+                    _section+="![${_cap}](${_name}-images/${path##*/})"$'\n'"${_cap:+*${_cap}*}"$'\n\n'
+                done < "$_found"
+                [ -z "$_section" ] || printf '\n## Images\n%s' "$_section" >> "$out"
+                [ -z "$_rest" ] || printf '\n## Probably unrelated\n\nThe model would delete these (AGENT_IMAGES_DROP=true does).\n\n%s' "$_rest" >> "$out"
+            fi
+            rm -f "$_found"
+            if [ -d "$_dir" ]; then
+                rmdir "$_dir" 2>/dev/null && echo "No images kept." ||
+                    { _images="$(find "$_dir" -type f | wc -l | tr -d ' ')"; echo "Kept ${_images} images in ${_dir}"; }
+            fi
+        fi
+    fi
+
     # --- Tell someone ----------------------------------------------------------
 
     if [ "$AGENT_NOTIFY" = "true" ]; then
-        decree emit --machine notify --param ntfy_topic=decree \
+        # Tapping the push opens the report in code-server: the tailnet name Core
+        # serves it on, else code-server.<domain> through Caddy.
+        _cs="${EXIST_TAILNET_NAME:-${EXIST_DOMAIN:+code-server.${EXIST_DOMAIN}}}"
+        _click=""
+        if [ -n "$_cs" ]; then
+            _click="https://${_cs}/?folder=/workspace&payload=$(jq -rn --arg f "vscode-remote:///workspace/ai/${_name}.md" '[["openFile", $f]] | tojson | @uri')"
+        fi
+        decree emit --machine notify --param ntfy_topic=decree --param ntfy_click="$_click" \
             --param ntfy_title="Agent task done — ${_name}" \
             --param ntfy_priority=default --param ntfy_tags=robot >/dev/null <<EOF
     ${FILE_MATCH_REASON:-${prompt}}
 
-    Written to workspace/ai/${_name}.md
+    Written to workspace/ai/${_name}.md${_images:+, with ${_images} images in ${_name}-images/}
     EOF
     fi
 state:

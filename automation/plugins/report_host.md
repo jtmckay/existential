@@ -225,7 +225,7 @@ x-exist-lib:
             while IFS= read -r e; do
                 if [[ -z "$(jq -r '.m.body // ""' <<<"$e")" ]]; then jq -r .ts <<<"$e" > "$cursor"; continue; fi
                 set -- -fsS --max-time 20 -u "$(env_get EXIST_NTFY_USER):$(env_get EXIST_NTFY_PASSWORD)"
-                for h in Title:title Priority:priority Tags:tags; do
+                for h in Title:title Priority:priority Tags:tags Click:click; do
                     v="$(jq -r --arg k "${h#*:}" '.m[$k] // ""' <<<"$e" | tr -d '\r\n')"
                     [[ -z "$v" ]] || set -- "$@" -H "${h%%:*}: $v"
                 done

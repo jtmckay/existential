@@ -94,9 +94,19 @@ scripts:
     source .decree/lib/fleet.sh
     comfy_base="http://comfyui:8188" rc=0
     if [ -z "$DECREE_DATA_API_URL" ]; then
-        fleet_use comfy || rc=$?
+        # An offer is a line in the controller's Loki: a slow or empty answer is asked again.
+        for _try in 1 2 3; do
+            rc=0; fleet_use comfy || rc=$?
+            { [ "$rc" -eq 3 ] && fleet_on && [ "$_try" -lt 3 ]; } || break
+            sleep 10
+        done
         if [ "$rc" -eq 0 ]; then comfy_base="$FLEET_URL"
-        elif [ "$rc" -ne 3 ]; then echo "Error: no host that offers comfy would lease it"; exit 1; fi
+        elif [ "$rc" -ne 3 ]; then echo "Error: no host that offers comfy would lease it"; exit 1
+        # No offer found: the local container, but only if there is one. Else ComfyUI on a
+        # GPU host would be reached without its lease, or nothing would answer at all.
+        elif ! getent hosts comfyui >/dev/null; then
+            echo "Error: no host offers comfy right now (asked the fleet), and this host runs no ComfyUI"; exit 1
+        fi
     fi
     trap 'fleet_done comfy' EXIT
     api_url="${DECREE_DATA_API_URL:-${comfy_base}/api/prompt}"

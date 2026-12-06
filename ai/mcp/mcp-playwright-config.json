@@ -1,0 +1,7 @@
+{
+  "browser": {
+    "launchOptions": {
+      "args": ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE *.*"]
+    }
+  }
+}

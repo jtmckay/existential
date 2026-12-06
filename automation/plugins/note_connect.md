@@ -4,7 +4,7 @@ x-exist-project: automation
 needs:
   - pi
 machine:
-  description: For each new or changed note, ask pi in a department that can search your notes (qmd) for one non-obvious connection to what you already know.
+  description: For each new or changed note, ask pi in a department that can search your notes (qmd) for a couple of clear connections and a couple of novel ones to what you already know.
   data:
     CONNECT_DEPARTMENT: {type: string, default: research}
     CONNECT_MIN_SCORE: {type: int, default: 7}
@@ -28,10 +28,10 @@ scripts:
     # note_connect — watch your knowledge base for connections to what you already know.
     #
     # Scans NOTES_DIR for notes that are new or changed since the last run, hands each one to a
-    # pi department that can search your notes (qmd), and asks for the single most interesting,
-    # non-obvious connection to something already there. Only a self-scored connection at or
-    # above CONNECT_MIN_SCORE is written down and sent to you — most notes do not have one
-    # waiting.
+    # pi department that can search your notes (qmd), and asks for at most two clear connections
+    # (the same problem, project or person; an earlier answer) and two novel ones (an insight
+    # from a link you would not have made). Only a self-scored connection at or above
+    # CONNECT_MIN_SCORE is kept, never the same pairing twice, and each note is one push at most.
     #
     # NOTES_DIR defaults to /workspace — the same tree qmd already indexes — precisely
     # so this needs nothing beyond qmd and the chat model to work.
@@ -138,25 +138,27 @@ scripts:
     changed_count=$(printf '%s\n' "$changed" | grep -c . || true)
     echo "${changed_count} new or changed note(s) of ${total} tracked."
 
-    SYSTEM="You are shown one personal note. Search the knowledge base available to you for the
-    single existing note or resource that connects to it in the most interesting, non-obvious way
-    — not the most similar one. A shared topic, project, or person is not enough on its own; the
-    connection has to produce an insight the author would not have made by just remembering this
-    note existed.
+    SYSTEM="You are shown one personal note. Search the knowledge base available to you for
+    existing notes it connects to in a way the author would want to know about, of two kinds:
 
-    Be strict. If searching turns up nothing better than a topical match, or nothing at all, say
-    so plainly — most notes do not have one of these waiting for them.
+    CLEAR: a direct link: the same problem, decision, project or person, or an earlier answer to
+    what this note is working on. Worth it because the author may have forgotten it exists.
+    NOVEL: a non-obvious link that produces an insight the author would not have made by just
+    remembering the other note existed.
 
-    Reply with exactly this shape, and nothing else:
+    At most two of each; fewer is better. A shared topic or keyword alone is not a connection.
+    Never list the note itself.
 
-    CONNECTION: <the vault path or title of the other note>
-    INSIGHT: <one or two sentences — what the connection is, and why it is worth noticing>
-    SCORE: <1-10, how genuinely interesting and non-obvious this is; 10 means the author would be
-    glad someone pointed it out>
+    Reply with one line per connection, exactly this shape, and nothing else:
 
-    or, if nothing clears the bar, reply with exactly:
+    CLEAR | <1-10: how glad the author would be to be told> | <vault path of the other note> | <one sentence: what connects them>
+    NOVEL | <1-10> | <vault path of the other note> | <one or two sentences: the insight>
+
+    or, if nothing is worth pointing out, reply with exactly:
 
     NONE"
+
+    trim() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; printf '%s' "${s%"${s##*[![:space:]]}"}"; }
 
     examined=0
     surfaced=0
@@ -197,11 +199,8 @@ scripts:
             continue
         fi
 
-        target="$(printf '%s\n' "$answer" | grep -m1 -i '^CONNECTION:' | sed 's/^[Cc][Oo][Nn][Nn][Ee][Cc][Tt][Ii][Oo][Nn]:[[:space:]]*//')"
-        insight="$(printf '%s\n' "$answer" | grep -m1 -i '^INSIGHT:' | sed 's/^[Ii][Nn][Ss][Ii][Gg][Hh][Tt]:[[:space:]]*//')"
-        score="$(printf '%s\n' "$answer" | grep -m1 -i '^SCORE:' | sed 's/[^0-9]*\([0-9][0-9]*\).*/\1/')"
-
-        if [ -z "$target" ] || [ -z "$score" ]; then
+        lines="$(printf '%s\n' "$answer" | grep -iE '^[[:space:]]*(CLEAR|NOVEL)[[:space:]]*\|' || true)"
+        if [ -z "$lines" ]; then
             echo "WARN: unparseable answer for ${rel} — leaving it unseen so the next run retries" >&2
             echo "  ${answer}" >&2
             awk -F'\t' -v h="$hash" -v r="$rel" '!($1 == h && $2 == r)' "$current" > "${current}.new" \
@@ -209,44 +208,68 @@ scripts:
             continue
         fi
 
-        if [ "$score" -lt "$CONNECT_MIN_SCORE" ]; then
-            echo "pass  ${rel} — found ${target} but scored ${score}/10, below CONNECT_MIN_SCORE (${CONNECT_MIN_SCORE})"
-            continue
-        fi
+        # Each kept connection: "<CLEAR|NOVEL>\t<score>\t<target>\t<insight>".
+        found=""
+        kept_clear=0
+        kept_novel=0
+        while IFS='|' read -r kind score target insight; do
+            kind="$(trim "$kind" | tr '[:lower:]' '[:upper:]')"
+            score="$(trim "$score" | sed 's/[^0-9].*//')"
+            target="$(trim "$target")"
+            target="${target#qmd://workspace/}"
+            insight="$(trim "$insight")"
+            [ -n "$score" ] && [ -n "$target" ] || continue
+            case "$target" in *"$rel") continue ;; esac
+            if [ "$kind" = CLEAR ] && [ "$kept_clear" -ge 2 ]; then continue; fi
+            if [ "$kind" = NOVEL ] && [ "$kept_novel" -ge 2 ]; then continue; fi
+            if [ "$score" -lt "$CONNECT_MIN_SCORE" ]; then
+                echo "pass  ${rel} — ${kind} ${target} scored ${score}/10, below CONNECT_MIN_SCORE (${CONNECT_MIN_SCORE})"
+                continue
+            fi
+            if [ "$CONNECT_LEDGER" = "true" ] && grep -qF -- "$(printf '%s\t%s' "$rel" "$target")" "$LEDGER"; then
+                echo "dup   ${rel} <-> ${target} — already surfaced"
+                deduped=$((deduped + 1))
+                continue
+            fi
+            echo "FOUND ${kind} ${rel} <-> ${target} (${score}/10) — ${insight}"
+            found+="${kind}"$'\t'"${score}"$'\t'"${target}"$'\t'"${insight}"$'\n'
+            if [ "$kind" = CLEAR ]; then kept_clear=$((kept_clear + 1)); else kept_novel=$((kept_novel + 1)); fi
+        done <<< "$lines"
 
-        if [ "$CONNECT_LEDGER" = "true" ] && grep -qF -- "$(printf '%s\t%s' "$rel" "$target")" "$LEDGER"; then
-            echo "dup   ${rel} <-> ${target} — already surfaced"
-            deduped=$((deduped + 1))
-            continue
-        fi
-
-        echo "FOUND ${rel} <-> ${target} (${score}/10) — ${insight}"
-
-        if [ "$CONNECT_DRY_RUN" = "true" ]; then
+        if [ -z "$found" ] || [ "$CONNECT_DRY_RUN" = "true" ]; then
             continue
         fi
 
         # Record before writing, so a crash mid-write cannot surface the same
         # pairing twice on the next run.
-        printf '%s\t%s\n' "$rel" "$target" >> "$LEDGER"
-        surfaced=$((surfaced + 1))
+        while IFS=$'\t' read -r _ _ target _; do
+            [ -n "$target" ] && printf '%s\t%s\n' "$rel" "$target" >> "$LEDGER"
+            surfaced=$((surfaced + 1))
+        done <<< "${found%$'\n'}"
 
         note_name="$(basename "$rel")"
         mkdir -p "$OUTPUT_DIR/$(dirname "$rel")"
         out_rel="${rel}.connection.md"
         out_local="${OUTPUT_DIR}/${out_rel}"
 
+        # "- **<target>**: <insight>" for each connection of one kind.
+        list() { awk -F'\t' -v k="$1" '$1 == k { printf "- **%s**: %s\n", $3, $4 }' <<< "$found"; }
+        clear_list="$(list CLEAR)"
+        novel_list="$(list NOVEL)"
+
         {
             printf -- '---\n'
             printf 'generated_by: note-connect\n'
             printf 'generated_at: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             printf 'source_note: %s\n' "$(jq -rn --arg v "$rel" '$v|@json')"
-            printf 'connected_to: %s\n' "$(jq -rn --arg v "$target" '$v|@json')"
-            printf 'score: %s\n' "$score"
+            printf 'connected_to:\n'
+            awk -F'\t' 'NF { print $3 }' <<< "$found" | while IFS= read -r t; do
+                printf '  - %s\n' "$(jq -rn --arg v "$t" '$v|@json')"
+            done
             printf -- '---\n\n'
-            printf '## A connection worth noticing\n\n'
-            printf '**%s** connects to **%s**:\n\n' "$note_name" "$target"
-            printf '%s\n' "$insight"
+            printf '# Connections: %s\n' "$note_name"
+            [ -n "$clear_list" ] && printf '\n## Clear\n\n%s\n' "$clear_list"
+            [ -n "$novel_list" ] && printf '\n## Novel\n\n%s\n' "$novel_list"
         } > "$out_local"
 
         echo "Wrote ${out_local}"
@@ -261,12 +284,8 @@ scripts:
         fi
 
         if [ "$CONNECT_NOTIFY" = "true" ]; then
-            decree emit --machine notify --param ntfy_topic=digest --param ntfy_title="Connection found — ${note_name}" \
-                --param ntfy_priority=default --param ntfy_tags=link >/dev/null << EOF
-    ${insight}
-
-    ${note_name} <-> ${target}
-    EOF
+            decree emit --machine notify --param ntfy_topic=digest --param ntfy_title="Connections — ${note_name}" \
+                --param ntfy_priority=default --param ntfy_tags=link >/dev/null <<< "$(printf '%s\n\n%s\n' "$clear_list" "$novel_list")"
         fi
     done <<< "$changed"
 
@@ -285,8 +304,8 @@ cron:
       # CONNECT_OUTPUT_RCLONE_DEST: "nextcloud:Notes"   # copy the writeup back beside the vault
     ---
 
-    Hourly scan of workspace/ (NOTES_DIR's default) for new or changed notes with a genuinely
-    interesting, non-obvious connection to something already in your knowledge base.
+    Hourly scan of workspace/ (NOTES_DIR's default) for new or changed notes that connect to
+    something already in your knowledge base: up to two clear connections and two novel ones.
 
     Different question than note_triage: not "is this worth acting on" but "does anything you
     already know connect to this". The search runs through pi in the `research`
@@ -313,7 +332,7 @@ cron:
 ---
 # note_connect
 
-For each new or changed note, ask pi in a department that can search your notes (qmd) for one non-obvious connection to what you already know.
+For each new or changed note, ask pi in a department that can search your notes (qmd) for a couple of clear connections and a couple of novel ones to what you already know.
 
 It needs, on the stack that installs it:
 

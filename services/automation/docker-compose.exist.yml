@@ -37,6 +37,8 @@ services:
       - NTFY_URL=${EXIST_NTFY_URL}
       # you_were_here links its push to code-server on this name.
       - EXIST_TAILNET_NAME=${EXIST_TAILNET_NAME:-}
+      # agent_task links its push to code-server.<domain> when there is no tailnet name.
+      - EXIST_DOMAIN=${EXIST_DOMAIN:-}
       # ntfy denies every publish by default, so notify.sh needs a credential.
       # These are created by ntfy's own entrypoint — nothing to run by hand.
       - NTFY_USER=${EXIST_NTFY_USER:-}

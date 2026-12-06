@@ -10,6 +10,7 @@ machine:
     ntfy_title: {type: string, default: ""}
     ntfy_priority: {type: string, default: ""}
     ntfy_tags: {type: string, default: ""}
+    ntfy_click: {type: string, default: ""}
   initial: send
   states:
     send:
@@ -37,6 +38,7 @@ scripts:
     ntfy_title="$DECREE_DATA_NTFY_TITLE"
     ntfy_priority="$DECREE_DATA_NTFY_PRIORITY"
     ntfy_tags="$DECREE_DATA_NTFY_TAGS"
+    ntfy_click="$DECREE_DATA_NTFY_CLICK"
 
     # These three become HTTP headers below. Params are attacker-influenceable
     # (email/webhook → inbox), so strip CR/LF to prevent header injection.
@@ -44,6 +46,7 @@ scripts:
     ntfy_title="$(strip_crlf "$ntfy_title")"
     ntfy_priority="$(strip_crlf "$ntfy_priority")"
     ntfy_tags="$(strip_crlf "$ntfy_tags")"
+    ntfy_click="$(strip_crlf "$ntfy_click")"
 
     # Which host it is about: every host notification, and every one relayed through
     # the controller (any topic), carries this host's name in its title.
@@ -67,7 +70,7 @@ scripts:
     # controller's notify-relay publishes it to its ntfy (automation/plugins/report_host.md).
     if [[ "$ntfy_url" == */loki/api/v1/push ]]; then
         line="$(jq -nc --arg topic "$ntfy_topic" --arg title "$ntfy_title" --arg priority "$ntfy_priority" \
-            --arg tags "$ntfy_tags" --arg body "$body" '{topic: $topic, title: $title, priority: $priority, tags: $tags, body: $body}')"
+            --arg tags "$ntfy_tags" --arg click "$ntfy_click" --arg body "$body" '{topic: $topic, title: $title, priority: $priority, tags: $tags, click: $click, body: $body}')"
         jq -nc --arg host "${host_name:-automation}" --arg ts "$(date +%s%N)" --arg line "$line" \
             '{streams: [{stream: {job: "exist", kind: "notify", host: $host}, values: [[$ts, $line]]}]}' |
             curl -fsS --max-time 20 -H 'Content-Type: application/json' -H "Authorization: Bearer ${EXIST_FLEET_SECRET:-}" \
@@ -95,6 +98,10 @@ scripts:
     fi
     if [ -n "$ntfy_tags" ]; then
         args+=(-H "Tags: $ntfy_tags")
+    fi
+    # Tapping the push opens this link (ntfy's Click header).
+    if [ -n "$ntfy_click" ]; then
+        args+=(-H "Click: $ntfy_click")
     fi
 
     # ntfy's reply, the message as one JSON line, goes to stdout on purpose: the run's
