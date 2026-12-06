@@ -249,7 +249,7 @@ assert_lacks "...no Remember section" "$(cat "$NOTE")" "## Remember"
 assert_eq "the cron template runs this machine" "you_were_here" \
     "$(yq --front-matter=extract -r '.cron["you-were-here.md"]' "${REPO_DIR}/automation/plugins/you_were_here.md" | awk '/^machine:/{print $2; exit}')"
 assert_eq "POST /you-were-here, which the plugin brings, queues this machine" "you_were_here" \
-    "$(yq -r '.endpoints[] | select(.path == "/you-were-here") | .message.machine' "${TMP}/unpacked/.decree/decree-go-rest.yml")"
+    "$(yq -r '.endpoints[] | select(.path == "/you-were-here") | .message.machine' "${TMP}/unpacked/.decree/decree-go.yml")"
 assert_lacks "no second feed parser" "$(cat "${TMP}/unpacked/.decree/lib/you-were-here/digest.ts")" "<item"
 
 # Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own

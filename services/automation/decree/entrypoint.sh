@@ -30,14 +30,6 @@ if [[ "${ATTENTION_NOTIFY:-}" == 1 ]]; then
   ( while :; do bash .decree/lib/attention-notify.sh || true; sleep 5; done ) &
 fi
 
-# This project's skill for Claude, at the workspace root (automation/lib/skill-notes.md):
-# how a machine made here is offered, not installed. decree's own is beside it,
-# written by the skill plugin (decree_skill) at each daemon start.
-if [[ "${FILE_HANDLERS:-}" == 1 && -d /workspace/.decree ]]; then
-  mkdir -p /workspace/.claude/skills/existential
-  cp .decree/lib/skill-notes.md /workspace/.claude/skills/existential/SKILL.md || echo "[entrypoint] existential skill not written" >&2
-fi
-
 # pi's provider and MCP servers (lib/pi.sh), rewritten every boot so a
 # changed chat endpoint or a disabled add-on follows. Only where pi is installed:
 # automation-backup runs no agent.

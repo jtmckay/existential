@@ -11,7 +11,7 @@ x-exist-lib:
     #
     # Sourced, never run. Every host reports what it offers (kind="offer") to the Loki its
     # controller names; a GPU box offers llm, comfy and tts, each with the address of its
-    # lease (decree-go-rest: POST to ask, GET the status, POST .../release). Here:
+    # lease (decree-go: POST to ask, GET the status, POST .../release). Here:
     #
     #   fleet_use <service>   sets FLEET_URL to where the service is now, holding its lease;
     #                         returns 3 when the fleet has none (use your own address), 1
@@ -28,7 +28,7 @@ x-exist-lib:
     #   fleet_lease <offer> <holder>      ask, wait until held (FLEET_WAIT s, default 2400), print the id
     #   fleet_answer <offer> <id> <release|renew>
     #
-    # Env: EXIST_FLEET_SECRET (every host's decree-go-rest takes it, and the controller's
+    # Env: EXIST_FLEET_SECRET (every host's decree-go takes it, and the controller's
     # gateway, in front of its Loki) and EXIST_CONTROLLER (the controller's domain: its Loki,
     # which holds the offers, is https://model-gateway.<that>; the stack sets EXIST_FLEET_LOKI instead), FLEET_HOLDER
     # (default this host's name), FLEET_STATE_DIR.
@@ -179,6 +179,85 @@ x-exist-lib:
             fi
         done
     }
+x-exist-skills:
+  gpu-leasing: |
+    ---
+    name: gpu-leasing
+    description: How work in this stack (existential) uses a GPU on another host - the fleet's offers and leases (fleet_use, fleet_done, lease_gpu, fleet-api). INVOKE when a machine or script calls a model, ComfyUI or TTS, when work should run on the GPU box, or when a model or image call waits, fails with "would lease it", or uses the wrong host.
+    ---
+
+    # GPU leasing: one card, taken in turns
+
+    A GPU box serves several things on one card: the llama.cpp models (`llm`), ComfyUI
+    (`comfy`), TTS (`tts`) and Strata (`strata`). Only one fits at a time, so every user of
+    the card takes a **lease** first, and the box frees the card for that mode (it unloads the
+    models, waits for ComfyUI's queue, stops TTS or Strata). Work that does not ask uses the
+    card anyway and collides with whoever holds it: **never call a GPU service on another host
+    without its lease.**
+
+    ## Who does what
+
+    - **The box** runs `lease_gpu` in its host daemon (decree's `decree_lease`, one resource
+      `gpu`) and `fleet-api` (decree-go on `:8801`, behind `EXIST_FLEET_SECRET`) in front of it.
+      Its `report_host` tells the controller what it offers: one offer per service,
+      with the service's `url`, where to ask for the lease (`lease`) and the lease API (`api`).
+    - **The controller** keeps the offers in its Loki and answers where a service is. Traffic
+      never goes through it: it goes host to host.
+    - **Every other host** finds and leases through the `fleet` lib, `.decree/lib/fleet.sh`.
+
+    ## In a machine's script: almost always, do nothing
+
+    `model_chat` and `model_gate` (`.decree/lib/model.sh`), `pi_run` (`.decree/lib/pi.sh`) and the
+    `comfy` machine already lease: `model_base` finds the host whose offer lists the role's
+    model, holds its lease for the call, and falls back to `EXIST_MODEL_URL` when no host offers
+    it. Call those, and the leasing is done. Never add a per-service or per-role model address.
+
+    For a GPU service nothing wraps yet, lease it the same way they do:
+
+    ```bash
+    source .decree/lib/fleet.sh
+    rc=0; fleet_use comfy || rc=$?          # in this shell, never in $(...): the lease's token lives here
+    case "$rc" in
+      0) base="$FLEET_URL" ;;                # where the service is now, under its lease
+      3) base="http://comfyui:8188" ;;       # no fleet, or nobody offers it: this host's own
+      *) echo "Error: no host that offers comfy would lease it"; exit 1 ;;
+    esac
+    trap 'fleet_done comfy' EXIT             # this call is over; the lease goes FLEET_IDLE (5) s later
+    ```
+
+    - A run of calls shares one lease: the first `fleet_use` asks, later ones reuse it, and a
+      keeper renews it (leases last 10 minutes) and gives it back `FLEET_IDLE` seconds after the
+      last call (for `comfy`, once ComfyUI's queue is empty too). Don't hold a lease across work
+      that is not on the card.
+    - Each new lease asks the controller again, so a service moved to another host is followed.
+    - A fleet host takes the fleet's secret, not the model key: `Authorization: Bearer
+      $EXIST_FLEET_SECRET`.
+    - `rc=3` is normal on a single-host install: use your own address and no lease.
+
+    ## Looking, and leasing by hand
+
+    - What is offered: `source .decree/lib/fleet.sh && fleet_offers [<service>]`, one JSON
+      object per host and service. On a host, `./existential.sh run peers` shows the same, and
+      `./existential.sh run peers lease <host> <service> <client>` and `... release <host>
+      <service> <id>` lease by hand.
+    - The box's API, with `Authorization: Bearer $EXIST_FLEET_SECRET`: `POST /gpu/<mode>/<client>`
+      asks (its `id` is the lease), `GET /gpu/lease/<id>` until `state` is `granted` or `held`,
+      `POST /gpu/lease/<id>/release` (or `/renew`) after. `GET /gpu` is the card.
+    - On the box itself: `decree emit --machine lease_gpu --param resource=gpu --param mode=<mode>
+      --param holder=<who>`, then `decree reply <lease id> release`.
+
+    ## When it goes wrong
+
+    - **"no host that offers X would lease it"**: a host offers it but every lease failed. Look
+      at the box's `lease_gpu` runs (`decree status` in its repo's `.decree`) and its
+      `fleet-api` logs.
+    - **A call waits a long time**: another holder has the card in another mode; `fleet_lease`
+      waits up to `FLEET_WAIT` (2400) seconds. `GET /gpu` on the box is the card's state.
+    - **The wrong host, or no fleet**: `EXIST_FLEET_SECRET` blank, or no `EXIST_FLEET_LOKI` (set
+      from `EXIST_CONTROLLER`), means no fleet, and every caller uses its own address.
+    - The stack's own docs say more: search them with the qmd `query` tool and
+      `"collections": ["existential"]` (`hosting/ai-box.md`, `hosting/fleet-api.md`,
+      `hosting/controller-and-workers.md`).
 ---
 # fleet
 

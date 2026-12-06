@@ -9,5 +9,6 @@ attention/
 *.log
 ai-use.md
 cache/
+daemon.sock
 archive/
 schema/

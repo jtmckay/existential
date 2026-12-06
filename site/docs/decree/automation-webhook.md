@@ -5,9 +5,9 @@ sidebar_position: 2
 
 # Automation Webhook
 
-`automation-webhook` ([decree-go-rest](https://github.com/jtmckay/decree-go-rest)) turns an
+`automation-webhook` ([decree-go](https://github.com/jtmckay/decree-go)) turns an
 authenticated HTTP POST into a message in the `automation` daemon's inbox. It runs no work
-itself and can write nothing but `inbox/`; decree runs what it queues.
+itself and writes nothing: it queues through the daemon's socket, and decree runs it.
 
 It is an add-on, not part of Core: `EXIST_IS_SERVICES_AUTOMATION_WEBHOOK=true` (`./existential.sh service on automation-webhook`).
 
@@ -19,8 +19,8 @@ Then `./existential.sh && docker compose up -d` from the repo root.
 
 ## Endpoints
 
-The endpoints are `workspace/.decree/decree-go-rest.yml`, copied once from
-`automation/decree-go-rest.exist.yml`. Each [plugin](../plugins/index.md) you have on adds its own
+The endpoints are `workspace/.decree/decree-go.yml`, copied once from
+`automation/decree-go.exist.yml`. Each [plugin](../plugins/index.md) you have on adds its own
 (`endpoints:`) and takes them away when it goes off. Edits are picked up without a restart, and
 `GET /openapi.json` lists them all. Among them:
 
@@ -42,6 +42,17 @@ curl -X POST https://automation-webhook.<domain>/notify/backup \
 
 Containers reach it at `http://automation-webhook:8801`; a browser or phone needs the
 [Caddy](../hosting/caddy.md) add-on for `https://automation-webhook.<domain>`.
+
+## For AI agents (MCP)
+
+The same endpoints are MCP tools at `/mcp`, behind their own secret,
+`AUTOMATION_WEBHOOK_MCP_SECRET`: one tool per endpoint (`/look-back/{period}` is
+`look_back__period`), `run_status` for a run's progress, and what waits for you in
+`attention/` as resources. [code-server](../services/code-server.md) hands it to `claude` and
+`opencode` as `decree`. No tool answers an approval: `reply_machines` is left empty.
+
+It is on when `workspace/.decree/decree-go.yml` has an `mcp:` key. A copy made before it
+shipped has none: add `mcp: {}` and restart automation-webhook and code-server.
 
 ## Without it
 

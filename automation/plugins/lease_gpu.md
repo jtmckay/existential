@@ -121,7 +121,7 @@ scripts:
     #!/usr/bin/env bash
     # offers — what this box serves to the other hosts, for reporting (kind=offer): one JSON
     # object per line, `localhost` meaning this host (reporting puts in the address the others
-    # reach it by). With a decree-go-rest in front of the host's .decree, `lease` is where to
+    # reach it by). With a decree-go in front of the host's .decree, `lease` is where to
     # ask for the card: POST <lease>/<client>; the lease's status is GET <api>/gpu/lease/<id>,
     # and POST <api>/gpu/lease/<id>/release gives it back. llm, strata and tts carry `models`:
     # each model's id (and context, for the LLMs), read without loading anything.
@@ -130,7 +130,7 @@ scripts:
     comfy="${AI_BOX_COMFYUI_URL:-http://localhost:8188}"
     tts="${AI_BOX_TTS_URL:-http://localhost:8000}"
     strata="http://localhost:${AI_BOX_STRATA_PORT:-8081}"
-    rest=.decree/decree-go-rest.yml api=""
+    rest=.decree/decree-go.yml api=""
     if [[ -f "$rest" ]] && grep -q 'path: /gpu/{mode}/{client}' "$rest"; then
         api="http://localhost:$(sed -n 's/^listen:[[:space:]]*[^#]*:\([0-9][0-9]*\).*/\1/p' "$rest" | head -n 1)"
     fi
@@ -229,7 +229,7 @@ router unloads its models, ComfyUI finishes its queue and unloads, the TTS sessi
 Strata's container stops. A `tts` or `strata` lease starts its server and is granted once it
 answers. It runs in the host daemon, so it reaches the services on `localhost` directly.
 
-With a decree-go-rest in front of the host's `.decree`, another host asks over HTTP:
+With a decree-go in front of the host's `.decree`, another host asks over HTTP:
 `POST /gpu/<mode>/<client>` (the answer's `id` is the lease), `GET /gpu/lease/<id>` until its
 `state` is `granted` or `held`, then `POST /gpu/lease/<id>/release`; `GET /gpu` is the card.
 `scripts/offers.sh` tells the others all this through `reporting` (`./existential.sh run peers`).

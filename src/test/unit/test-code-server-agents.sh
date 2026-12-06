@@ -60,6 +60,9 @@ else
         "$(jq -c .mcp.qmd <<<"$cfg")"
     assert_eq "...and the web, through firecrawl" '{"type":"remote","url":"http://firecrawl-mcp:3003/mcp","enabled":true}' \
         "$(jq -c .mcp.firecrawl <<<"$cfg")"
+    cfg="$(_opencode_config "http://chatbox:11434/v1" "m" "" "" '{"decree":{"url":"http://automation-webhook:8801/mcp","headers":{"Authorization":"Bearer s"}}}')"
+    assert_eq "...and decree-go's MCP with its bearer in a header" '{"type":"remote","url":"http://automation-webhook:8801/mcp","enabled":true,"headers":{"Authorization":"Bearer s"}}' \
+        "$(jq -c .mcp.decree <<<"$cfg")"
 fi
 
 # ── mermaid ───────────────────────────────────────────────────────────────────

@@ -29,6 +29,7 @@ automations.yml
 # This host's own: boot.sh, the controller's answer; cron/ is where decree 0.5 read yours.
 cron/
 boot.sh
-decree-go-rest.yml
+decree-go.yml
+daemon.sock
 exist.json
 controller.json

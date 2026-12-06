@@ -18,8 +18,11 @@
 #                     whether a note is that, and emits to this machine
 #   x-exist-topic     the ntfy topic a failed or waiting run of it is told on (host for
 #                     the server's own work; default decree), by lib/attention-notify.sh
-#   x-exist-endpoints decree-go-rest endpoints, added to .decree/decree-go-rest.yml;
+#   x-exist-endpoints decree-go endpoints, added to .decree/decree-go.yml;
 #                     each emits to <name> and nothing else
+#   x-exist-skills    {<name>: <SKILL.md>}: what an agent needs to know to work with
+#                     the plugin, written to .claude/skills/<name>/ in the workspace
+#                     project only, where Claude Code and opencode both read it
 # A plugin with no machine is lib others need (model, pi, fleet...). A decree_* name
 # in needs: or extends: is one of decree's official plugins (decree_order,
 # decree_ai, decree_lease...), which `decree install <name>` adds. One that extends
@@ -38,7 +41,7 @@
 # for, whatever is on. Run from the decree project root.
 
 HANDLERS=".decree/handlers.yml"
-REST=".decree/decree-go-rest.yml"
+REST=".decree/decree-go.yml"
 ON=".decree/plugins/.on"                  # what is on in this project, one name per line
 YOURS=".decree/plugins/.yours"            # your own plugin files it saw, so a deleted one's handlers go
 
@@ -159,8 +162,8 @@ plugin_sync() {
     plugin_state_links "$project"   # and each official plugin decree just added
     ! ls .decree/cron/*.md >/dev/null 2>&1 ||
         echo "plugin: .decree/cron/ is not read (decree 0.6): a schedule of yours is a plugin with only cron: files, offered and accepted"
-    plugin_extras "$dir" "$wanted"
-    [[ -z "$mine" ]] || plugin_extras .decree/plugins "$mine"
+    plugin_extras "$dir" "$wanted" "$project"
+    [[ -z "$mine" ]] || plugin_extras .decree/plugins "$mine" "$project"
     # One of yours whose file you deleted: its handlers go too.
     for n in $(cat "$YOURS" 2>/dev/null || true); do
         [[ " $mine " == *" ${n} "* || ! -f "$HANDLERS" ]] || n="$n" yq -i 'del(.[] | select(.machine == strenv(n)))' "$HANDLERS"
@@ -220,7 +223,7 @@ plugin_state_links() {  # <project>
 }
 
 # Before the sync writes plugins/: what each repo plugin installed here added
-# beside decree's files goes (its lib, the handlers and endpoints it declares),
+# beside decree's files goes (its lib and skills, the handlers and endpoints it declares),
 # read from its plugin file, which is still there; and the same for each of your
 # own plugin files named. A handler or endpoint of yours, or seeded from an
 # example, is not a plugin's and stays.
@@ -228,6 +231,8 @@ plugin_extras_clear() {  # <dir> [your plugins]
     local f k libs=".decree/lib/.plugins"
     if [[ -f "$libs" ]]; then while IFS= read -r k; do [[ -n "$k" ]] && rm -f ".decree/lib/${k}"; done < "$libs"; fi
     : > "$libs"
+    if [[ -f .decree/lib/.skills ]]; then while IFS= read -r k; do [[ -n "$k" ]] && rm -rf ".claude/skills/${k}"; done < .decree/lib/.skills; fi
+    : > .decree/lib/.skills
     for f in .decree/plugins/*.md; do
         [[ -f "$f" ]] || continue; k="$(basename "$f" .md)"
         plugin_src "$1" "$k" >/dev/null || [[ " ${2:-} " == *" ${k} "* ]] || continue
@@ -243,8 +248,8 @@ plugin_extras_clear() {  # <dir> [your plugins]
 }
 
 # What decree does not install: each wanted plugin's x-exist-lib in .decree/lib/,
-# its handlers and its endpoints.
-plugin_extras() {  # <dir> <wanted>
+# its handlers, its endpoints and, in the workspace project, its skills.
+plugin_extras() {  # <dir> <wanted> <project>
     local dir="$1" n src k libs=".decree/lib/.plugins"
     for n in $2; do
         src="$(plugin_src "$dir" "$n")" || continue
@@ -254,6 +259,15 @@ plugin_extras() {  # <dir> <wanted>
             if [[ "$(head -c2 ".decree/lib/${k}")" == '#!' ]]; then chmod 755 ".decree/lib/${k}"; else chmod 644 ".decree/lib/${k}"; fi
             echo "$k" >> "$libs"
         done
+        # A skill is for the agents that start in the workspace: never written into the repo.
+        if [[ "${3:-}" == automation ]]; then
+            for k in $(yq --front-matter=extract -r '.["x-exist-skills"] // {} | keys | .[]' "$src"); do
+                [[ "$k" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "plugin: ${n}'s skill ${k} is not a skill name (a-z, 0-9, -)"; continue; }
+                mkdir -p ".claude/skills/${k}"
+                printf '%s\n' "$(k="$k" yq --front-matter=extract -r '.["x-exist-skills"][strenv(k)]' "$src")" > ".claude/skills/${k}/SKILL.md"
+                echo "$k" >> .decree/lib/.skills
+            done
+        fi
         if [[ "$(yq --front-matter=extract '.["x-exist-handlers"] // [] | length' "$src")" != 0 ]]; then
             touch "$HANDLERS"
             yq --front-matter=extract '.["x-exist-handlers"]' "$src" > "${TMPDIR:-/tmp}/exist-handlers.yml"

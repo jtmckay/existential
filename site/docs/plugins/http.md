@@ -14,7 +14,7 @@ won't change. Everything else (container names, services, machine internals, vol
 
 ## 1. Send something in
 
-`automation-webhook` ([decree-go-rest](https://github.com/jtmckay/decree-go-rest)) turns an
+`automation-webhook` ([decree-go](https://github.com/jtmckay/decree-go)) turns an
 HTTP POST into work. Add-on: `EXIST_IS_SERVICES_AUTOMATION_WEBHOOK=true`. See
 [Automation Webhook](../decree/automation-webhook.md).
 
@@ -55,7 +55,7 @@ The `id` becomes the run's id; use it to find the result (section 4).
 ### Adding your own endpoint
 
 A plugin carries its own (`endpoints:`, added while it is installed; see [Plugins](./index.md)).
-For one of yours, add an entry to `workspace/.decree/decree-go-rest.yml`; no restart:
+For one of yours, add an entry to `workspace/.decree/decree-go.yml`; no restart:
 
 ```yaml
 endpoints:
@@ -66,7 +66,7 @@ endpoints:
       params: { note_id: '{{id}}' }
 ```
 
-A request can't choose the machine. Every key: decree-go-rest's SPEC.md §3.
+A request can't choose the machine. Every key: decree-go's SPEC.md §3.
 
 ## 2. The message shape
 

@@ -45,8 +45,9 @@ To find out why a run failed, read its `events.jsonl` from the end, then the log
 | `pending` | A reply arrived, or a `retry` transition was written. | `decree daemon --once` continues it. |
 | `interrupted` | Stopped by a signal or crash. | Fix the cause, then `decree retry <id>`, as its file in `.decree/attention/` says, or `decree cancel <id>` to drop it. decree never continues it on its own. |
 
-A failed order file stops the order files after it: the `decree_order` run fails, and the next start
-runs that file again. `decree daemon --once` exits 1 when a run failed in its pass, naming
+A failed order file stops the order files after it: its run has the attention file, the
+`decree_order` run ends `done` naming it, and once `decree retry <id>` finishes it the next
+start goes on. `decree daemon --once` exits 1 when a run failed in its pass, naming
 `decree retry <id>` for each.
 
 ## Attention

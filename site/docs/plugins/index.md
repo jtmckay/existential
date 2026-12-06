@@ -43,6 +43,13 @@ x-exist-lib:            # each becomes .decree/lib/<path>, which its scripts sou
 x-exist-endpoints:      # added to the webhook while it is installed
   - path: /my/{thing}
     message: { machine: my_plugin, params: { … } }
+x-exist-skills:         # each becomes workspace/.claude/skills/<name>/SKILL.md while it is on
+  my-plugin: |          # (automation only): what claude and opencode should know to use it
+    ---
+    name: my-plugin
+    description: When an agent should read this.
+    ---
+    …
 ---
 # My plugin
 

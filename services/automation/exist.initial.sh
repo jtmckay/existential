@@ -29,8 +29,11 @@ touch "${REPO}/automation/.env" "${PROJECT}/.env"
 #
 # Yours from their examples, once: what the webhook answers and which file
 # changes start a run. An edit stays.
+# decree-go-rest.yml is the same file under decree-go's old name, with its old variable.
+[[ ! -f "${PROJECT}/decree-go-rest.yml" || -e "${PROJECT}/decree-go.yml" ]] ||
+    { sed 's/DECREE_GO_REST_/DECREE_GO_/' "${PROJECT}/decree-go-rest.yml" > "${PROJECT}/decree-go.yml" && rm "${PROJECT}/decree-go-rest.yml"; }
 [[ -e "${PROJECT}/.gitignore" ]] || cp -p "${REPO}/automation/.gitignore" "${PROJECT}/.gitignore"
-for _f in decree-go-rest handlers; do
+for _f in decree-go handlers; do
     [[ -e "${PROJECT}/${_f}.yml" ]] || cp -p "${REPO}/automation/${_f}.exist.yml" "${PROJECT}/${_f}.yml"
 done
 # The plugin system, then the plugins this project has on (src/plugins.sh), each

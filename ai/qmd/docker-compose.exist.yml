@@ -10,6 +10,8 @@
 #
 # Volumes:
 #   workspace_data, read-only — the notes it indexes; qmd never writes to them.
+#   site/docs, read-only — the stack's own docs, the `existential` collection, which
+#   a query searches only when it names it.
 #   qmd_cache (db: true) — the SQLite index, its config, the downloaded
 #   model and the text taken from PDF and Word files. Rebuilt from the workspace if deleted, so nothing here needs a backup.
 #
@@ -51,6 +53,8 @@ services:
       start_period: 30s
     volumes:
       - workspace_data:/workspace:ro
+      # The stack's own docs (tracked, read-only): the `existential` collection.
+      - ../../site/docs:/docs:ro
       - qmd_cache:/cache
 
 x-exist-volumes:

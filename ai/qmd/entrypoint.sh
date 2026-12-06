@@ -123,6 +123,17 @@ write_config() {
     [[ -z "$ignore" ]] || printf '    ignore:\n%s\n' "$ignore"
     echo "    context:"
     echo "      \"/\": \"Text extracted from the person's PDF and Word files, which they keep but did not necessarily write. qmd://documents/<path>.md is the text of <path> in the workspace; '## Page N' headings are a PDF's pages, and line numbers count lines of this text, not of the original file.\""
+    # The stack's own docs, read-only from the checkout: searched only when a query names
+    # the collection, so a question about the person's notes never turns up the manual.
+    echo "  existential:"
+    echo "    path: /docs"
+    echo "    pattern: \"**/*.md\""
+    echo "    includeByDefault: false"
+    echo "    ignore:"
+    echo "      - \"graveyard/**\""
+    echo "      - \"backlog/**\""
+    echo "    context:"
+    echo "      \"/\": \"The documentation of existential, the stack this workspace runs on: its services, hosting, decree plugins and flows. Describes the stack as shipped, not this install's settings.\""
   } > "$tmp"
   mv "$tmp" "$CFG"
 }

@@ -33,10 +33,10 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 R="${TMP}/repo"
 mkdir -p "${R}/src/utils" "${R}/automation"
 cp -r "${REPO_DIR}/automation/plugins" "${REPO_DIR}/automation/lib" "${R}/automation/"
-cp "${REPO_DIR}/automation/decree-go-rest.exist.yml" "${R}/automation/"
+cp "${REPO_DIR}/automation/decree-go.exist.yml" "${R}/automation/"
 cp "${SRC_DIR}/plugins.sh" "${R}/src/"
 D="${R}/volumes/workspace_data/.decree"
-mkdir -p "$D"; cp "${REPO_DIR}/automation/decree-go-rest.exist.yml" "${D}/decree-go-rest.yml"
+mkdir -p "$D"; cp "${REPO_DIR}/automation/decree-go.exist.yml" "${D}/decree-go.yml"
 
 plug() { REPO_DIR="$R" bash "${R}/src/plugins.sh" "$@" 2>&1 </dev/null; }
 on_list() { xargs < "${1:-$D}/plugins/.on"; }
@@ -49,6 +49,10 @@ assert_eq "...with what they need (reconcile needs develop)" "yes" "$(is_file "$
 assert_eq "...and their cron files (service_health's)" "yes" "$(is_file "${D}/machines/service_health/cron/health-checks.md")"
 assert_eq "the plugin system's own is there too (decree_prune)" "yes" "$(is_file "${D}/machines/decree_prune/machine.yml")"
 assert_has "file_advise's list names what is off" "$(cat "${D}/plugins.tsv")" "newsletter	off"
+W="${R}/volumes/workspace_data"
+assert_eq "a plugin's skill is written into the workspace (skill's existential)" "yes" "$(is_file "${W}/.claude/skills/existential/SKILL.md")"
+assert_eq "...and one a plugin needs carries too (fleet's gpu-leasing)" "yes" "$(is_file "${W}/.claude/skills/gpu-leasing/SKILL.md")"
+assert_has "...as the SKILL.md itself, frontmatter first" "$(head -2 "${W}/.claude/skills/gpu-leasing/SKILL.md")" "name: gpu-leasing"
 
 echo ""; echo "=== on ==="
 out="$(plug on newsletter)"; rc=$?
@@ -100,6 +104,13 @@ plug sync automation >/dev/null
 assert_eq "a plugin file of yours stays" "yes" "$(is_file "${D}/plugins/mine.md")"
 assert_eq "...and gets the repo plugin it needs (transcribe's lib)" "yes" "$(is_file "${D}/lib/file-processors/whisperx-transcribe.sh")"
 assert_lacks "...and is not in file_advise's list of the repo's" "$(cut -f1 "${D}/plugins.tsv")" "mine"
+printf -- '---\nname: mine\nmachine:\n  description: Mine.\n  initial: a\n  states:\n    a: {final: true}\nx-exist-skills:\n  my-skill: |\n    ---\n    name: my-skill\n    description: Mine.\n    ---\n---\n# mine\n' > "${D}/plugins/mine.md"
+plug sync automation >/dev/null
+assert_eq "a skill in a plugin of yours is written too" "yes" "$(is_file "${W}/.claude/skills/my-skill/SKILL.md")"
+rm -f "${D}/plugins/mine.md"; plug sync automation >/dev/null
+assert_eq "...and goes with the plugin" "no" "$(is_file "${W}/.claude/skills/my-skill")"
+assert_eq "...leaving a skill no plugin wrote (recall)" "yes" "$(mkdir -p "${W}/.claude/skills/recall"; plug sync automation >/dev/null; is_file "${W}/.claude/skills/recall")"
+assert_eq "the host project never gets one: no .claude/ in the repo" "no" "$(is_file "${R}/.claude")"
 
 echo ""; echo "=== topics ==="
 # ntfy topics: the table on the ntfy docs page is the list, and every sender names one in it.

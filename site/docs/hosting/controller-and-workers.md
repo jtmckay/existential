@@ -124,7 +124,7 @@ the commands shown; Enter runs them:
 
 ```
   Missing here: decree yq tmux alloy. Install now? This runs:
-       curl -fsSL https://github.com/jtmckay/decree/releases/download/v0.6.2/install.sh | sh -s -- v0.6.2
+       curl -fsSL https://github.com/jtmckay/decree/releases/download/v0.6.3/install.sh | sh -s -- v0.6.3
        mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/yq https://github.com/mikefarah/yq/…
        sudo apt-get install -y tmux
        …

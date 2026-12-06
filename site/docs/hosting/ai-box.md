@@ -39,7 +39,7 @@ reads `.decree/.env` on the box: `AI_BOX_LLAMA_URL` and `AI_BOX_COMFYUI_URL` whe
 
 ### From another host
 
-With [decree-go-rest](#leases-from-another-host) in front of the box's `.decree`, the
+With [decree-go](#leases-from-another-host) in front of the box's `.decree`, the
 lease is served over HTTP too, each call with the bearer secret:
 
 | Call | What it does |
@@ -219,7 +219,7 @@ the Gradio UI and its API.
 ## Leases from another host
 
 For another host to take a lease, the box needs its lease API, [fleet-api](./fleet-api.md):
-decree-go-rest, pulled as an image and run by Compose, in front of the box's `.decree` on
+decree-go, pulled as an image and run by Compose, in front of the box's `.decree` on
 `:8801` with the fleet's secret ([Leases](./controller-and-workers.md#leases)). One command turns
 it on and starts it; it comes back with the container engine after every reboot, and each host
 plugin adds its endpoints at each `./existential.sh`:

@@ -16,7 +16,7 @@ skip_if_disabled
 load_env_exist
 
 # The webhook is reached only over the exist bridge (ports: stays commented out),
-# so its listen port is not configurable — decree-go-rest's own default governs,
+# so its listen port is not configurable — decree-go's own default governs,
 # and caddy's Caddyfile hardcodes the same value.
 WEBHOOK="http://automation-webhook:8801"
 
@@ -31,10 +31,10 @@ probe_caddy "automation-webhook /healthz" automation-webhook /healthz 200
 # ── 2. Rejection paths ───────────────────────────────────────────────────────
 #
 # These three requests each consume one slot of the failure rate limiter
-# (rate_fail_max in workspace/.decree/decree-go-rest.yml, default 10 per 60s). That budget
+# (rate_fail_max in workspace/.decree/decree-go.yml, default 10 per 60s). That budget
 # is in-memory and self-heals within the window, but it is why this section stays
 # at three requests rather than exhaustively enumerating rejection cases —
-# decree-go-rest's own test suite covers those, off the live stack.
+# decree-go's own test suite covers those, off the live stack.
 #
 # 429 is accepted alongside the specific code. Running this suite several times
 # inside one 60s window — a fix-and-retest loop, or `test services` followed by

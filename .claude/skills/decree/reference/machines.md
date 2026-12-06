@@ -27,6 +27,7 @@ schema by path; machines carry no schema line.
 | Root | `state_files` | `name: description`: what the machine keeps between runs in `.decree/machines/<machine>/state/` (`$DECREE_STATE_DIR`). A name is a file or folder directly in that folder, `^[A-Za-z0-9][A-Za-z0-9._-]*$`; a description says what it is and which states read or write it (V14). `decree check` warns about undeclared files there. |
 | Root | `concurrency` | How many runs of this machine may execute at once, across processes (default 1). Machines run beside each other; a waiting run holds no slot (V14). |
 | Root | `concurrency_group` | Machines naming one group share its slots, such as those editing one work tree (`worktree`: `decree_develop`, `decree_qa`, `decree_infra`); each gives the same `concurrency` (V14); no chain of invokes may lead from a group back to it (V20). |
+| Root | `queue` | How many of this machine's messages may wait in `inbox/`, unclaimed (default: no bound; V22). A `decree emit` into a full queue queues nothing and exits 75 (try again later), and a cron file firing into it is skipped; a reply is never refused, and claimed runs do not count. |
 | Root | `env_file` | `.env.<name>`: a gitignored dotenv file in `.decree/` whose variables this machine's scripts get, over `.decree/.env` and the process environment; no other machine's scripts see them (V14). |
 | Root | `onentry`, `onexit` | Scripts run once when the run starts, and once after a root final state is entered. |
 | Root | `initial`, `states` | Required. `initial` is a direct child. |
@@ -276,7 +277,7 @@ person's time is worth it, then a `reply` from a person. Each threshold is a num
 
 ## Validation
 
-`decree check` runs rules V1–V21 (names, targets, `failed` exists, reachability, every script
+`decree check` runs rules V1–V22 (names, targets, `failed` exists, reachability, every script
 name resolves, decision states cover their events, options have descriptions, `emits` and
 `router` name real machines, no invoke cycles, nothing outside the SCXML subset) and M2–M3 (every
 inbox message and cron file parses and names a machine with valid `params`)

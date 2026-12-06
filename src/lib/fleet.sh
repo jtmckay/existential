@@ -38,7 +38,7 @@ start_daemon() {
     bash "${SCRIPT_DIR}/host-daemon.sh" install || echo "  daemon   not started (above); then: ./existential.sh run host-daemon install"
 }
 
-# A GPU box's lease API: hosting/fleet-api, decree-go-rest pulled as an image and run by
+# A GPU box's lease API: hosting/fleet-api, decree-go pulled as an image and run by
 # Compose (restart: unless-stopped, so it comes back with the engine), in front of this host's
 # .decree on the LAN at :8801 behind the fleet secret. lease_gpu, a host plugin in this host's
 # decree daemon, does the leasing, so a GPU box is a worker by choice. The controller never runs

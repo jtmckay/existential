@@ -94,9 +94,9 @@ kernel() {  # <project>
     [[ "$1" != host ]] || return 0
     shared_lib
     [[ "$1" == automation && -f "$REST" ]] || return 0
-    for path in $(yq -r '.endpoints[] | select(.message.machine | test("^notify$")) | .path' "${REPO_DIR}/automation/decree-go-rest.exist.yml"); do
+    for path in $(yq -r '.endpoints[] | select(.message.machine | test("^notify$")) | .path' "${REPO_DIR}/automation/decree-go.exist.yml"); do
         p="$path" yq -e '.endpoints[] | select(.path == strenv(p))' "$REST" >/dev/null 2>&1 && continue
-        p="$path" r="${REPO_DIR}/automation/decree-go-rest.exist.yml" yq -i '.endpoints += [load(strenv(r)).endpoints[] | select(.path == strenv(p))]' "$REST"
+        p="$path" r="${REPO_DIR}/automation/decree-go.exist.yml" yq -i '.endpoints += [load(strenv(r)).endpoints[] | select(.path == strenv(p))]' "$REST"
     done
 }
 

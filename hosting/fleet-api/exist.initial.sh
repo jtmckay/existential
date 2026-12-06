@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# fleet-api — pre-startup: the host decree project's decree-go-rest config, written once.
+# fleet-api — pre-startup: the host decree project's decree-go config, written once.
 #
-# .decree/decree-go-rest.yml is this host's (gitignored): each ./existential.sh adds the
+# .decree/decree-go.yml is this host's (gitignored): each ./existential.sh adds the
 # endpoints its host plugins declare (lease_gpu's /gpu/...), so it is never overwritten here.
-# The inbox exists before Compose mounts it, so Docker never makes it root-owned.
 # Idempotent, no sentinel.
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-rest="${REPO}/.decree/decree-go-rest.yml"
-mkdir -p "${REPO}/.decree/inbox"
+rest="${REPO}/.decree/decree-go.yml"
+# decree-go-rest.yml is the same file under decree-go's old name.
+[[ ! -f "${REPO}/.decree/decree-go-rest.yml" || -e "$rest" ]] || mv "${REPO}/.decree/decree-go-rest.yml" "$rest"
 [[ -f "$rest" ]] && exit 0
 cat > "$rest" <<'YML'
 # This host's own (gitignored), written once by hosting/fleet-api. The host plugins add their endpoints.
@@ -19,4 +19,4 @@ daemon:
   enabled: false # the host daemon (existential-host) works the queue
 endpoints: []
 YML
-echo "  wrote .decree/decree-go-rest.yml"
+echo "  wrote .decree/decree-go.yml"

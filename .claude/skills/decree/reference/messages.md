@@ -26,7 +26,7 @@ params:
 | `id` | decree only | `YYYYMMDDTHHMMSS.ffffffZ-xxxxxx`, UTC to the microsecond, so ids sort in the order messages arrived. Names the queued file and the run folder. |
 | `state` | decree only | Mirror of the run's current state, in `runs/<id>/message.md`. Never set it. |
 | `parent`, `depth` | `decree emit`, decree | The run that emitted this message (or invoked this child run), and the chain depth. |
-| `trigger` | decree only | `cron`, `emit`, `inbox` or `invoke` (a child run, as an order file's run is). |
+| `trigger` | decree only | `cron`, `emit` (as an order file's run is), `inbox` or `invoke` (a child run). |
 | `arrived_as` | decree only | The name a file written into `inbox/` had before it got its id. |
 | `traceparent`, `tracestate` | decree, `decree emit`, any tool | W3C Trace Context: the run joins this trace, under this span. An invalid `traceparent` is ignored and the run starts a new trace. |
 | `to`, `event` | `decree reply`, any tool | Only in a reply to a waiting run (below). |
@@ -45,14 +45,19 @@ the daemon starts (`decree daemon` and `decree daemon --once`).
   that outgrows the width continues with a letter prefix (`A01-`, then `B01-`), because letters
   sort after digits.
 - **The folder's machine.** An order file runs on its folder's machine unless it names another
-  in `machine:`. It runs as a child run of the `decree_order` run, with `order: <machine>/<file>` added.
+  in `machine:`. `decree_order` queues it with `decree emit` as a top-level run of its own (no
+  `parent`), with `order: <machine>/<file>` added, and waits for it.
 - **Once, and again when it changes.** Each file that finishes in any state but `failed` is
   recorded, `<file> <sha256>`, in its machine's `state/order.git.txt` (committed). A recorded file
   does not run again; an edited one does, so write each to be safe to re-run: declare how things
   should be, not a step to repeat.
 - **Strict order.** A file starts only once `inbox/` is empty, so the follow-ups the file before
   it emitted run first; a failed follow-up has left `inbox/`, so it holds nothing back. A file
-  whose run fails stops the files after it; the next start runs it again.
+  whose run fails (or is interrupted, cancelled, waits for a person, or is held) stops the
+  files after it: the `decree_order` run ends `done` with one line naming that run and
+  `decree retry <id>`, and leaves no attention file, since the run has its own. Each start
+  looks at that same run again: retry it, and the next start records it and goes on; an
+  edited file is queued afresh.
 - **Committing.** The official `commit` script records the file in `order.git.txt` before it
   commits, so `done: { final: true, onentry: [commit] }` commits the work and the record together.
   decree never runs git itself.
@@ -163,7 +168,8 @@ body; the order file and `order.git.txt` are untouched.
 ## Cron
 
 `.decree/machines/<machine>/cron/*.md` files are message templates that `decree daemon` drops into `inbox/` on a
-schedule. The `cron:` key is a standard cron expression; the rest is an ordinary message.
+schedule. The `cron:` key is a standard cron expression, in the daemon's local time zone (`TZ`, else the
+system's); the rest is an ordinary message.
 
 ```markdown
 ---

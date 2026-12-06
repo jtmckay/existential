@@ -23,6 +23,12 @@ contradict.
 Don't search for general knowledge, for small talk, or when the conversation
 already holds what you need.
 
+**The stack itself** (existential: its services, hosting, decree plugins, how
+to automate something here) has its own docs, the `existential` collection,
+which a search leaves out unless asked. For a question about how this stack
+works, add `"collections": ["existential"]` to the call; for one about the
+person, leave it out.
+
 ## How to search
 
 Always call `query` with `searches` and `"rerank": false`. Never pass a plain

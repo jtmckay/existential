@@ -202,7 +202,7 @@ are randomized).
 
 ## Triggering over HTTP
 
-The comfy plugin adds three endpoints to `workspace/.decree/decree-go-rest.yml`, so anything that can POST
+The comfy plugin adds three endpoints to `workspace/.decree/decree-go.yml`, so anything that can POST
 can queue a generation. The request body is the prompt:
 
 ```bash
@@ -225,7 +225,7 @@ curl -X POST https://automation-webhook.EXIST_DOMAIN/comfy/video-ltx-first-last/
 The secret is `AUTOMATION_WEBHOOK_SECRET` in `services/automation-webhook/.env`.
 Output goes to `output/comfy/<name>/`.
 
-The shape is dictated by two deliberate properties of the webhook (decree-go-rest's SPEC.md):
+The shape is dictated by two deliberate properties of the webhook (decree-go's SPEC.md):
 **the body is never parsed** — it is opaque bytes copied into the message body verbatim — and
 **the machine and its params are fixed per endpoint**. So the prompt is the body and everything else has to be a
 path parameter. That has two consequences worth internalising:

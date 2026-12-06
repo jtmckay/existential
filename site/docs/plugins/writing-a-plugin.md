@@ -67,7 +67,9 @@ What it does, for a person reading the list.
 - **`needs:`** names the plugins it runs, emits to, or whose lib it uses. `decree export` writes
   the machines it invokes or emits to; add a lib it sources (`model`) yourself.
 
-Every key, `x-exist-lib:` and `x-exist-endpoints:` included: [Plugins](./index.md).
+Every key, `x-exist-lib:`, `x-exist-endpoints:` and `x-exist-skills:` included: [Plugins](./index.md).
+A skill there is how the agents in code-server learn to use what the plugin does, without being
+told: `fleet`'s `gpu-leasing` is one.
 
 ## Turning it on
 
@@ -153,7 +155,7 @@ To change one later, offer the plugin again with the new file and accept it.
 
 `automation-webhook` (add-on, `EXIST_IS_SERVICES_AUTOMATION_WEBHOOK`) turns an authenticated POST
 into a message. The plugin's `x-exist-endpoints` are added while it is installed; one of your own goes
-in `workspace/.decree/decree-go-rest.yml`. No restart. See [Over HTTP](./http.md).
+in `workspace/.decree/decree-go.yml`. No restart. See [Over HTTP](./http.md).
 
 ### A file landing in Nextcloud — when a file shows up
 

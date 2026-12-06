@@ -122,7 +122,7 @@ scripts:
 
     # The containers running here that are meant to stay up: a restart policy (every
     # service has one; an adhoc run or a `docker run --rm` has none), or the label
-    # exist.watch=true (decree-go-rest, under tmux); exist.watch=false never. Whichever engine
+    # exist.watch=true (decree-go, under tmux); exist.watch=false never. Whichever engine
     # the stack uses (podman first, as adhoc picks). The controller's Grafana pages when
     # one that was is gone.
     : > "${tmp}/container"

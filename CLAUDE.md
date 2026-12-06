@@ -39,7 +39,7 @@ the wrong change. User-facing version: `site/docs/how-it-works.md`.
 **Every decree machine the repo ships is in one place, `automation/plugins/`.** A plugin is a
 file: `automation/plugins/<name>.md` is one **decree plugin file** (decree's `name`, `extends`,
 `machine`, `scripts`, `cron`, `state`, `order`, `needs`) with existential's own keys beside them, always
-`x-exist-<key>` (lib, handlers, endpoints), and its **`x-exist-project`** tag says which daemon
+`x-exist-<key>` (lib, handlers, endpoints, skills), and its **`x-exist-project`** tag says which daemon
 runs it: `automation`, `backup` (automation-backup) or `host` (a list when more than one does).
 Each project's `.decree/plugins/` is written from these, and `decree install` installs them into
 `.decree/machines/<name>/`; neither is committed, the repo's own `.decree` included. A plugin
@@ -74,7 +74,7 @@ moves into `.decree/plugins/`; no machine installs. No code in a machine's `stat
 0.6's rule: code is `scripts/`, from the plugin file); data a person edits lives in the store
 (`workspace/.decree/store/<plugin>/`, a plugin's `state:`, which each machine's `state/` links
 to). User-facing: `site/docs/plugins/offer-and-accept.md`. A config file that is yours (`handlers.yml`,
-`decree-go-rest.yml`) ships as a `<name>.exist.<ext>` example and is copied to
+`decree-go.yml`) ships as a `<name>.exist.<ext>` example and is copied to
 its real name once. → `.claude/reference/decree.md`
 
 ---
@@ -349,7 +349,7 @@ from the repo root against the generated `docker-compose.yml`.
 
 ## Decree (Automations)
 
-decree **0.6** (0.6.2): the `/decree` skill covers decree itself, and `.claude/reference/decree.md`
+decree **0.6** (0.6.3): the `/decree` skill covers decree itself, and `.claude/reference/decree.md`
 covers how existential uses it. The rules worth keeping here:
 
 **Three decree projects, all installed from `automation/plugins/` by `x-exist-project` tag, not one per

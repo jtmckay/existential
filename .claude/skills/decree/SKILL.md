@@ -68,8 +68,8 @@ ecosystem writes its own plugin that extends `decree_develop` with its gate.
   `decree_order` plugin runs them at each daemon start (`decree daemon`, `decree daemon --once`), one at
   a time in byte order of filename, each only once `.decree/inbox/` is empty, and records each in
   that machine's `state/order.git.txt` with its hash. An order file says how things should be:
-  editing it runs it again, so write it to be safe to re-run. A failed one stops the files after
-  it until it passes.
+  editing it runs it again, so write it to be safe to re-run. Each runs as a top-level run of its
+  own; a failed one stops the files after it until its run, retried, passes.
 - **Name order files so they keep their order.** `100-` sorts before `99-`: pad the number to
   the width the project will need (`001-`), and when a project outgrows it, continue with a
   letter prefix (`A01-`, then `B01-`), because letters sort after digits.
@@ -230,9 +230,9 @@ ecosystem writes its own plugin that extends `decree_develop` with its gate.
 | `decree install` after an upgrade | Takes the new decree's copy of every official plugin, `decree_skill` included; the next daemon start rewrites this skill, keeping other files in the skill folder. |
 | `decree` | Print a synopsis of the quick start and run nothing; run the queue with `decree daemon --once`. |
 | `decree upgrade [--yes] [--format json]` | Print how to upgrade decree (the install line, pinned with `\| sh -s -- <tag>`, and `cargo install --git … --force` for a cargo copy) and what to run in each project after, then ask y/N before running the install line, and then before running `decree install` in this project; `--yes` runs both without asking. After an upgrade, run `decree install` in each project: it writes the new schemas and installs the plugins. An agent never answers `y` for a person. |
-| `decree emit [--machine <m>] [--param k=v]...` | Queue a message from stdin: a body for machine `m`, or a whole message whose frontmatter the flags override (`decree emit < <file>` runs a message again). Prints the new id. |
+| `decree emit [--machine <m>] [--param k=v]... [--idempotency-key <key>]` | Queue a message from stdin: a body for machine `m`, or a whole message whose frontmatter the flags override (`decree emit < <file>` runs a message again). Prints the new id; with a key a message took in the last 24 hours, queues nothing and prints that message's id (exit 0), so a retry queues once. Exits 75 when `m`'s `queue` is full (nothing queued; send it again later), 1 when the message is invalid. |
 | `decree daemon --once [--quiet] [--machine <m> \| --exclude-machine <m>]` | Start (firing `@reboot` cron files, so `decree_order` runs the order files), run everything queued: replies, pending runs, the inbox (FIFO), printing each run's output, then exit. `--quiet` for cron and CI. `--machine` runs only those machines, `--exclude-machine` all but those (repeatable, comma-separated; or `DECREE_MACHINES`, `DECREE_EXCLUDE_MACHINES`), so several processes can share one folder. |
-| `decree retry <id> [--state <s>]` | Make a failed or interrupted run pending again; a running `decree daemon`, or the next `decree daemon --once`, continues it. The failure message prints the exact command. |
+| `decree retry <id> [--state <s>]` | Make a failed or interrupted run pending again; a running `decree daemon`, or the next `decree daemon --once`, continues it. The failure message prints the exact command. Retrying a child run also redrives each parent that ended because of it (took its result straight to a final state): the parent waits on the child again and takes its new result; it prints `run <parent> waits again in ...` for each. A parent that went on to another state is left alone. |
 | `decree daemon [--interval <duration>] [--machine <m> \| --exclude-machine <m>]` | The same, in a loop, with scheduled cron, every `2s` by default; `--machine` and `--exclude-machine` as for `--once`. |
 | `decree status [<id>] [--cron] [--all] [--format json]` | Starts with `Attention:` (the files in `.decree/attention/`, those that hold first), then runs by status (`--all`: every run), and active runs in projects below; one run's events; `--cron`: cron files and when each fires next (`daemon start` for `@reboot`). |
 | `decree tail [<id>]` | Follow each run's output as it comes, or one run's until it stops. |

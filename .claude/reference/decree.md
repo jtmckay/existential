@@ -3,9 +3,10 @@
 decree itself (messages, machines, scripts, plugins, `decree check`, `emit`, `install`,
 `status`) is the `/decree` skill (`.claude/skills/decree/`, the files `decree init` writes;
 copy them from a fresh `decree init` on a version bump, never hand-edit them). This file is
-only what existential adds on top. Every daemon runs decree **0.6.2**, pinned in
+only what existential adds on top. Every daemon runs decree **0.6.3**, pinned in
 `services/automation/decree/Dockerfile` (`DECREE_TAG`), which CI and a host's install steps
-read too, and the webhook image is decree-go-rest 0.6.0, which bundles decree 0.6.0 (there is no 0.6.1).
+read too. automation-webhook and fleet-api are decree-go 0.6.3 (once decree-go-rest), which
+queues through the daemon's socket, so a daemon it fronts runs 0.6.3 or newer.
 
 ## One place, three projects
 
@@ -87,12 +88,19 @@ its `plugin on` line on some docs page (validate conventions).
 - **`lib/` is ours, not decree's.** decree 0.6 has no `.decree/lib/` and no `$DECREE_LIB`; it
   lets a project keep a folder of its own, and this one does. `automation/lib/` holds only the
   plugin system's own (`automations/`) and the daemon's (`file-handlers.ts`,
-  `attention-notify.sh`, `skill-notes.md`), copied into each project every run
+  `attention-notify.sh`), copied into each project every run
   (`.decree/lib/.shared`). Everything else there is some plugin's `x-exist-lib`
   (`.decree/lib/.plugins`); the gate fails two plugins shipping one path. A script reaches it
   as `.decree/lib/<path>` (a script runs in the project root); a lib file reaches another
   beside it by its own path. code-server reads `model.sh`, `pi.sh` and `capture/` from
   `/workspace/.decree/lib/`.
+- **A skill ships with the plugin it explains.** A plugin's `x-exist-skills`
+  (`{<name>: <SKILL.md>}`) are written, in the workspace project only, to
+  `workspace/.claude/skills/<name>/` (listed in `.decree/lib/.skills`, cleared like its lib),
+  where Claude Code and opencode both read them (`fleet`'s `gpu-leasing`, `skill`'s
+  `existential`). The stack's own docs are qmd's `existential` collection (`site/docs`, mounted
+  read-only, searched only when a query names it), and automation-webhook's decree-go serves
+  MCP at `/mcp`, which code-server hands both CLIs as `decree` (Claude asks before each call).
 - **Yours is in the store.** Data a person edits (the newsletter's `feeds.txt` and `taste.md`,
   pi's departments) is a plugin's `state:`, written once, never overwritten, removed or
   exported. In `automation` and `backup` each machine's `state/` is a link to
@@ -100,7 +108,7 @@ its `plugin on` line on some docs page (validate conventions).
   code: the store is where a person and every container write it. On the host,
   `state/` is a folder. Code a person tunes (the agent-handoff processor's CRITERIA) is still
   code: changed in its plugin file. The project's own config ships as examples copied once:
-  `automation/handlers.exist.yml` and `decree-go-rest.exist.yml`.
+  `automation/handlers.exist.yml` and `decree-go.exist.yml`.
 - **Triggers are plugin keys.** `cron:` (a cron file, `machines/<name>/cron/`),
   `x-exist-handlers` (entries in `.decree/handlers.yml` for its machine) and `x-exist-when`
   (the kind of note that starts it: `note_watch` reads it from `.decree/plugins/`, and the
@@ -131,8 +139,8 @@ its `plugin on` line on some docs page (validate conventions).
   a POST answers a lease, refusing any run that is not `gpu_lease`'s; and, on a GPU box's host,
   `lease_gpu`: modes `llm`, `comfy`, `tts`, `strata`, its swap unloading llama.cpp's router and
   ComfyUI, and stopping or starting the TTS tmux session and Strata's container; a separate host-only plugin, so a host that also runs the stack
-  never has two queues for one card; its lease is served over decree-go-rest's emit, read and
-  reply endpoints, no release machine; that decree-go-rest is the box's `hosting/fleet-api`
+  never has two queues for one card; its lease is served over decree-go's emit, read and
+  reply endpoints, no release machine; that decree-go is the box's `hosting/fleet-api`
   service, pulled as an image and run by Compose, never started from the host), `decree_skill`
   (`skill`), `decree_develop` and `decree_qa` (`repo_develop`, `repo_qa`). Not
   `decree_registry` (the model endpoint resolvers do that) nor `decree_newsletter` (its
@@ -207,9 +215,9 @@ its `plugin on` line on some docs page (validate conventions).
 ## Around the daemons
 
 - **Webhook:** `automation-webhook` (its own folder and flag, an add-on outside Core;
-  everything it triggers also runs from code-server's terminal) runs decree-go-rest with its daemon off, over
+  everything it triggers also runs from code-server's terminal) runs decree-go with its daemon off, over
   the `automation` project (read-only, `inbox/` writable). Endpoints are
-  `workspace/.decree/decree-go-rest.yml` (seeded from `automation/`); edits load
+  `workspace/.decree/decree-go.yml` (seeded from `automation/`); edits load
   without a restart.
 - **Whoever can write `workspace/` can write messages, not code.** A cron file, an inbox
   message or a handler there starts a machine that is already installed, with the params it
@@ -221,7 +229,7 @@ its `plugin on` line on some docs page (validate conventions).
   seconds unchanged (30 by default; a delete fires at once). `.git/` and anything `git
   check-ignore` ignores never fires, the same rule as `workspace_sync`; nothing else is
   filtered. A handler's machine must declare `path` and `change`, or `decree emit` refuses it
-  and the watcher logs that. Claude learns this from `automation/lib/skill-notes.md`.
+  and the watcher logs that. Claude learns this from the `existential` skill (`automation/plugins/skill.md`).
   Nextcloud's `/files` webhook is the optional older path. Tested by
   `src/test/unit/test-file-handlers.sh`.
 - **Telemetry is the event log.** Each host's alloy, which the `report_host` plugin keeps

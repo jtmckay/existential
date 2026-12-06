@@ -231,7 +231,7 @@ assert_eq "...for the week" "week" "$(cron look-back-weekly.md period)"
 assert_eq "the monthly cron runs this machine" "look_back" "$(cron look-back-monthly.md machine)"
 assert_eq "...only at month-end" "true" "$(cron look-back-monthly.md period_end_only)"
 assert_eq "POST /look-back, which the plugin brings, queues this machine" "look_back" \
-    "$(yq -r '.endpoints[] | select(.path == "/look-back") | .message.machine' "${TMP}/unpacked/.decree/decree-go-rest.yml")"
+    "$(yq -r '.endpoints[] | select(.path == "/look-back") | .message.machine' "${TMP}/unpacked/.decree/decree-go.yml")"
 
 # Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own
 # FAIL→non-zero-exit path is itself testable (src/test/run-all.sh selfcheck).

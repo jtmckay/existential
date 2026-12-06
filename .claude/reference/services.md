@@ -236,13 +236,13 @@ decree project:
   next tick. `services/automation/exist.initial.sh` writes its `plugins/` from the plugins
   that are on and tagged `x-exist-project: automation`, the plugin system's among them, at the
   checkout's version, and `decree install` installs them (`.claude/reference/decree.md`); it
-  copies `.gitignore`, `decree-go-rest.yml` and `handlers.yml` only while they are absent, so
+  copies `.gitignore`, `decree-go.yml` and `handlers.yml` only while they are absent, so
   the user's edits win. `lib/` is `automation/lib/` (the shared part) plus each installed
   plugin's `x-exist-lib`, copied in the same way;
   `.env` (`automation/.env`) and `/secrets` (`automation/secrets/`) are mounted from the repo
   so nothing secret is ever written under `workspace/`. With `FILE_HANDLERS=1` the entrypoint
-  writes the decree skill a `decree init` writes to `workspace/.claude/skills/decree/`, and
-  `automation/lib/skill-notes.md` beside it as `workspace/.claude/skills/existential/`,
+  writes the decree skill a `decree init` writes to `workspace/.claude/skills/decree/`
+  (the `existential` skill beside it is the `skill` plugin's `x-exist-skills`, written by the sync),
   whenever the image's decree version or those notes change (stamped in `/data`). With
   `FILE_HANDLERS=1` it keeps `automation/lib/file-handlers.ts` running (plain `node`, not
   `tsx`: it never exits, and tsx holds a second node beside it), which watches `/workspace`
@@ -299,12 +299,13 @@ order. An order file that fails stops the ones after it until `decree retry <id>
 daemon start). Add an order file for a new service and you add its `wait_for_*` script.
 
 **`automation-webhook` does not use this image**, and is its own service folder
-(`services/automation-webhook/`, its own flag, outside Core). It is decree-go-rest
-(`ghcr.io/jtmckay/decree-go-rest`, pinned to its release tag; it bundles the same decree version), with
-its own daemon off, over the `automation` project mounted read-only plus a writable `inbox/`.
-Each endpoint in `workspace/.decree/decree-go-rest.yml` (seeded from `automation/`) turns an authenticated POST into a `decree emit`
+(`services/automation-webhook/`, its own flag, outside Core). It is decree-go
+(`ghcr.io/jtmckay/decree-go`, pinned to the release that matches `DECREE_TAG`), with
+its own daemon off, over the `automation` project mounted read-only: it queues through the
+daemon's socket, `.decree/daemon.sock` (decree 0.6.3 or newer), and writes nothing itself.
+Each endpoint in `workspace/.decree/decree-go.yml` (seeded from `automation/`) turns an authenticated POST into a message
 for one fixed machine; edits load without a restart, and `GET /openapi.json` lists them. Its
-healthcheck is the binary probing itself (`decree-go-rest -healthcheck`).
+healthcheck is the binary probing itself (`decree-go -healthcheck`).
 
 ## Long-running processes outside compose: tmux
 

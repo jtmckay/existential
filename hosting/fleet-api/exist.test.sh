@@ -14,7 +14,7 @@ skip_if_disabled
 
 API="http://fleet-api:8801"
 http_probe "fleet-api /healthz" "${API}/healthz" 200
-# 429 too: a request without the secret counts against decree-go-rest's failure rate limit.
+# 429 too: a request without the secret counts against decree-go's failure rate limit.
 http_probe_any "fleet-api refuses a lease without the fleet secret" "${API}/gpu/llm/exist-test" '^(401|429)$' 5 -X POST
 
 finish

@@ -160,6 +160,11 @@ code-server to remove all three.
 **opencode** in code-server gets the same server as a `remote` MCP entry in the config
 code-server writes.
 
+**The stack's own docs** are indexed too, as the collection `existential` (this site's
+`site/docs`, mounted read-only from the checkout, without `graveyard/` and `backlog/`). A
+search leaves it out unless the call names it, `"collections": ["existential"]`, so a
+question about your notes never turns up the manual. The recall skill says when to.
+
 **The tool being available does not mean it is used.** Claude searches when the skill's
 description matches the conversation: questions about your plans, decisions, people,
 projects or setup. It doesn't search on every message. Ask "check my notes" when you

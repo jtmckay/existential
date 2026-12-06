@@ -84,6 +84,8 @@ services:
       - EXIST_MODEL_URL=${EXIST_MODEL_URL:-}
       - EXIST_MODEL_KEY=${EXIST_MODEL_KEY:-}
       - EXIST_FLEET_SECRET=${EXIST_FLEET_SECRET:-}
+      # Where the fleet's offers are (the controller's Loki), for fleet_offers in a terminal here.
+      - EXIST_FLEET_LOKI=${EXIST_FLEET_LOKI:-}
       # What you type into claude and opencode lands in workspace/.capture/
       # (the capture plugin's lib/capture/); entrypoint.sh wires both unless this is false.
       - CODE_SERVER_CAPTURE=${CODE_SERVER_CAPTURE:-true}
@@ -95,6 +97,9 @@ services:
       # pi's other MCP servers, the same ones automation's pi gets (lib/pi.sh).
       - EXIST_IS_AI_FIRECRAWL=${EXIST_IS_AI_FIRECRAWL:-false}
       - EXIST_IS_AI_MCP=${EXIST_IS_AI_MCP:-false}
+      # automation-webhook's MCP (decree-go's /mcp), for both CLIs when it is on.
+      - EXIST_IS_SERVICES_AUTOMATION_WEBHOOK=${EXIST_IS_SERVICES_AUTOMATION_WEBHOOK:-false}
+      - AUTOMATION_WEBHOOK_MCP_SECRET=${AUTOMATION_WEBHOOK_MCP_SECRET:-}
     volumes:
       - ./entrypoint.sh:/entrypoint.sh:ro
       # model.sh, pi.sh and capture/ are read from /workspace/.decree/lib/, where

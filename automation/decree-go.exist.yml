@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/jtmckay/decree-go-rest/main/decree-go-rest.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jtmckay/decree-go/main/decree-go.schema.json
 #
 # automation-webhook's endpoints. Each turns an authenticated POST into a
 # `decree emit` for one fixed machine; the request body is the message body,
-# path parameters become params. Every key: decree-go-rest's SPEC.md §3.
+# path parameters become params. Every key: decree-go's SPEC.md §3.
 #
 # Secrets are never here, only the environment variables that hold them
 # (services/automation-webhook/docker-compose.exist.yml), so this file is tracked. The
@@ -13,7 +13,12 @@
 #
 # Edits are picked up without a restart; an invalid edit keeps the old table
 # serving and shows up in /healthz. GET /openapi.json lists every endpoint.
-secret_env: DECREE_GO_REST_SECRET
+secret_env: DECREE_GO_SECRET
+
+# MCP at /mcp, for code-server's agents: a tool per endpoint below, run_status, and
+# what waits in attention/ as resources. Its secret is AUTOMATION_WEBHOOK_MCP_SECRET.
+# No reply_machines: a model never answers an approval. Added or removed: restart.
+mcp: {}
 
 endpoints:
   - path: /notify

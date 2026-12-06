@@ -5,14 +5,14 @@ sidebar_position: 12
 
 # Fleet API
 
-- Source: https://github.com/jtmckay/decree-go-rest
+- Source: https://github.com/jtmckay/decree-go
 - Port: `:8801`, on the network, behind the fleet secret
 
-A GPU box's lease API: [decree-go-rest](../plugins/http.md), pulled as an image, in front of the
+A GPU box's lease API: [decree-go](../plugins/http.md), pulled as an image, in front of the
 box's own decree project (the checkout's `.decree`). Another host's fleet lib asks it for the
 card (`POST /gpu/<mode>/<client>`), and the box's `lease_gpu`, in its
-[host daemon](./host-daemon.md), carries the lease out. It runs no work itself and can write
-nothing but `.decree/inbox/`.
+[host daemon](./host-daemon.md), carries the lease out. It runs no work itself and writes
+nothing: it queues through the host daemon's socket (decree 0.6.3 or newer).
 
 Only a GPU box runs it, and a GPU box is host-wired by choice: `lease_gpu` starts and stops the
 box's GPU processes, so it needs the host daemon. The controller never runs it; its API is the
@@ -27,7 +27,7 @@ On the GPU box:
 ```
 
 That turns the service on (`EXIST_IS_HOSTING_FLEET_API=true`), writes its config once
-(`.decree/decree-go-rest.yml`, the box's own, to which each host plugin adds its endpoints) and
+(`.decree/decree-go.yml`, the box's own, to which each host plugin adds its endpoints) and
 starts it. It is `restart: unless-stopped`, so it comes back with the container engine after a
 reboot.
 

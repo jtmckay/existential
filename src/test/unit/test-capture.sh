@@ -138,7 +138,7 @@ unset CLAUDE_CONFIG_DIR
 
 # ── webhook ───────────────────────────────────────────────────────────────────
 assert_eq "POST /capture, which the plugin brings, queues the capture machine" "capture" \
-    "$(yq -r '.endpoints[] | select(.path == "/capture") | .message.machine' "${TMP}/unpacked/.decree/decree-go-rest.yml")"
+    "$(yq -r '.endpoints[] | select(.path == "/capture") | .message.machine' "${TMP}/unpacked/.decree/decree-go.yml")"
 W="${TMP}/w"; mkdir -p "$W"
 printf -- '---\nmachine: capture\n---\n{"source":"phone","text":"buy filters"}\n' > "${W}/message.md"
 # As decree runs it: in the project root, where .decree/lib/ is.

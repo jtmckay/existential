@@ -119,11 +119,10 @@ echo b2 > "$WS/notes/b.md"
 sleep 2
 check "a second change to a known file is change=modified" "[[ \$(runs notes/b.md modified) == 1 ]]"
 
-# Claude in the workspace is told how to write one (entrypoint.sh puts the notes beside the decree skill).
-NOTES="${REPO_DIR}/automation/lib/skill-notes.md"
+# Claude in the workspace is told how to write one (the skill plugin's existential skill, beside decree's).
+NOTES="${REPO_DIR}/automation/plugins/skill.md"
 check "the skill notes describe handlers.yml" "grep -qF 'handlers.yml' '$NOTES' && grep -qF 'keeps a folder out of every handler' '$NOTES'"
-check "the entrypoint writes the notes as a skill of their own" \
-    "grep -qF 'cp .decree/lib/skill-notes.md /workspace/.claude/skills/existential/SKILL.md' '${REPO_DIR}/services/automation/decree/entrypoint.sh'"
+check "the notes are a skill of their own" "grep -qx '  existential: |' '$NOTES'"
 check "the automation container starts the watcher" "grep -qx '      - FILE_HANDLERS=1' '${REPO_DIR}/services/automation/docker-compose.exist.yml'"
 
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"

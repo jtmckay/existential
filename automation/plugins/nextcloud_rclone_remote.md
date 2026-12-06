@@ -100,7 +100,7 @@ order:
     `file_router` emits, including the `workspace/` mount.
 
     Without this, any file processor with `rclone_src: nextcloud` (the default —
-    see `workspace/.decree/decree-go-rest.yml`) fails every download with
+    see `workspace/.decree/decree-go.yml`) fails every download with
     `didn't find section in config file ("nextcloud")`, even though the event
     routing itself works fine.
 

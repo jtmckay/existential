@@ -108,7 +108,8 @@ _opencode_config() {
         model: ("existential/" + $model),
         share: "disabled",
         plugin: (if $plugin == "" then [] else [$plugin] end),
-        mcp: ($mcp | map_values({type: "remote", url: ., enabled: true})),
+        mcp: ($mcp | map_values((if type == "string" then {url: .} else . end) as $s
+            | {type: "remote", url: $s.url, enabled: true} + (if $s.headers then {headers: $s.headers} else {} end))),
         provider: {existential: {
             name: "existential",
             npm: "@ai-sdk/openai-compatible",
@@ -141,20 +142,28 @@ fi
 # is on. Claude Code gets them at user scope with their tools allowed without a
 # prompt, plus the recall skill at the workspace root, which says when and how to
 # search; opencode gets them in its config; the terminal gets a `search` command
-# (ai/qmd/recall/search.sh). An add-on turned off is removed on the next boot. Never fatal.
+# (ai/qmd/recall/search.sh). With automation-webhook on and its decree-go.yml serving
+# mcp:, both get `decree` too, its bearer in a header: a tool per webhook endpoint, which
+# queues real work, so Claude asks before each call. An add-on turned off is removed on
+# the next boot. Never fatal. Each is a URL, or {url, headers}.
 _mcp='{}'
 [[ "${EXIST_IS_AI_QMD:-false}" == true ]] && _mcp="$(jq -c '. + {qmd: "http://qmd:8181/mcp"}' <<<"$_mcp")"
 [[ "${EXIST_IS_AI_FIRECRAWL:-false}" == true ]] && _mcp="$(jq -c '. + {firecrawl: "http://firecrawl-mcp:3003/mcp"}' <<<"$_mcp")"
 [[ "${EXIST_IS_AI_MCP:-false}" == true ]] && _mcp="$(jq -c '. + {playwright: "http://mcp-playwright:8931/mcp"}' <<<"$_mcp")"
+if [[ "${EXIST_IS_SERVICES_AUTOMATION_WEBHOOK:-false}" == true && -n "${AUTOMATION_WEBHOOK_MCP_SECRET:-}" ]] &&
+    grep -qs '^mcp:' /workspace/.decree/decree-go.yml; then
+    _mcp="$(jq -c --arg a "Bearer ${AUTOMATION_WEBHOOK_MCP_SECRET}" '. + {decree: {url: "http://automation-webhook:8801/mcp", headers: {Authorization: $a}}}' <<<"$_mcp")"
+fi
 _claude_settings="${CLAUDE_CONFIG_DIR}/settings.json"
 {
     [[ -s "$_claude_settings" ]] || echo '{}' > "$_claude_settings"
-    for _name in qmd firecrawl playwright; do
+    for _name in qmd firecrawl playwright decree; do
         claude mcp remove "$_name" --scope user >/dev/null 2>&1 || true
-        _url="$(jq -r --arg n "$_name" '.[$n] // empty' <<<"$_mcp")"
-        [[ -z "$_url" ]] || claude mcp add --transport http --scope user "$_name" "$_url" >/dev/null
+        _url="$(jq -r --arg n "$_name" '.[$n] | .url? // . // empty' <<<"$_mcp")"
+        _auth="$(jq -r --arg n "$_name" '.[$n].headers?.Authorization // empty' <<<"$_mcp")"
+        [[ -z "$_url" ]] || claude mcp add --transport http --scope user "$_name" "$_url" ${_auth:+--header "Authorization: $_auth"} >/dev/null
     done
-    jq --argjson mcp "$_mcp" '.permissions.allow = (((.permissions.allow // []) - ["mcp__qmd", "mcp__firecrawl", "mcp__playwright"]) + ($mcp | keys | map("mcp__" + .)))' \
+    jq --argjson mcp "$_mcp" '.permissions.allow = (((.permissions.allow // []) - ["mcp__qmd", "mcp__firecrawl", "mcp__playwright"]) + ($mcp | keys - ["decree"] | map("mcp__" + .)))' \
         "$_claude_settings" > "$_claude_settings.tmp" && mv "$_claude_settings.tmp" "$_claude_settings"
     if [[ "${EXIST_IS_AI_QMD:-false}" == true ]]; then
         mkdir -p /workspace/.claude/skills/recall
@@ -163,7 +172,7 @@ _claude_settings="${CLAUDE_CONFIG_DIR}/settings.json"
     else
         rm -rf /workspace/.claude/skills/recall "$NPM_BIN/search"
     fi
-} || echo "[code-server] WARN: MCP servers (qmd, firecrawl, playwright) not wired into Claude Code"
+} || echo "[code-server] WARN: MCP servers (qmd, firecrawl, playwright, decree) not wired into Claude Code"
 if [[ ! -f "${_LIB}/model.sh" ]]; then
     echo "[code-server] WARN: no model lib in the workspace (is automation on?), so opencode is not configured"
 else

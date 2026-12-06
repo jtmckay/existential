@@ -428,9 +428,11 @@ function checkDecreeVersions(): string[] {
   if (!tag) return [];
   const minor = (v: string) => v.split('.').slice(0, 2).join('.');
   const pins: Array<[string, RegExp, boolean]> = [
-    ['services/automation-webhook/docker-compose.exist.yml', /image: ghcr\.io\/jtmckay\/decree-go-rest:(\S+)/g, true],
+    ['services/automation-webhook/docker-compose.exist.yml', /image: ghcr\.io\/jtmckay\/decree-go:(\S+)/g, true],
+    ['hosting/fleet-api/docker-compose.exist.yml', /image: ghcr\.io\/jtmckay\/decree-go:(\S+)/g, true],
     ['.github/workflows/ci.yml', /install\.sh \| sh -s -- v(\S+)/g, false],
     ['site/docs/hosting/host-daemon.md', /install\.sh \| sh -s -- v(\S+)/g, false],
+    ['site/docs/hosting/controller-and-workers.md', /install\.sh \| sh -s -- v(\S+)/g, false],
   ];
   return pins.flatMap(([f, re, sameMinor]) => [...read(f).matchAll(re)]
     .filter(m => sameMinor ? minor(m[1]) !== minor(tag) : m[1] !== tag)

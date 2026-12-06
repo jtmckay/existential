@@ -47,7 +47,7 @@ against a stub that serves only `/v1`.
 is `EXIST_MODEL_KEY` (a hosted LLM's API key), else the fleet secret, which the gateway and
 Strata take; every model caller sends it (`model_chat`, `ocr.ts`, pi, opencode, Home Assistant).
 A call under a fleet lease sends the fleet secret, the GPU host's key. `EXIST_FLEET_SECRET` is
-generated and the same on every host, the bearer for leases (decree-go-rest). ollama ignores both.
+generated and the same on every host, the bearer for leases (decree-go). ollama ignores both.
 
 **STT/TTS get no endpoint keys.** The wyoming services are CPU-only, so there is no VRAM to
 spread, and Home Assistant is told where they live in its own UI.
