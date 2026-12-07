@@ -20,6 +20,9 @@ services:
       resources:
         limits:
           memory: 128M
+    # SELinux denies container_t a connect to the host daemon's (unconfined) socket, whatever its uid.
+    security_opt:
+      - label=disable
     networks:
       - exist
     # On the network: every host's fleet lib asks it. Plain HTTP; the bearer secret is the key.
