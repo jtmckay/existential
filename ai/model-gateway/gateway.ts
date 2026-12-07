@@ -269,10 +269,12 @@ const GPU_PAGE = `<!DOCTYPE html>
   @media (prefers-color-scheme: dark) { :root { --bg: #0c0e11; --card: #16191e; --fg: #e8eaed; --mute: #9aa1ab; --line: #272c34; --chip: #1f242b;
     --acc: #3b82f6; --ok: #4ade80; --ok-bg: #14532d55; --warn: #fbbf24; --warn-bg: #78350f55; --bad: #f87171; --bad-bg: #7f1d1d55; } }
   * { box-sizing: border-box; }
-  html, body { overscroll-behavior-y: none; }
   body { margin: 0; background: var(--bg); color: var(--fg); -webkit-tap-highlight-color: transparent; }
   main { max-width: 40rem; margin: 0 auto; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); }
-  header { display: flex; align-items: baseline; justify-content: space-between; margin: .5rem 0 1rem; }
+  header { display: flex; align-items: baseline; justify-content: space-between; margin: .5rem 0 .5rem; }
+  nav { display: flex; gap: .4rem; flex-wrap: wrap; margin: 0 0 1rem; }
+  nav a { font-size: .85rem; color: var(--fg); text-decoration: none; padding: .35rem .75rem; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+  nav a:active { background: var(--chip); }
   h1 { font-size: 1.6rem; margin: 0; letter-spacing: -.02em; }
   .live { font-size: .85rem; color: var(--mute); display: flex; align-items: center; gap: .4rem; }
   .dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ok); }
@@ -314,17 +316,22 @@ const GPU_PAGE = `<!DOCTYPE html>
   .link { background: none; color: var(--mute); text-decoration: underline; font-size: .85rem; padding: .5rem 0; }
   .skel { height: 12rem; background: linear-gradient(90deg, var(--card), var(--chip), var(--card)); background-size: 200% 100%; animation: sh 1.2s infinite; }
   @keyframes sh { to { background-position: -200% 0; } }
-  #toast { position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translate(-50%, 150%); max-width: calc(100% - 2rem);
-    background: var(--fg); color: var(--bg); padding: .75rem 1rem; border-radius: 12px; font-size: .95rem; box-shadow: 0 8px 24px #0004; transition: transform .25s; }
-  #toast.on { transform: translate(-50%, 0); } #toast.err { background: var(--bad); color: #fff; }
+  #toast { position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translate(-50%, 1rem); max-width: calc(100% - 2rem);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    background: var(--fg); color: var(--bg); padding: .75rem 1rem; border-radius: 12px; font-size: .95rem; box-shadow: 0 8px 24px #0004; transition: transform .25s, opacity .25s, visibility .25s; }
+  #toast.on { transform: translate(-50%, 0); opacity: 1; visibility: visible; } #toast.err { background: var(--bad); color: #fff; }
   @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
 </style></head><body>
 <main>
   <header><h1>GPUs</h1><div class="live" id="live" aria-live="polite"></div></header>
+  <nav aria-label="Grafana dashboards"><a data-to="/d/hosts/hosts">Hosts</a><a data-to="/d/decree-overview/decree-overview">Decree Overview</a><a data-to="/d/notifications/notifications">Notifications</a></nav>
   <div id="app"><div class="card skel"></div></div>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
+// Grafana's dashboards: this page is also served at grafana.<domain>/gpu, where they are next door.
+const grafana = location.hostname.startsWith('model-gateway.') ? 'https://grafana.' + location.hostname.slice(14) : '';
+document.querySelectorAll('nav a').forEach(a => { a.href = grafana + a.dataset.to; });
 const MODES = { llm: ['Language models', 'llama.cpp'], comfy: ['Images', 'ComfyUI'], tts: ['Speech', 'Text to speech'],
   strata: ['Strata', 'Large models'], free: ['Free', 'Nothing on the card'] };
 const HOUR = 3600e3;
@@ -463,7 +470,7 @@ render(); load(); setInterval(load, 5000);
 http.createServer(async (req, res) => {
   const path = (req.url ?? '/').split('?')[0];
   if (path === '/health') return send(res, 200, { ok: true });
-  if (path === '/gpu' && req.method === 'GET') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(GPU_PAGE); }
+  if (path === '/gpu' && req.method === 'GET') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(GPU_PAGE); }
   if (path === '/ready' && req.method === 'GET') return toLoki(req, res, '/ready');
   if (!SECRET) return fail(res, 503, 'no EXIST_FLEET_SECRET: this host is not in a fleet');
   if (!authorized(req)) return fail(res, 401, 'the key is the fleet secret (EXIST_FLEET_SECRET)');

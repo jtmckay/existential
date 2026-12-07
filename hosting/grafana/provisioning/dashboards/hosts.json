@@ -5,7 +5,8 @@
   "id": null,
   "links": [
     { "title": "Decree Overview", "type": "link", "url": "/d/decree-overview/decree-overview" },
-    { "title": "GPUs", "type": "link", "url": "/gpu", "tooltip": "Each GPU host live: who holds its card, who waits, and a button to take it for an hour" }
+    { "title": "Notifications", "type": "link", "url": "/d/notifications/notifications" },
+    { "title": "GPUs", "type": "link", "url": "/gpu?orgId=0", "tooltip": "Each GPU host live: who holds its card, who waits, and a button to take it for an hour" }
   ],
   "schemaVersion": 39,
   "tags": ["hosts", "decree"],

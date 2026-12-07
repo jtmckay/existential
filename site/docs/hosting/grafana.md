@@ -26,6 +26,8 @@ Dashboards for [Prometheus](./prometheus.md) metrics and [Loki](./loki.md) logs,
 | Notifications dashboard | `provisioning/dashboards/notifications.json` | Every notification the stack sent to ntfy: which topics, and what each said |
 | decree alerts | `provisioning/alerting/decree.yaml` | A failed run in `automation-backup` or a host's own project, a backup with no `done` run in 48h, a container that stopped running on a host, or a host that stopped reporting → one ntfy notification |
 
+The GPUs link is `/gpu?orgId=0`: Grafana keeps a plain `/...` link inside its own app, where `/gpu` is no page, and loads the page for real only for another organisation's link; the GPUs page ignores the query.
+
 Grafana re-reads the dashboards directory every 30 seconds, so a dashboard JSON edit lands without a restart. Datasource provisioning is applied at startup only — restart grafana after editing a datasource YAML.
 
 ## Decree Overview dashboard

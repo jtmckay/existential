@@ -4,7 +4,9 @@
   "graphTooltip": 1,
   "id": null,
   "links": [
-    { "title": "Hosts", "type": "link", "url": "/d/hosts/hosts" }
+    { "title": "Hosts", "type": "link", "url": "/d/hosts/hosts" },
+    { "title": "Notifications", "type": "link", "url": "/d/notifications/notifications" },
+    { "title": "GPUs", "type": "link", "url": "/gpu?orgId=0", "tooltip": "Each GPU host live: who holds its card, who waits, and a button to take it for an hour" }
   ],
   "panels": [
     {
