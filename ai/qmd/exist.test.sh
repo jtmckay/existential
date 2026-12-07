@@ -64,8 +64,10 @@ fi
 # layer (a scan: there is no OCR) is recorded instead, and is not searchable.
 for _d in /repo/volumes/qmd_cache/documents /volumes/qmd_cache/documents; do
     [[ -d "$_d" ]] || continue
-    CONVERTED=$(find "$_d" -name '*.md' | wc -l); NOTEXT=$(find "$_d" -name '*.none' | wc -l)
-    ok "qmd indexes ${CONVERTED} PDF/Word file(s)"
+    CONVERTED=$(find "$_d" -name '*.md' | wc -l)
+    # A drawing with no words is not a problem: only PDF and Word files are counted.
+    NOTEXT=$(find "$_d" -name '*.none' ! -name '*.excalidraw*.md.md.none' | wc -l)
+    ok "qmd indexes ${CONVERTED} PDF, Word and Excalidraw file(s)"
     if (( NOTEXT > 0 )); then
         warn "every PDF/Word file has text" "${NOTEXT} have no text layer (scans; OCR is not supported), so search can't see them" \
              "docker logs qmd | grep 'not searchable'"

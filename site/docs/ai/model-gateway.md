@@ -19,10 +19,10 @@ On the controller, `./existential.sh run fleet controller` turns
 it on with Loki. Then `docker compose up -d`. It is the fleet's API: besides `/v1` it serves
 `GET /plugins/fleet_gpu.md`, the fleet lib as a decree plugin for a project of your own
 ([Controller and Workers](../hosting/controller-and-workers.md#a-decree-project-of-your-own)).
-It also fronts the controller's Loki for the hosts on your own network (`/loki/api/v1/push`,
-`query_range`, `labels`, `status/buildinfo`), so Loki itself, which has no login, never leaves
-loopback. Every path but `/health` and `/ready` takes the fleet secret, and a body is capped at
-64 MB. It reads the fleet lib from the repo's own plugin file (`automation/plugins/fleet.md`,
+It serves the [GPUs page](#the-gpus-page) too, and fronts the controller's Loki for the hosts
+on your own network (`/loki/api/v1/push`, `query_range`, `labels`, `status/buildinfo`), so
+Loki itself, which has no login, never leaves loopback. Every path but `/health`, `/ready` and
+the GPUs page itself takes the fleet secret, and a body is capped at 64 MB. It reads the fleet lib from the repo's own plugin file (`automation/plugins/fleet.md`,
 read-only), never the workspace's copy, which an automation or a synced device could change,
 and nothing of the host's.
 
@@ -48,6 +48,25 @@ host in the fleet has. `EXIST_MODEL_CHAT` blank means the first model the fleet 
 
 Calls in a burst share one lease, given back 5 seconds after the last (`FLEET_IDLE`). Decree
 scripts on the controller lease the same way, so they wait their turn with your editor.
+
+## The GPUs page
+
+`/gpu`, here and at `https://grafana.<domain>/gpu` (the Hosts dashboard links to it), shows
+every host whose offers carry a lease (an AI box with `lease_gpu` and [fleet-api](../hosting/fleet-api.md)),
+live: the mode its card is in, each lease that holds it and until when, and each that waits.
+Its buttons take the card for an hour (`POST /gpu/hold/<mode>` on the box, holder `manual`) in
+a mode the box offers or `free`, none of its services; **Release** gives back such a hold, and
+only such a hold. A hold waits its turn in line like any lease, and when it ends the card is
+shared again in the mode it was left in.
+
+Work that took no lease shows too: when ComfyUI's queue is busy and no `comfy` lease holds the
+card (prompts sent straight to ComfyUI, from its own page most often), the card says **In use,
+no lease**, with a button for an Images hold, which makes the rest wait their turn while you use
+ComfyUI by hand.
+
+The page itself needs no key. It asks for the fleet secret once and keeps it in the browser;
+its calls (`GET /gpu/status`, `POST /gpu/hold/<host>/<mode>`, `POST
+/gpu/release/<host>/<lease>`) take it like every other path.
 
 ## Feedback
 

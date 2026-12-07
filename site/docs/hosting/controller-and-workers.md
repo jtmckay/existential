@@ -314,6 +314,13 @@ id=$(./existential.sh run peers lease <ai-box> comfy my-batch)
 ./existential.sh run peers release <ai-box> comfy "$id"
 ```
 
+From a browser, the controller's **GPUs page** (`https://grafana.<domain>/gpu`, linked from
+Grafana's Hosts dashboard) shows each GPU box live: the mode its card is in, who holds it until
+when, and who waits. Its buttons take the card for an hour in one mode, or `free` (none of the
+box's services, for your own use), after whatever is ahead in line; **Release** gives it back
+sooner. Either way the card is then shared again in whatever mode it was left: the next lease
+that asks swaps it. The page asks for the fleet secret once ([model gateway](../ai/model-gateway.md#the-gpus-page)).
+
 ### A decree project of your own
 
 Any decree project, existential or not, can lease the fleet's GPUs through the `fleet_gpu` plugin,

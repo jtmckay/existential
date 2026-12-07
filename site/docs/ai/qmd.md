@@ -70,14 +70,19 @@ Paths are shown to the agent with a short description of where they come from:
 | `ai/` | written by automations: drafts to check |
 | `ai/conversations/` | prompts the person typed into an AI, dated: questions and ideas, not decisions |
 
-## PDF and Word files
+## PDF, Word and Excalidraw files
 
-On each refresh, every PDF and `.docx` file the rules above allow is turned into text
+On each refresh, every PDF, `.docx` and Excalidraw drawing (`.excalidraw.md`, and a copy like `.excalidraw 1.md`) file the rules above allow is turned into text
 under `qmd_cache/documents/`, one Markdown file per original at the same path plus
 `.md`, and indexed as its own collection, `documents`. A PDF's pages become
 `## Page N` headings, so a hit says which page; a Word file keeps its headings, lists
 and tables. Images are dropped. pdftotext (poppler) reads PDFs and mammoth reads Word
 files, both inside the qmd container.
+
+A drawing is indexed only as its words, the plugin's `Text Elements` section, one
+element a line; the drawing's JSON (shapes, coordinates, ids) is never indexed, and the
+original is left out of the `workspace` collection. A drawing with no words is recorded
+like a scan.
 
 - Only the text layer is read. A scanned PDF has none: it is recorded as
   `<path>.md.none`, logged once as `not searchable`, and counted by `run qmd test`.

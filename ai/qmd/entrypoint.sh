@@ -59,9 +59,9 @@ ignored() {  # <path> <glob>...
   return 1
 }
 
-# Each PDF and Word (.docx) file in the workspace as Markdown qmd can index:
-# $DOCS/<path>.md holds the text of <path>, a PDF's pages as "## Page N"
-# headings. Text layers only, no OCR: a file with no text (a scan) gets
+# Each PDF, Word (.docx) and Excalidraw (.excalidraw.md) file in the workspace as
+# Markdown qmd can index: $DOCS/<path>.md holds the text of <path>, a PDF's pages
+# as "## Page N" headings, a drawing's words without its JSON. Text layers only, no OCR: a file with no text (a scan) gets
 # <path>.md.none with the reason instead. Each output carries its source's
 # mtime, so a file is converted again only when it changes, and an output whose
 # source is gone or now ignored is deleted.
@@ -85,17 +85,24 @@ convert_documents() {
       # comes out backslash-escaped ("HO\-3"), which a snippet shouldn't show.
       *.docx) body=$(mammoth --output-format=markdown "$src" 2>/dev/null |
                 sed -E 's/!\[[^]]*\]\(data:[^)]*\)//g; s/\\([[:punct:]])/\1/g') || rc=$? ;;
+      # An Excalidraw drawing (Obsidian's plugin): its words are the "Text Elements"
+      # section, one element a line, each ending in its " ^blockid"; the rest is the
+      # drawing's JSON, which search has no use for.
+      *.excalidraw*.md) body=$(awk '/^#+ Text Elements$/ { on = 1; next }
+                /^#+ (Drawing|Embedded [Ff]iles|Element Links)$/ { on = 0 }
+                on && !/^%%$/ { sub(/ \^[A-Za-z0-9_-]+$/, ""); print }' "$src" | cat -s) || rc=$? ;;
     esac
     if (( rc == 0 )) && grep -q '[[:alnum:]]' <<<"$body"; then
       printf '# %s\n\nText extracted from `%s` in the workspace.\n\n%s\n' "${rel##*/}" "$rel" "$body" > "$out.tmp"
       mv "$out.tmp" "$out"; touch -r "$src" "$out"
     else
       why="no text layer: a scan or images only (OCR is not supported)"
+      [[ "${src,,}" != *.excalidraw*.md ]] || why="a drawing with no words in it"
       (( rc == 0 )) || why="could not be read (encrypted or damaged)"
       echo "$why" > "$out.none"; touch -r "$src" "$out.none"
       log "not searchable: $rel: $why"
     fi
-  done < <(find "$WS" -path '*/.*' -prune -o -type f \( -iname '*.pdf' -o -iname '*.docx' \) -print0 2>/dev/null)
+  done < <(find "$WS" -path '*/.*' -prune -o -type f \( -iname '*.pdf' -o -iname '*.docx' -o -iname '*.excalidraw*.md' \) -print0 2>/dev/null)
   while IFS= read -r -d '' out; do
     [[ -n "${keep[${out%.none}]:-}" ]] || rm -f "$out"
   done < <(find "$DOCS" -type f \( -name '*.md' -o -name '*.none' \) -print0)
@@ -112,7 +119,8 @@ write_config() {
     echo "  workspace:"
     echo "    path: $WS"
     echo "    pattern: \"**/*.md\""
-    [[ -z "$ignore" ]] || printf '    ignore:\n%s\n' "$ignore"
+    # A drawing is indexed as its words, in documents: never its JSON, here.
+    printf '    ignore:\n      - "**/*.excalidraw*.md"\n%s\n' "$ignore"
     echo "    context:"
     echo "      \"/\": \"The person's own notes, project knowledge and decisions: plain Markdown they write and edit.\""
     echo "      \"/ai\": \"Written by automations, not by the person: drafts and results to check before relying on them.\""
@@ -122,7 +130,7 @@ write_config() {
     echo "    pattern: \"**/*.md\""
     [[ -z "$ignore" ]] || printf '    ignore:\n%s\n' "$ignore"
     echo "    context:"
-    echo "      \"/\": \"Text extracted from the person's PDF and Word files, which they keep but did not necessarily write. qmd://documents/<path>.md is the text of <path> in the workspace; '## Page N' headings are a PDF's pages, and line numbers count lines of this text, not of the original file.\""
+    echo "      \"/\": \"Text extracted from the person's PDF and Word files, which they keep but did not necessarily write, and the words in their Excalidraw drawings. qmd://documents/<path>.md is the text of <path> in the workspace; '## Page N' headings are a PDF's pages, and line numbers count lines of this text, not of the original file.\""
     # The stack's own docs, read-only from the checkout: searched only when a query names
     # the collection, so a question about the person's notes never turns up the manual.
     echo "  existential:"
@@ -154,9 +162,11 @@ refresh() {
   # `qmd embed` exits 0 even when the model download fails, so what counts is
   # what is still waiting for a vector afterwards.
   out=$(qmd embed "${force[@]}" 2>&1)
+  # -f deletes every vector first, so it runs once per model, whatever this pass left
+  # pending: a file that failed is retried by the next pass alone, not the whole index.
+  echo "$model" > /cache/embed-model
   pending=$(qmd status 2>/dev/null | sed -n 's/^ *Pending: *\([0-9]*\).*/\1/p')
   if [[ "${pending:-0}" == 0 ]]; then
-    echo "$model" > /cache/embed-model
     echo "ok $(date -u +%FT%TZ)" > /cache/refresh.status
   else
     log "NEURAL INDEX NOT READY: ${pending} file(s) have no vectors, so search finds them by keyword only." \

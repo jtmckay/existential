@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test-model-gateway.sh — ai/model-gateway/gateway.ts, against a stub fleet lib, a stub GPU
 # host and a stub Loki: it keeps out a call without the fleet secret, fronts Loki behind it, takes
-# feedback into it, lists what the fleet offers,
+# feedback into it, lists what the fleet offers, serves the GPUs page (each card, a person's hold),
 # sends a call to the host whose offer lists its model under that host's lease (fleet_use,
 # then fleet_done once the answer is back), and says so when no host offers the model.
 set -euo pipefail
@@ -21,7 +21,7 @@ PIDS=()
 _cleanup() { local p; for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done; rm -rf "$TMP"; }
 trap _cleanup EXIT
 
-UP=47811 GW=47812 LK=47813
+UP=47811 GW=47812 LK=47813 CARD=47814
 
 # The GPU host: answers /v1/chat/completions with the model and key it was sent.
 cat > "${TMP}/up.js" <<EOF
@@ -46,9 +46,28 @@ require('http').createServer((req, res) => {
 EOF
 node "${TMP}/loki.js" & PIDS+=($!)
 
+# A GPU host's card (lease_gpu behind its decree-go): one lease held by a person, one waiting;
+# a hold and a release are logged to $TMP/card.
+cat > "${TMP}/card.js" <<EOF
+const who = {L1: 'manual', L2: 'laptop', L9: 'gateway'};
+require('http').createServer((req, res) => {
+  const send = (s, b) => { res.writeHead(s, {'content-type': 'application/json'}); res.end(JSON.stringify(b)); };
+  // ComfyUI's own queue, which needs no key: busy with work that took no lease.
+  if (req.url === '/queue') return send(200, {queue_running: [[1]], queue_pending: [[2], [3]]});
+  if (req.headers.authorization !== 'Bearer s3cret') return send(401, {});
+  if (req.method === 'POST') require('fs').appendFileSync('${TMP}/card', req.url + '\\n');
+  if (req.url === '/gpu') return send(200, {mode: 'llm', holders: [{lease: 'L1', mode: 'llm'}], queue: [{lease: 'L2', mode: 'comfy'}]});
+  const l = /^\\/gpu\\/lease\\/(\\w+)$/.exec(req.url);
+  if (l) return send(200, {run: l[1], holder: who[l[1]]});
+  if (/^\\/gpu\\/(hold\\/\\w+|lease\\/\\w+\\/release)$/.test(req.url)) return send(200, {id: 'L3'});
+  send(404, {error: 'not found'});
+}).listen(${CARD});
+EOF
+node "${TMP}/card.js" & PIDS+=($!)
+
 # The fleet lib: one host offering llm with two models; fleet_use and fleet_done leave a trace.
 cat > "${TMP}/fleet.sh" <<EOF
-fleet_offers() { echo '{"host":"gpubox","service":"llm","models":[{"id":"qwen"},{"id":"gemma"}]}'; echo '{"host":"gpubox","service":"comfy"}'; }
+fleet_offers() { echo '{"host":"gpubox","service":"llm","models":[{"id":"qwen"},{"id":"gemma"}]}'; echo '{"host":"gpubox","service":"comfy","url":"http://127.0.0.1:${CARD}","api":"http://127.0.0.1:${CARD}","lease":"http://127.0.0.1:${CARD}/gpu/comfy"}'; }
 fleet_use() { echo "use \$1" >> "${TMP}/trace"; FLEET_URL="http://127.0.0.1:${UP}/v1"; }
 fleet_done() { echo "done \$1" >> "${TMP}/trace"; }
 EOF
@@ -94,6 +113,30 @@ assert_eq "...without the secret" "" "$(jq -r .auth <<<"$out")"
 assert_eq "no other Loki path is reachable" "404" \
     "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" "http://127.0.0.1:${GW}/loki/api/v1/delete")"
 assert_eq "/ready is Loki's, with no key" "/ready" "$(curl -fsS "http://127.0.0.1:${GW}/ready" | jq -r .path)"
+
+# The GPUs page: each host whose offers carry a lease, its card and who holds and waits for it,
+# and a person's hold, an hour in a mode, given back here only when it is theirs.
+assert_eq "the GPUs page needs no key (its calls do)" "200 text/html" \
+    "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:${GW}/gpu" | cut -d';' -f1)"
+assert_eq "...its status is behind the fleet secret" "401" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${GW}/gpu/status")"
+out="$(curl -fsS "${auth[@]}" "http://127.0.0.1:${GW}/gpu/status")"
+assert_eq "the hosts with a lease, each with its card's mode" "gpubox llm" "$(jq -r '.[] | "\(.host) \(.card.mode)"' <<<"$out")"
+assert_eq "...who holds it and who waits, by the holder each lease names" "manual laptop" "$(jq -r '[.[0].card.holders[], .[0].card.queue[] | .holder] | join(" ")' <<<"$out")"
+assert_eq "...and the modes a person can hold: what it offers, and free" "comfy free" "$(jq -r '.[0].modes | join(" ")' <<<"$out")"
+assert_eq "...and ComfyUI busy with no comfy lease, as work outside the lease" '{"service":"comfy","running":1,"pending":2}' "$(jq -c '.[0].outside' <<<"$out")"
+assert_eq "a hold asks the host for an hour in that mode" "202 /gpu/hold/free" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/hold/gpubox/free") $(tail -1 "${TMP}/card")"
+assert_eq "...a mode there is not, refused" "400" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/hold/gpubox/mine")"
+assert_eq "...a host with no lease, refused" "404" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/hold/nobox/llm")"
+assert_eq "a person's hold is given back" "202 /gpu/lease/L1/release" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/release/gpubox/L1") $(tail -1 "${TMP}/card")"
+assert_eq "...another holder's lease is not" "403 2" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/release/gpubox/L2") $(wc -l < "${TMP}/card" | tr -d ' ')"
+assert_eq "...nor without the fleet secret" "401" \
+    "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:${GW}/gpu/release/gpubox/L1")"
 
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
 

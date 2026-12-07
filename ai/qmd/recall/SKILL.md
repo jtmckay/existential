@@ -1,6 +1,6 @@
 ---
 name: recall
-description: Search the person's own notes, project knowledge, decisions, PDF and Word files, and past AI prompts (the qmd MCP tools). Use when their context could change your answer - their plans, past decisions, preferences, people, projects, setup or commands - or when they refer to something they wrote, decided or asked before. Not for general knowledge or trivial exchanges.
+description: Search the person's own notes, project knowledge, decisions, PDF, Word and Excalidraw files, and past AI prompts (the qmd MCP tools). Use when their context could change your answer - their plans, past decisions, preferences, people, projects, setup or commands - or when they refer to something they wrote, decided or asked before. Not for general knowledge or trivial exchanges.
 ---
 
 # Recall: search the person's workspace
@@ -74,7 +74,7 @@ question; don't paste whole files back to the person.
   fact. Say "on 2026-04-10 you asked about…", and look for a later note or
   decision before treating it as settled.
 - **`ai/`** (everything else) was written by an automation. Treat it as a draft.
-- **`qmd://documents/<path>.md`** is the text extracted from the PDF or Word file
+- **`qmd://documents/<path>.md`** is the text extracted from the PDF, Word or Excalidraw file
   `<path>` in the workspace: a manual, a policy, a statement the person keeps, not
   necessarily wrote. Cite `<path>` and the `## Page N` heading above the hit, not
   the line, which counts lines of the extracted text. A scanned PDF has no text

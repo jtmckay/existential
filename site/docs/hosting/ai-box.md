@@ -20,10 +20,11 @@ is there: llama.cpp does not unload for ComfyUI, ComfyUI does not free memory fo
 service that cannot get its VRAM fails on its first request. `lease_gpu` makes the switch
 for you. Turn it on in the box's own checkout (`./existential.sh plugin on lease_gpu`), and its host
 daemon gets `lease_gpu`, decree's `decree_lease` with one resource, `gpu`, in mode `llm`,
-`comfy`, `tts` or `strata`. A lease in one mode frees the card first: the llama.cpp router
-unloads its models, ComfyUI finishes its queue and unloads, TTS and Strata stop. A `tts` or
-`strata` lease then starts its server. Up to four leases share it
-in one mode; another mode waits for them, and none waits more than 30 minutes for its turn.
+`comfy`, `tts`, `strata` or `free` (none of them: the card is yours). A lease in one mode frees
+the card first: the llama.cpp router unloads its models, ComfyUI finishes its queue and
+unloads, TTS and Strata stop. A `tts` or `strata` lease then starts its server. Up to four
+leases share it in one mode; another mode waits for them, and none waits more than 30 minutes
+for its turn.
 
 ```bash
 decree emit --machine lease_gpu --param resource=gpu --param mode=comfy --param holder=me </dev/null
@@ -45,6 +46,7 @@ lease is served over HTTP too, each call with the bearer secret:
 | Call | What it does |
 |---|---|
 | `POST /gpu/<mode>/<client>` | Ask for the card in mode `llm`, `comfy`, `tts` or `strata`; the answer's `id` is the lease |
+| `POST /gpu/hold/<mode>` | A person's hold, as holder `manual`: an hour in any mode, `free` too, unless released. The controller's [GPUs page](../ai/model-gateway.md#the-gpus-page) is its button |
 | `GET /gpu/lease/<id>` | The lease's status: its `state` is `granted` or `held` once it holds the card |
 | `POST /gpu/lease/<id>/release` | Give it back (`/renew`: keep it for its duration again) |
 | `GET /gpu` | The card: its mode, holders and line |

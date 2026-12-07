@@ -85,6 +85,12 @@ touch "${W}/plugins/look_back.md"
 # An active cron, as a plugin installs it.
 mkdir -p "${W}/machines/look_back/cron"
 printf -- '---\ncron: "0 21 * * SUN"\nmachine: look_back\nparams:\n  period: week\n---\n\nEvery Sunday.\n' > "${W}/machines/look_back/cron/look-back-weekly.md"
+# A GPU card (lease_gpu, a decree_lease): a person holds it in free, the gateway waits for llm.
+L="${I}/.decree/machines/lease_gpu/state/status"
+mkdir -p "${L}/resources" "${L}/leases"
+printf '{"resource":"gpu","mode":"free","holders":[{"lease":"R1","mode":"free","state":"held","expires":"2026-12-07T02:00:00.000Z"}],"queue":[{"lease":"R2","mode":"llm","asked":"2026-12-07T01:10:00.000Z","position":1}]}\n' > "${L}/resources/gpu.json"
+printf '{"run":"R1","holder":"manual"}\n' > "${L}/leases/R1.json"
+printf '{"run":"R2","holder":"gateway"}\n' > "${L}/leases/R2.json"
 mkdir -p "${I}/services/automation/decree"
 cp "${REPO_DIR}/services/automation/decree/tmx.sh" "${I}/services/automation/decree/"
 
@@ -115,6 +121,10 @@ assert_eq "no run line: alloy ships the runs" "" "$(lines run)"
 assert_has "the disks it has" "$(lines disk | head -1)" '"avail_kb":'
 assert_eq ".../ among them, by that name" "/" "$(lines disk | field mount | grep -x /)"
 assert_has "its CPU and RAM" "$(lines load)" '"mem_total_kb":'
+assert_eq "a line per lease on a card here: who holds it, in what mode, until when" \
+    '{"machine":"lease_gpu","resource":"gpu","mode":"free","lease":"R1","holder":"manual","wants":"free","state":"held","until":"2026-12-07T02:00:00.000Z"}' "$(lines lease | grep R1)"
+assert_eq "...and who waits, since when" "gateway llm waiting 2026-12-07T01:10:00.000Z" \
+    "$(lines lease | grep R2 | jq -r '"\(.holder) \(.wants) \(.state) \(.since)"')"
 assert_eq "it starts alloy, once" "1" "$(started)"
 assert_has "...in its own tmux session" "$(cat "${TMP}/tmux")" "-s reporting-alloy"
 assert_has "...shipping to the same Loki" "$(cat "${TMP}/tmux")" "EXIST_LOKI='https://model-gateway.ctl.example/loki/api/v1/push'"
@@ -129,6 +139,9 @@ echo ""; echo "=== again ==="
 report >/dev/null
 assert_eq "alloy, running, is left alone" "1" "$(started)"
 assert_eq "...and the machines are sent every time" "3" "$(lines machine | wc -l | tr -d ' ')"
+printf '{"resource":"gpu","mode":null,"holders":[],"queue":[]}\n' > "${L}/resources/gpu.json"
+report >/dev/null
+assert_eq "a card nobody holds or waits for is one line, free" '{"machine":"lease_gpu","resource":"gpu","mode":"none","state":"free"}' "$(lines lease)"
 
 echo ""; echo "=== address ==="
 printf 'EXIST_CONTROLLER=192.168.1.10\nEXIST_FLEET_SECRET=s3cret\n' > "${I}/.env.shared"

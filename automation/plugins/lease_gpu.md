@@ -7,10 +7,10 @@ scripts:
   resources: |
     # A separate AI box's one card: one GPU-heavy service at a time.
     #   name  max_lease  linger  max_wait  modes         holders
-    # Modes: llm (the llama.cpp router), comfy (ComfyUI), tts (the TTS server) and strata
-    # (Strata); the swap starts the last two. Up to four leases share the card in one mode;
+    # Modes: llm (the llama.cpp router), comfy (ComfyUI), tts (the TTS server), strata
+    # (Strata) and free (none of them: the card is a person's); the swap starts tts and strata. Up to four leases share the card in one mode;
     # another mode waits for all of them.
-    gpu     4h         5s      30m       llm,comfy,tts,strata  4
+    gpu     4h         5s      30m       llm,comfy,tts,strata,free  4
   swap/gpu.sh: |
     #!/usr/bin/env bash
     # gpu.sh <from> <to>: free the card for <to> by stopping every other GPU user. <to> loads
@@ -211,6 +211,14 @@ x-exist-endpoints:
     action: read
     patterns: {id: "[0-9A-Za-z._-]{1,80}"}
     read: {machine: lease_gpu, path: "status/leases/{{id}}.json"}
+  # A person's hold, from the controller's GPU page: an hour in one mode (free: nothing on the
+  # card), unless given back sooner, then the card is shared again as it is left.
+  - path: /gpu/hold/{mode}
+    patterns: {mode: "llm|comfy|tts|strata|free"}
+    body: optional
+    message:
+      machine: lease_gpu
+      params: {resource: gpu, mode: "{{mode}}", holder: manual, duration: 1h}
   # Give it back, or keep it for its duration again.
   - path: /gpu/lease/{id}/{answer}
     action: reply
@@ -224,7 +232,7 @@ x-exist-endpoints:
 # lease_gpu
 
 The card on a separate AI box, as decree's `decree_lease` with one resource, `gpu`, in mode
-`llm`, `comfy`, `tts` or `strata`. A lease in one mode stops the others first: the llama.cpp
+`llm`, `comfy`, `tts`, `strata` or `free` (none of them). A lease in one mode stops the others first: the llama.cpp
 router unloads its models, ComfyUI finishes its queue and unloads, the TTS session ends,
 Strata's container stops. A `tts` or `strata` lease starts its server and is granted once it
 answers. It runs in the host daemon, so it reaches the services on `localhost` directly.
@@ -232,6 +240,9 @@ answers. It runs in the host daemon, so it reaches the services on `localhost` d
 With a decree-go in front of the host's `.decree`, another host asks over HTTP:
 `POST /gpu/<mode>/<client>` (the answer's `id` is the lease), `GET /gpu/lease/<id>` until its
 `state` is `granted` or `held`, then `POST /gpu/lease/<id>/release`; `GET /gpu` is the card.
+A person takes the card for an hour with `POST /gpu/hold/<mode>` (holder `manual`), `free`
+being a mode that runs none of the services, from the controller's GPU page
+(`https://model-gateway.<domain>/gpu`).
 `scripts/offers.sh` tells the others all this through `reporting` (`./existential.sh run peers`).
 
 Ask on the host with

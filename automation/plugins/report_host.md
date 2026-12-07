@@ -31,7 +31,8 @@ scripts:
     # One push, labelled {job="exist", host, kind}: kind=disk per disk, kind=load
     # (CPU, RAM, VRAM) once, kind=machine per installed decree machine, kind=plugin
     # per installed plugin, kind=cron per active cron, kind=container per running
-    # container, kind=offer per service a host plugin offers the others. Each run
+    # container, kind=offer per service a host plugin offers the others, kind=lease per
+    # lease holding or waiting for a resource a decree_lease machine here shares. Each run
     # is alloy's, below, as {job="decree"} and {job="decree_script"}.
     #
     # On the host, so bash 3.2 and BSD tools on a Mac: no jq, no date +%N.
@@ -149,6 +150,22 @@ scripts:
             | sed -e "s#//localhost\([:/\"]\)#//${addr}\1#g" -e "s#//127\.0\.0\.1\([:/\"]\)#//${addr}\1#g" >> "${tmp}/offer" || true
     done
 
+    # Each resource a decree_lease machine here shares (lease_gpu's card): one line per lease
+    # that holds it or waits (or one, state free, when none does), with the card's mode and
+    # the holder the lease names. decree_lease needs jq, so a host with a lease has
+    # it. The Hosts dashboard shows it; the controller's /gpu page has it live.
+    : > "${tmp}/lease"
+    for r in "${repo}"/.decree/machines/*/state/status/resources/*.json; do
+        [[ -f "$r" ]] || continue
+        m="${r#"${repo}"/.decree/machines/}"
+        cat "${r%/resources/*}"/leases/*.json 2>/dev/null | jq -cs --arg m "${m%%/*}" --slurpfile r "$r" '
+            (map({key: .run, value: .holder}) | from_entries) as $who | $r[0]
+            | {machine: $m, resource, mode: (.mode // "none")} as $card
+            | if (.holders + .queue) == [] then $card + {state: "free"} else
+                (.holders[] | $card + {lease, holder: $who[.lease], wants: .mode, state, until: .expires}),
+                (.queue[] | $card + {lease, holder: $who[.lease], wants: .mode, state: "waiting", since: .asked}) end' >> "${tmp}/lease" 2>/dev/null || true
+    done
+
     # Every run, live: alloy tails the same projects' runs/ into the same Loki
     # (lib/reporting/decree.alloy), in its own tmux session. Its read positions
     # are in the store, so a run that ends while it is down is sent once it is
@@ -183,7 +200,7 @@ scripts:
     {
         printf '{"streams":['
         sep=""
-        for kind in disk load machine plugin cron container offer; do
+        for kind in disk load machine plugin cron container offer lease; do
             [[ -s "${tmp}/${kind}" ]] || continue
             printf '%s{"stream":{"job":"exist","host":"%s","kind":"%s"},"values":[' "$sep" "$host" "$kind"
             sed 's/\\/\\\\/g; s/"/\\"/g' "${tmp}/${kind}" \
@@ -262,6 +279,10 @@ x-exist-lib:
     	forward_to = [loki.process.decree_events.receiver]
     	file_match {
     		enabled = true
+    		// A run's files change only while it runs. Each tailed file polls 4 times a
+    		// second, and a month of finished runs is ~30k files: a core, for nothing.
+    		// A run that resumes after a day is read again from its start.
+    		ignore_older_than = "24h"
     	}
     }
 
@@ -299,6 +320,10 @@ x-exist-lib:
     	forward_to = [loki.process.decree_script_output.receiver]
     	file_match {
     		enabled = true
+    		// A run's files change only while it runs. Each tailed file polls 4 times a
+    		// second, and a month of finished runs is ~30k files: a core, for nothing.
+    		// A run that resumes after a day is read again from its start.
+    		ignore_older_than = "24h"
     	}
     }
 
