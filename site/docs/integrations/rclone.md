@@ -27,12 +27,14 @@ it's what `file_processor` downloads through for every file event. No need to ad
 Every backup runs in one daemon, `automation-backup`, which mounts `volumes/` and holds every
 service's database credentials, so adding a service to the schedule is one line in a cron file. Databases
 are dumped (`pg_dump`, `mysqldump`, `mongodump`), volumes tarred and SQLite copied with
-`.backup`, then sent with rclone. Nightly copies are kept 7 days, weekly ones 28.
+`.backup`, then sent with rclone. Nightly copies are kept 7 days, weekly ones 28, and volumes also monthly, kept a year.
 
 1. Say where they go: `./existential.sh run rclone`, then name the destination when it asks.
-   That writes `EXIST_BACKUP_RCLONE_REMOTE`; nothing is backed up until it is set.
+   That writes `EXIST_BACKUP_RCLONE_REMOTE`; nothing is backed up until it is set. When the
+   host is already backed up elsewhere, set it to `/volumes/local_backup` in `.env.shared` and
+   `.env` instead: the copies stay in the repo's gitignored `volumes/local_backup/`.
 2. Turn the backups on: `./existential.sh plugin on volume_backup db_backup sqlite_backup`.
-   Each installs a nightly and a weekly cron in `services/automation-backup/machines/<plugin>/cron/`
+   Each installs a nightly and a weekly cron (volume_backup a monthly too) in `services/automation-backup/machines/<plugin>/cron/`
    that lists every service it knows; one that is off here is skipped. Delete a line to stop
    backing one up.
 3. Prove it before you need it: copy the active crons into

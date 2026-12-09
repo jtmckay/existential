@@ -41,7 +41,6 @@ scripts:
     RCLONE_CONFIG="${RCLONE_CONFIG:-/secrets/rclone/rclone.conf}"
     VOLUMES_ROOT="${VOLUMES_ROOT:-/volumes}"
 
-    [ -f "$RCLONE_CONFIG" ] || { echo "rclone not configured (run ./existential.sh run rclone)" >&2; exit 1; }
 
     # ── Config from the cron file's params ───────────────────────────────────────
 

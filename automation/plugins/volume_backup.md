@@ -5,7 +5,7 @@ x-exist-project: backup
 machine:
   description: Tar each listed volume, upload it with rclone to the backup remote under its tier, and prune past the tier's retention.
   data:
-    TIER: {type: string, enum: [nightly, weekly], default: nightly}
+    TIER: {type: string, enum: [nightly, weekly, monthly], default: nightly}
     # One entry per line; the format is in the volume_backup script, below.
     VOLUMES: {type: string, default: ""}
   initial: backup
@@ -41,7 +41,6 @@ scripts:
     RCLONE_CONFIG="${RCLONE_CONFIG:-/secrets/rclone/rclone.conf}"
     VOLUMES_ROOT="${VOLUMES_ROOT:-/volumes}"
 
-    [ -f "$RCLONE_CONFIG" ] || { echo "rclone not configured (run ./existential.sh run rclone)" >&2; exit 1; }
 
     # ── Config from the cron file's params ───────────────────────────────────────
 
@@ -50,7 +49,8 @@ scripts:
     case "$TIER" in
         nightly) RETENTION_DAYS=7 ;;
         weekly)  RETENTION_DAYS=28 ;;
-        *) echo "Unknown tier: $TIER (expected nightly|weekly)" >&2; exit 2 ;;
+        monthly) RETENTION_DAYS=365 ;;
+        *) echo "Unknown tier: $TIER (expected nightly|weekly|monthly)" >&2; exit 2 ;;
     esac
 
     [ -n "$VOLUMES" ] || { echo "VOLUMES is empty — set it in the cron file's params" >&2; exit 2; }
@@ -153,6 +153,24 @@ cron:
     ---
 
     The same volumes weekly, kept 28 days.
+  volume-backup-monthly.md: |
+    ---
+    cron: "30 4 1 * *"
+    machine: volume_backup
+    params:
+      TIER: monthly
+      VOLUMES: |
+        workspace_data        nextcloud,nextcloud-cron,code-server,automation
+        actual_budget_data    actual-budget
+        appsmith_data         appsmith
+        immich_data           immich-server
+        lowcoder_data         lowcoder-api-service
+        lowcoder_assets_data  lowcoder-api-service,lowcoder-frontend
+        mealie_data           mealie
+        nocodb_data           nocodb
+    ---
+
+    The same volumes on the 1st of each month, kept a year.
 ---
 # volume_backup
 
