@@ -10,7 +10,7 @@
 set -euo pipefail
 
 WS="${E2E_WORKSPACE:-/workspace}"
-INBOX="${E2E_INBOX:-/work/.decree/inbox}"
+INBOX="${E2E_INBOX:-/workspace/.decree/inbox}"
 DIR="e2e-handlers"
 
 say()  { printf '  %s\n' "$*"; }

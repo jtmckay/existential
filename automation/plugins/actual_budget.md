@@ -31,7 +31,7 @@ scripts:
 
     set -euo pipefail
 
-    TSX=/work/.decree/lib/node_modules/.bin/tsx
+    TSX=.decree/lib/node_modules/.bin/tsx
     [ -f /secrets/actual-budget/credentials.env ] && [ -x "$TSX" ] \
         || { echo "Actual Budget is not set up — run: ./existential.sh run actual-budget" >&2; exit 1; }
 

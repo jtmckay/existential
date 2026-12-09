@@ -43,7 +43,7 @@ x-exist-lib:
     _output_path="${OUTPUT_RCLONE}:${FILE_KEY}${FILE_SUFFIX}"
     echo "Transcribing: $FILE_SOURCE"
 
-    _transcription=$(/work/.decree/lib/node_modules/.bin/tsx /work/.decree/lib/whisperx-transcribe.ts)
+    _transcription=$(.decree/lib/node_modules/.bin/tsx .decree/lib/whisperx-transcribe.ts)
 
     printf '%s' "$_transcription" | rclone rcat "$_output_path" \
         --config /secrets/rclone/rclone.conf

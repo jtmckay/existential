@@ -2,6 +2,7 @@ services:
   automation:
     container_name: automation
     image: existential/decree:local  # shared image, built by existential-adhoc
+    working_dir: /workspace
     pull_policy: never
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     # The decree image is debian-based and ships setuid binaries (su, mount,
@@ -115,13 +116,9 @@ services:
       - EXIST_FLEET_SECRET=${EXIST_FLEET_SECRET:-}
       - EXIST_FLEET_LOKI=${EXIST_FLEET_LOKI:-}
     volumes:
-      # workspace/.decree IS the project. Its messages (inbox, your cron/), handlers
-      # and store (each machine's state/) are written here and run on the next tick, and so
-      # are plugins, machines and lib: `decree install <name>` from here or code-server.
-      - workspace_data/.decree:/work/.decree:z
       # Config, never secrets, and outside the synced workspace (decree reads
       # .decree/.env). exist.initial.sh creates it.
-      - ../../automation/.env:/work/.decree/.env:ro,z
+      - ../../automation/.env:/workspace/.decree/.env:ro,z
       # Secrets stay out of workspace/, at the conventional /secrets path.
       - ../../automation/secrets:/secrets:z
       # Notes data — a _cache. Subdirs created on first use by the scripts.
@@ -140,9 +137,12 @@ services:
       # Triage moved to automation-backup, which does no reasoning and runs no
       # agent, and the mount went with it. Keep it that way — if something here
       # starts wanting /repo, mount the subtree it needs, not the root.
-      # The shared workspace, read-write: agent_task files its output in
-      # workspace/ai/. file-handlers.ts watches all of it; only a handler in
-      # .decree/handlers.yml turns a change into a run.
+      # The shared workspace, read-write, and the daemon's working directory (working_dir),
+      # as in code-server: a path means the same in both. Its .decree/ IS the project:
+      # messages, handlers and store run on the next tick, and so does `decree install
+      # <name>` from here or code-server. agent_task files its output in workspace/ai/.
+      # file-handlers.ts watches all of it; only a handler in .decree/handlers.yml
+      # turns a change into a run.
       - workspace_data:/workspace:z
       # Your notes are what you tell the stack to do: an automation, or the Claude
       # it calls, reads them and never changes them. What it makes goes in ai/.

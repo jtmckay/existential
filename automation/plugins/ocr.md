@@ -38,11 +38,11 @@ x-exist-lib:
     echo "OCR: $FILE_SOURCE → $_output_path"
 
     # shellcheck source=../model.sh
-    source /work/.decree/lib/model.sh
+    source .decree/lib/model.sh
     # The fleet's vision model under its lease, else EXIST_MODEL_URL.
     model_base vision
     _key="$(model_key)"; [ -z "$MODEL_SERVICE" ] || _key="${EXIST_FLEET_SECRET:-}"
-    _text=$(MODEL_URL="$MODEL_BASE" MODEL_API_KEY="$_key" /work/.decree/lib/node_modules/.bin/tsx /work/.decree/lib/ocr.ts "$PROMPT")
+    _text=$(MODEL_URL="$MODEL_BASE" MODEL_API_KEY="$_key" .decree/lib/node_modules/.bin/tsx .decree/lib/ocr.ts "$PROMPT")
     [ -z "$MODEL_SERVICE" ] || fleet_done "$MODEL_SERVICE"
 
     printf '%s' "$_text" | rclone rcat "$_output_path" \

@@ -115,9 +115,9 @@ RUN printf 'PATH=/home/decree/.npm-global/bin:/opt/decree/node_modules/.bin:$PAT
 COPY tmx.sh /etc/profile.d/tmx.sh
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
-# Daemon services mount their project at /work/.decree and don't set DECREE_DIR,
-# so `decree daemon` must run from /work to detect the project. Without this the
-# daemon dies with "not inside a decree project".
+# A daemon service runs from the folder holding its .decree/ (no DECREE_DIR), or it
+# dies with "not inside a decree project": automation-backup from /work,
+# automation from /workspace (its working_dir).
 WORKDIR /work
 # Liveness for the no-network decree daemons (automation, automation-backup).
 # After entrypoint.sh `exec decree daemon`, PID 1's comm is "decree". A stale

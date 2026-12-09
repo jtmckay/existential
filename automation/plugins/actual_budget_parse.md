@@ -14,7 +14,7 @@ machine:
     date: {type: string, default: ""}
     labels: {type: string, default: ""}
     has_attachments: {type: bool, default: false}
-    # The tsx parser, e.g. /work/.decree/lib/actual-budget/parse-chase.ts.
+    # The tsx parser, e.g. /workspace/.decree/lib/actual-budget/parse-chase.ts.
     parse_script: {type: string, default: ""}
     account_id: {type: string, default: ""}
   initial: parse
@@ -48,13 +48,13 @@ scripts:
     #     GMAIL_LABEL_FILTER: MyBank/Transactions
     #     GMAIL_ROUTINE: actual_budget_parse
     #     GMAIL_FORWARD: |
-    #       parse_script=/work/.decree/lib/actual-budget/parse-chase.ts
+    #       parse_script=/workspace/.decree/lib/actual-budget/parse-chase.ts
     #       account_id=dedddddd-2222-4444-9999-111111cccccc
     #   ---
 
     set -euo pipefail
 
-    TSX=/work/.decree/lib/node_modules/.bin/tsx
+    TSX=/workspace/.decree/lib/node_modules/.bin/tsx
     [ -x "$TSX" ] || { echo "tsx not installed — run: ./existential.sh run actual-budget" >&2; exit 1; }
 
     parse_script="$DECREE_DATA_PARSE_SCRIPT"

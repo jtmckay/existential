@@ -176,7 +176,7 @@ Triage takes text and a name, so any input works. Only the first step changes.
 
 ### Email
 
-`gmail_sync` archives mail into `automation/emails/` (`/work/.decree/emails` in the container).
+`gmail_sync` archives mail into `automation/emails/` (`/workspace/.decree/emails` in the container).
 Point `NOTES_DIR` there and set the criteria to what you want caught. See
 [Gmail](../integrations/gmail.md).
 

@@ -23,7 +23,7 @@ OFFER="/repo/volumes/workspace_data/ai/proposed/gmail_transactions.md"
 ACCEPTED="/repo/volumes/workspace_data/.decree/plugins/gmail_transactions.md"
 # Installed by the actual_budget_parse plugin (gmail_sync needs it), with any parser of yours beside it.
 PARSE_SCRIPTS_DIR="${PARSE_SCRIPTS_DIR:-/repo/volumes/workspace_data/.decree/lib/actual-budget}"
-DECREE_LIB_DIR="/work/.decree/lib/actual-budget"
+DECREE_LIB_DIR="/workspace/.decree/lib/actual-budget"
 
 hr() { printf '%0.s─' {1..56}; echo; }
 die() { echo "Error: $*" >&2; exit 1; }

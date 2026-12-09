@@ -212,7 +212,7 @@ stage_checks() {
 # one at a time). An order file that failed ends its order run: settled, not
 # stuck, and its failed run is graded like any other.
 _settled() {
-    docker exec -w /work "$1" sh -c 'decree status --format json | jq -e "
+    docker exec "$1" sh -c 'decree status --format json | jq -e "
         (.runs.active + .runs.pending | length) == 0
           and (.queued.inbox | length) == 0
           and ([.runs.waiting[]? | select(.machine == \"decree_order\")] | length) == 0

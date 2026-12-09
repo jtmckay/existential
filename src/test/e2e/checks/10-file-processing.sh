@@ -10,8 +10,8 @@ set -euo pipefail
 : "${NEXTCLOUD_ADMIN_USER:?NEXTCLOUD_ADMIN_USER not set}"
 
 NEXTCLOUD_URL="${NEXTCLOUD_URL:-http://nextcloud}"
-INBOX="${E2E_INBOX:-/work/.decree/inbox}"
-RUNS="${E2E_RUNS:-/work/.decree/runs}"
+INBOX="${E2E_INBOX:-/workspace/.decree/inbox}"
+RUNS="${E2E_RUNS:-/workspace/.decree/runs}"
 DIR="e2e-flow"
 TOKEN="e2eprobe$(date +%s%N)"
 OBJECT="probe-${TOKEN}.txt"

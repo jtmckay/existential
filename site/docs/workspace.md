@@ -12,6 +12,7 @@ computer), of plain files you can read without Existential.
 | `notes/` | Your notes, plain markdown. Automations can read them and never change them. |
 | `ai/` | What the stack writes for you: the morning digest, look backs, research, offers waiting in `ai/proposed/`. |
 | `.decree/` | Your routines, and the ones you turned on. |
+| `AGENTS.md` | What every agent started here reads first: stay in this folder, and how your routines run. Yours to edit. |
 | `.capture/` | What you typed to an agent, with [Capture](./flows/one-place.md#everything-you-typed-to-an-ai) on. |
 
 ## Where you open it

@@ -54,7 +54,7 @@ To try one without waiting for mail:
 echo | docker exec -i automation decree emit --machine actual_budget_parse \
   --param subject='You made a $42.00 transaction with WHOLE FOODS' \
   --param date='Mon, 21 Apr 2026 12:00:00 +0000 (UTC)' \
-  --param parse_script=/work/.decree/lib/actual-budget/parse-chase.ts \
+  --param parse_script=/workspace/.decree/lib/actual-budget/parse-chase.ts \
   --param account_id=<your-account-id>
 ```
 

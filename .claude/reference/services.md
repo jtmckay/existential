@@ -220,7 +220,9 @@ service uid breaks startup until the volume is `chown`-ed. Never use `user: "0:0
 
 The decree image is built **once** from `services/automation/decree/Dockerfile` by
 `existential-adhoc`, tagged `existential/decree:local`; both `automation` and `automation-backup`
-reference it via `image:` (not rebuild). WORKDIR is `/work` (project at `/work/.decree`). The
+reference it via `image:` (not rebuild). WORKDIR is `/work` (`automation-backup`'s project at
+`/work/.decree`); `automation` runs from `/workspace`, as code-server does, so a path means the same
+in both. The
 entrypoint adds the passwd entry for `EXIST_PUID` and `exec`s `decree daemon`, which runs
 migrations, the inbox and cron itself. Baked healthcheck: `grep -q decree /proc/1/comm`.
 Adhoc disables the healthcheck. What a machine is and how the two projects are laid out:
@@ -231,7 +233,7 @@ Adhoc disables the healthcheck. What a machine is and how the two projects are l
 (`services/automation-backup/`), off by default, because backups are not Core. Each is its own
 decree project:
 
-- **`automation`** mounts `workspace/.decree` (`workspace_data/.decree`) as `/work/.decree`:
+- **`automation`** mounts the workspace at `/workspace` and runs there; its `.decree` is
   the user's project, so cron files, inbox messages and handlers written there run on the
   next tick. `services/automation/exist.initial.sh` writes its `plugins/` from the plugins
   that are on and tagged `x-exist-project: automation`, the plugin system's among them, at the
@@ -246,7 +248,7 @@ decree project:
   whenever the image's decree version or those notes change (stamped in `/data`). With
   `FILE_HANDLERS=1` it keeps `automation/lib/file-handlers.ts` running (plain `node`, not
   `tsx`: it never exits, and tsx holds a second node beside it), which watches `/workspace`
-  and emits the machines `handlers.yml` names. `exist.initial.sh` writes `workspace/notes/my-first-note.md` once.
+  and emits the machines `handlers.yml` names. `exist.initial.sh` writes `workspace/notes/my-first-note.md`, `workspace/AGENTS.md` (every agent stays in the workspace; how the daemon runs) and `workspace/CLAUDE.md` (`@AGENTS.md`) once.
   `workspace/notes/` is mounted read-only over `/workspace`, so nothing it runs, Claude in
   `auto` mode included, changes a note; machines write under `workspace/ai/`.
 - **`automation-backup`** wholesale-mounts `services/automation-backup/`, with the

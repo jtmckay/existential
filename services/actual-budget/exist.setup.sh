@@ -94,9 +94,9 @@ echo ""
 # ── Install @actual-app/api in decree container if needed ─────────────────────
 
 echo "  Checking dependencies..."
-if ! docker exec automation /work/.decree/lib/node_modules/.bin/tsx --version >/dev/null 2>&1; then
-    echo "  Installing dependencies into /work/.decree/lib/..."
-    docker exec automation sh -c "cd /work/.decree/lib && npm install 2>&1" \
+if ! docker exec automation /workspace/.decree/lib/node_modules/.bin/tsx --version >/dev/null 2>&1; then
+    echo "  Installing dependencies into /workspace/.decree/lib/..."
+    docker exec automation sh -c "cd /workspace/.decree/lib && npm install 2>&1" \
         || die "Failed to install dependencies"
     echo "  Installed."
 fi
@@ -108,7 +108,7 @@ docker exec -it \
     -e ACTUAL_URL="$ACTUAL_URL" \
     -e ACTUAL_PASSWORD="$ACTUAL_PASSWORD" \
     -e SECRETS_DIR="/secrets/actual-budget" \
-    automation /work/.decree/lib/node_modules/.bin/tsx /work/.decree/lib/actual-budget/setup.ts
+    automation /workspace/.decree/lib/node_modules/.bin/tsx /workspace/.decree/lib/actual-budget/setup.ts
 
 echo ""
 hr
