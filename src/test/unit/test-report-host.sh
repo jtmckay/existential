@@ -31,7 +31,7 @@ trap 'rm -rf "$TMP"' EXIT
 # An install: two decree projects with a machine each, one finished run and one
 # still running, and the plugin unpacked into host/ as the stack installs it.
 I="${TMP}/install"
-W="${I}/volumes/workspace_data/.decree"
+W="${I}/workspace/.decree"
 mkdir -p "${W}/machines/notify" "${W}/machines/look_back" "${W}/runs/r1" "${W}/runs/r2"
 touch "${W}/machines/notify/machine.yml" "${W}/machines/look_back/machine.yml"
 printf '{"type":"transition","machine":"notify"}\n{"type":"run_finished","machine":"notify","state":"done","duration_ms":12}\n' > "${W}/runs/r1/events.jsonl"

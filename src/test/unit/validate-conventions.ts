@@ -374,7 +374,8 @@ function checkVolumeSpecs(): string[] {
         if (!mounted.has(name)) {
           errors.push(`${rel}: declares volume '${name}' but no service mounts it`);
         }
-        if (!SUFFIXES.some(sfx => name.endsWith(sfx))) {
+        // workspace: the one volume at the repo root (generate-compose's ROOT_VOLUMES), the person's.
+        if (name !== 'workspace' && !SUFFIXES.some(sfx => name.endsWith(sfx))) {
           errors.push(
             `${rel}: volume '${name}' must end in ${SUFFIXES.join(', ')} — the suffix is ` +
             `what says whether it is safe to delete`,

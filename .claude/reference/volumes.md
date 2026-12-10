@@ -6,7 +6,7 @@ exception is a NAS folder (below), which Compose mounts over NFS from a top-leve
 
 A template refers to a volume by **bare name** and declares it in `x-exist-volumes` (below);
 `generate-compose.ts` materialises that into an absolute host path. A bare name may carry a
-**subpath** into the volume (`workspace_data/notes`) — to mount part of a volume elsewhere or
+**subpath** into the volume (`workspace/notes`) — to mount part of a volume elsewhere or
 with other options (automation mounts `notes/` read-only over a read-write workspace). The **generated**
 `docker-compose.yml` therefore has bare names and a top-level `volumes:` block only for the
 NAS ones; `validate conventions` enforces that on the generated file.
@@ -37,13 +37,16 @@ not — and it belongs in `volumes/<name>` with a declaration, never in the serv
 is no "service-dir scratch" tier: that exemption is what once let a service's build trees live
 in its folder for a year, outside `automation-backup`'s reach and invisible to `reset`, which only knows how to offer deleting a `_cache` **volume**. The one root outside
 `volumes/` is `automation/`: the plugins and plugin system the repo ships (installed into
-`workspace_data/.decree`, the live project), plus `lib/`, `secrets/` and `.env`.
-The user's own content is a volume too — `workspace_data`, declared identically by every
-service that mounts it.
+`workspace/.decree`, the live project), plus `lib/`, `secrets/` and `.env`.
+The user's own content is a volume too — `workspace`, declared identically by every
+service that mounts it, and the one volume that is not under `volumes/`: it is `workspace/` at
+the repo root (`ROOT_VOLUMES` in `generate-compose.ts`), where the person looks for it, and
+its name has no suffix (it is never safe to delete). `workspace.example/` is its first contents,
+copied in once by `services/automation/exist.initial.sh` when there is no `workspace/.decree`.
 
 ## One directory, declared properties
 
-Every volume lives in **`volumes/<name>`**. There is no second root — what a volume *is* comes
+Every other volume lives in **`volumes/<name>`**. There is no third root — what a volume *is* comes
 from its declaration, never from which folder it sits in.
 
 Each service declares its volumes in an **`x-exist-volumes`** block, a top-level key in its

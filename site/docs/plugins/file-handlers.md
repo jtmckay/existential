@@ -5,7 +5,7 @@ sidebar_position: 4
 # File Handlers
 
 Drop a PDF in a folder, or finish a note, and an automation runs on it. The `automation`
-container watches the whole workspace (`volumes/workspace_data`), so every change counts,
+container watches the whole workspace (`workspace/`), so every change counts,
 whoever made it: code-server, Obsidian through a sync, a script, the host. Created,
 modified, moved and deleted are all seen.
 

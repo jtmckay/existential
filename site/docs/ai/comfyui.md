@@ -98,7 +98,7 @@ There is a ready-made message per workflow under `examples:` in the comfyui flow
 
 ```bash
 # the comfy-image-text example, saved as comfy-image-text.md
-cp comfy-image-text.md volumes/workspace_data/.decree/inbox/
+cp comfy-image-text.md workspace/.decree/inbox/
 ```
 
 The message body is the prompt, and `output_prefix` is the filename prefix ComfyUI writes under.
@@ -170,7 +170,7 @@ while IFS= read -r p; do
   [ -z "$p" ] && continue
   for img in "$DIR"/*.png; do
     n=$((n+1))
-    cat > "volumes/workspace_data/.decree/inbox/comfy-$STAMP-$n.md" <<EOF
+    cat > "workspace/.decree/inbox/comfy-$STAMP-$n.md" <<EOF
 ---
 machine: comfy
 params:

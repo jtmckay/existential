@@ -108,7 +108,7 @@ disk.
 
 ## 4. Read the result
 
-Every run writes to `volumes/workspace_data/.decree/runs/<id>/` (`volumes/automation_backup_data/runs/<id>/` for the
+Every run writes to `workspace/.decree/runs/<id>/` (`volumes/automation_backup_data/runs/<id>/` for the
 backup daemon's), with the `id` the API returned.
 
 - `message.md`: the message, with the run's `state` in its frontmatter. `done` and `failed` are

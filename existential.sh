@@ -64,6 +64,32 @@ ensure_git_hooks() {
     fi
 }
 
+# One time (December 2026): the workspace volume is workspace/ at the repo root, not
+# volumes/workspace_data. Moved on the first run after the pull, and the old name left as a
+# link to it, for what still names it (an installed plugin's paths, a backup's cron file,
+# a script of yours). Delete it once every install has.
+_migrate_workspace_folder() {
+    local r="$SCRIPT_DIR" old="${SCRIPT_DIR}/volumes/workspace_data" f
+    [[ -d "$old" && ! -L "$old" && ! -L "${r}/workspace" ]] || return 0
+    echo "Moving volumes/workspace_data to workspace/ (once)..."
+    # An install from before volumes/ kept a leftover copy there.
+    if [[ -e "${r}/workspace" ]]; then
+        f="${r}/archive/$(date +%Y-%m-%d_%H-%M-%S)"; mkdir -p "$f"; mv "${r}/workspace" "${f}/workspace-leftover"
+    fi
+    if [[ "$(df -P "$old" | awk 'NR==2 {print $1}')" == "$(df -P "$r" | awk 'NR==2 {print $1}')" ]]; then
+        mv "$old" "${r}/workspace" && ln -s ../workspace "$old"
+    else
+        # volumes/ is another disk: the data stays on it, and workspace/ is the link.
+        ln -s volumes/workspace_data "${r}/workspace"
+    fi
+    # Rendered compose files mount it by its old name.
+    for f in "${r}"/*/*/docker-compose.yml; do
+        [[ -f "$f" ]] && grep -q 'workspace_data' "$f" || continue
+        _sed_i 's/workspace_data/workspace/g' "$f"
+    done
+    echo "  ✓ workspace/ (volumes/workspace_data links to it)"
+}
+
 # One time (December 2026): services/automation-webhook and hosting/fleet-api became
 # services/automation's automation-api and automation-host-api, and automation-backup a
 # container there, its project the automation_backup_data volume. Moves what an install
@@ -1255,6 +1281,7 @@ fi
 action="${1:-default}"
 [[ $# -gt 0 ]] && shift || true
 _migrate_automation_folder
+_migrate_workspace_folder
 
 case "$action" in
     default)

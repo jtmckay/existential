@@ -28,7 +28,7 @@ set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-/repo}"
 PLUGINS="${REPO_DIR}/automation/plugins"
-WORKSPACE_DECREE="volumes/workspace_data/.decree"   # relative to REPO_DIR
+WORKSPACE_DECREE="workspace/.decree"   # relative to REPO_DIR
 # shellcheck source=../automation/lib/plugin.sh
 . "${REPO_DIR}/automation/lib/plugin.sh"
 
@@ -94,9 +94,9 @@ kernel() {  # <project>
     [[ "$1" != host ]] || return 0
     shared_lib
     [[ "$1" == automation && -f "$REST" ]] || return 0
-    for path in $(yq -r '.endpoints[] | select(.message.machine | test("^notify$")) | .path' "${REPO_DIR}/automation/decree-go.example.yml"); do
+    for path in $(yq -r '.endpoints[] | select(.message.machine | test("^notify$")) | .path' "${REPO_DIR}/workspace.example/.decree/decree-go.yml"); do
         p="$path" yq -e '.endpoints[] | select(.path == strenv(p))' "$REST" >/dev/null 2>&1 && continue
-        p="$path" r="${REPO_DIR}/automation/decree-go.example.yml" yq -i '.endpoints += [load(strenv(r)).endpoints[] | select(.path == strenv(p))]' "$REST"
+        p="$path" r="${REPO_DIR}/workspace.example/.decree/decree-go.yml" yq -i '.endpoints += [load(strenv(r)).endpoints[] | select(.path == strenv(p))]' "$REST"
     done
 }
 

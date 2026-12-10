@@ -5750,7 +5750,7 @@ x-exist-examples:
     prompt text
   comfy-image-text: |
     ---
-    # Flux2 text-to-image. Copy to volumes/workspace_data/.decree/inbox/ to run it.
+    # Flux2 text-to-image. Copy to workspace/.decree/inbox/ to run it.
     # The body is the prompt; replace "prompt text" with your own.
     machine: comfy
     params:

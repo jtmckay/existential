@@ -9,7 +9,7 @@
 #   qmd — MCP over Streamable HTTP at http://qmd:8181/mcp (no published port)
 #
 # Volumes:
-#   workspace_data, read-only — the notes it indexes; qmd never writes to them.
+#   workspace, read-only — the notes it indexes; qmd never writes to them.
 #   site/docs, read-only — the stack's own docs, the `existential` collection, which
 #   a query searches only when it names it.
 #   qmd_cache (db: true) — the SQLite index, its config, the downloaded
@@ -52,7 +52,7 @@ services:
       retries: 3
       start_period: 30s
     volumes:
-      - workspace_data:/workspace:ro
+      - workspace:/workspace:ro
       # The stack's own docs (tracked, read-only): the `existential` collection.
       - ../../site/docs:/docs:ro
       - qmd_cache:/cache
@@ -60,5 +60,5 @@ services:
 x-exist-volumes:
   # The user's workspace, shared with nextcloud, code-server and decree.
   # Declared identically everywhere it is mounted.
-  workspace_data: {}
+  workspace: {}
   qmd_cache: { db: true }

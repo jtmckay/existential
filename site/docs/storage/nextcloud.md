@@ -88,7 +88,7 @@ docker exec nextcloud php /var/www/html/occ config:system:set maintenance_window
 
 ## The workspace folder
 
-`hooks/before-starting/02-workspace.sh` mounts the `workspace_data` volume as a **Local**
+`hooks/before-starting/02-workspace.sh` mounts your `workspace/` folder as a **Local**
 external storage at `/workspace`, applicable to every user. Sync that folder with the desktop client and you are editing the
 same tree code-server and decree see. See [Getting Started → Workspace](../workspace.md).
 

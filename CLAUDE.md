@@ -132,7 +132,8 @@ existing patterns first; invent only when you must.** When in doubt, copy the cl
 
 ## Layout
 
-The user's own content is the `workspace_data` volume — one tree mounted by nextcloud (as a
+The user's own content is `workspace/` at the repo root (the `workspace` volume, the one not under
+`volumes/`; `workspace.example/` seeds it once) — one tree mounted by nextcloud (as a
 Local external storage the desktop client syncs), code-server and decree, and searched
 by qmd (read-only; `.gitignore`d and hidden paths never indexed). **Every change in the workspace is seen** (`automation/lib/file-handlers.ts`, in
 `automation`), but only a handler in `workspace/.decree/handlers.yml` turns one into a run, and a
@@ -304,8 +305,8 @@ from the repo root against the generated `docker-compose.yml`.
   it into each service, because docker never trims one. A template sets `logging:` only to
   differ; it stays `json-file`, which `loki-alloy` reads.
 - **Volumes are always host bind mounts** — never Docker-managed. Everything lives in one
-  `volumes/<name>`, referenced by bare name (optionally with a subpath into it,
-  `workspace_data/notes`) and declared in the service's top-level `x-exist-volumes:` block
+  `volumes/<name>` (but `workspace`, the person's, at the repo root), referenced by bare name (optionally with a subpath into it,
+  `workspace/notes`) and declared in the service's top-level `x-exist-volumes:` block
   (`nfs` / `db`); an undeclared name is a hard error. The name's suffix is enforced and
   says whether it is safe to delete: `_data`, `_share`, `_backup`, `_cache`. An embedded DB (SQLite, bbolt,
   TSDB) is `db: true` and must **never** be `nfs: true`. An `nfs: true` volume is the one

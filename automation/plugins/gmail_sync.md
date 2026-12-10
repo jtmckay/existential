@@ -29,7 +29,7 @@ scripts:
     #
     # Fetches new Gmail messages via the Gmail REST API and emits each one to
     # GMAIL_ROUTINE (gmail, or actual_budget_parse): the email body as the message
-    # body, its headers as params. Triggered by volumes/workspace_data/.decree/machines/gmail_sync/cron/gmail-sync.md.
+    # body, its headers as params. Triggered by workspace/.decree/machines/gmail_sync/cron/gmail-sync.md.
     #
     # GMAIL_FORWARD carries extra params to every emitted message, one key=value
     # per line — how a bank-label cron hands actual_budget_parse its parse_script

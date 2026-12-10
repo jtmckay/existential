@@ -219,6 +219,8 @@ read -rp "Type the volume name (${VOLUME}) to proceed: " confirm
 $DOCKER_CMD exec "${SIDECAR}" bash -c "
     set -euo pipefail
     dst=/volumes/${VOLUME}
+    # The workspace is at the repo root, /workspace in there (workspace_data: its old name).
+    case '${VOLUME}' in workspace|workspace_data) dst=/workspace ;; esac
     [ -d \"\$dst\" ] || { echo 'No volumes/'${VOLUME}' on disk — nothing to restore into'; exit 1; }
     echo \"Wipe   \$dst\"
     find \"\$dst\" -mindepth 1 -delete

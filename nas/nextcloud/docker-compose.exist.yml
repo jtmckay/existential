@@ -5,7 +5,7 @@ services:
     container_name: nextcloud
     image: nextcloud:35.0.3
     # Same uid as code-server and decree, because all three write the
-    # same workspace_data volume. The image supports a non-root start (its
+    # same workspace volume. The image supports a non-root start (its
     # entrypoint skips the chown/su dance when `id -u` is not 0); the sysctl is
     # what lets that uid bind apache's port 80 inside the container's own
     # network namespace.
@@ -72,7 +72,7 @@ services:
       # mount. hooks/before-starting/02-workspace.sh mounts it into Files as
       # Local external storage, so the desktop client syncs it and every
       # upload fires the file events decree routes.
-      - workspace_data:/workspace
+      - workspace:/workspace
       # A share of files you already have, mounted into Files at /nas the same
       # way. Your files, not Nextcloud's: nextcloud_data is its own layout.
       - nextcloud_share:/nas
@@ -147,7 +147,7 @@ services:
       - nextcloud_config_data:/var/www/html/config
       - nextcloud_custom_apps_data:/var/www/html/custom_apps
       - nextcloud_themes_data:/var/www/html/themes
-      - workspace_data:/workspace
+      - workspace:/workspace
       - nextcloud_share:/nas
     environment:
       - NEXTCLOUD_ADMIN_USER=${NEXTCLOUD_ADMIN_USER}
@@ -249,5 +249,5 @@ x-exist-volumes:
   nextcloud_themes_data: {}
   nextcloud_sql_data: { db: true }
   # The user's own files, shared with code-server and decree. Local, not
-  # nfs: exist.initial.sh scripts seed READMEs into volumes/workspace_data.
-  workspace_data: {}
+  # nfs: exist.initial.sh scripts seed READMEs into workspace.
+  workspace: {}

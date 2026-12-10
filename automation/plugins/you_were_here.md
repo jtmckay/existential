@@ -510,7 +510,7 @@ cron:
     is waiting on you and changed since the last one.
 
     On by default. Edit the active copy in
-    volumes/workspace_data/.decree/machines/you_were_here/cron/ to change the time;
+    workspace/.decree/machines/you_were_here/cron/ to change the time;
     `./existential.sh plugin off you_were_here` turns it off. To write one now:
 
       docker exec automation decree emit --machine you_were_here </dev/null

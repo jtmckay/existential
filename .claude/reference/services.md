@@ -129,7 +129,7 @@ whose image has its own `USER`, check what it can read before trusting a green h
 
 A port-80 image whose entrypoint supports a non-root start should get one rather than root:
 nextcloud runs as `EXIST_PUID` with `sysctls: [net.ipv4.ip_unprivileged_port_start=0]` (scoped
-to its own network namespace), because it shares `workspace_data` with code-server and
+to its own network namespace), because it shares `workspace` with code-server and
 decree and every writer has to be the same uid.
 
 Root is expected for: privileged-port binders that can't take a cap (use `cap_add` over
@@ -251,7 +251,10 @@ on when any of them is. Each daemon is its own decree project:
   whenever the image's decree version or those notes change (stamped in `/data`). With
   `FILE_HANDLERS=1` it keeps `automation/lib/file-handlers.ts` running (plain `node`, not
   `tsx`: it never exits, and tsx holds a second node beside it), which watches `/workspace`
-  and emits the machines `handlers.yml` names. `exist.initial.sh` writes `workspace/notes/my-first-note.md`, `workspace/AGENTS.md` (every agent stays in the workspace; how the daemon runs) and `workspace/CLAUDE.md` (`@AGENTS.md`) once.
+  and emits the machines `handlers.yml` names. A new workspace is `workspace.example/`, copied in by `exist.initial.sh` once, when there is no
+  `workspace/.decree`: `README.md`, `notes/my-first-note.md`, `AGENTS.md` (every agent stays in the
+  workspace; how the daemon runs), `CLAUDE.md` (`@AGENTS.md`) and `.decree/`'s `.gitignore`,
+  `handlers.yml` and `decree-go.yml`. From then on each is the person's.
   `workspace/notes/` is mounted read-only over `/workspace`, so nothing it runs, Claude in
   `auto` mode included, changes a note; machines write under `workspace/ai/`.
 - **`automation-backup`** mounts its project, the `automation_backup_data` volume, with the

@@ -74,7 +74,7 @@ Bare `./existential.sh service` is a picker. `service off` and `plugin off` turn
 ## Back it up
 
 Core ships no backups. Turn on [Backups](./flows/looks-after-itself.md#backups), or put
-`volumes/workspace_data` under git with a remote you choose.
+`workspace/` under git with a remote you choose.
 
 ## Upgrade
 

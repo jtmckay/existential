@@ -33,7 +33,7 @@ and Nextcloud often runs on a different server than the stack.
 
 - **Given** a file created in the remote Nextcloud folder
   **When** the next sync runs
-  **Then** it appears in `volumes/workspace_data/`
+  **Then** it appears in `workspace/`
 - **Given** a path matched by a `.gitignore` under `workspace/`, or inside a `.git/`
   **When** a sync runs
   **Then** it is not uploaded

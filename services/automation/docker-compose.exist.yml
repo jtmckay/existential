@@ -72,9 +72,9 @@ services:
       - ../../docker-compose.yml:/work/docker-compose.yml:ro,z
       # Not the repo: what this container can read is what a prompt injection can read.
       # The workspace, read-write; its .decree/ is the project.
-      - workspace_data:/workspace:z
+      - workspace:/workspace:z
       # Your notes are what you tell the stack to do: nothing here changes them.
-      - workspace_data/notes:/workspace/notes:ro,z
+      - workspace/notes:/workspace/notes:ro,z
       - code_server_data/home/.claude:/claude:z
 
   # The automation API: decree-go in front of the workspace project, at
@@ -105,7 +105,7 @@ services:
       # GET /openapi.json, which the Run page reads.
       - DECREE_GO_OPENAPI=true
     volumes:
-      - workspace_data/.decree:/project/.decree:ro,z
+      - workspace/.decree:/project/.decree:ro,z
     healthcheck:
       test: ["CMD", "decree-go", "-config", "/project/.decree/decree-go.yml", "-healthcheck"]
       interval: 30s
@@ -150,7 +150,7 @@ services:
       - ./secrets:/secrets:ro,z
       # Every volume, read-write for restore: a new service needs no backup wiring.
       - ../../volumes:/volumes:z
-      - workspace_data:/workspace:z
+      - workspace:/workspace:z
       - workspace_share:/workspace-nas
       - notes_share:/notes-nas:ro
       - decree_data:/data:z
@@ -192,7 +192,7 @@ services:
 x-exist-volumes:
   decree_data: {}
   # The user's workspace, shared with nextcloud, code-server and qmd. Declared identically everywhere.
-  workspace_data: {}
+  workspace: {}
   # code-server's, for its Claude Code login.
   code_server_data: {}
   # automation-backup's decree project: its plugins, runs, inbox and store.

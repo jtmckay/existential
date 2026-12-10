@@ -51,8 +51,7 @@
 # key. Keep it ignored so a stale one can never be committed.
 **/opencode.json
 
-# The workspace now lives in volumes/workspace_data, but installs from before
-# that carry a leftover repo-root copy of user files. Keep it ignored.
+# Your workspace (the `workspace` volume): yours, never the repo's. workspace.example/ is its seed.
 /workspace
 
 # Dashy

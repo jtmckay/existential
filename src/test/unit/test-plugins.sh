@@ -33,10 +33,10 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 R="${TMP}/repo"
 mkdir -p "${R}/src/utils" "${R}/automation"
 cp -r "${REPO_DIR}/automation/plugins" "${REPO_DIR}/automation/lib" "${R}/automation/"
-cp "${REPO_DIR}/automation/decree-go.example.yml" "${R}/automation/"
+mkdir -p "${R}/workspace.example/.decree"; cp "${REPO_DIR}/workspace.example/.decree/decree-go.yml" "${R}/workspace.example/.decree/"
 cp "${SRC_DIR}/plugins.sh" "${R}/src/"
-D="${R}/volumes/workspace_data/.decree"
-mkdir -p "$D"; cp "${REPO_DIR}/automation/decree-go.example.yml" "${D}/decree-go.yml"
+D="${R}/workspace/.decree"
+mkdir -p "$D"; cp "${REPO_DIR}/workspace.example/.decree/decree-go.yml" "${D}/decree-go.yml"
 
 plug() { REPO_DIR="$R" bash "${R}/src/plugins.sh" "$@" 2>&1 </dev/null; }
 on_list() { xargs < "${1:-$D}/plugins/.on"; }
@@ -49,7 +49,7 @@ assert_eq "...with what they need (reconcile needs develop)" "yes" "$(is_file "$
 assert_eq "...and their cron files (service_health's)" "yes" "$(is_file "${D}/machines/service_health/cron/health-checks.md")"
 assert_eq "the plugin system's own is there too (decree_prune)" "yes" "$(is_file "${D}/machines/decree_prune/machine.yml")"
 assert_has "file_advise's list names what is off" "$(cat "${D}/plugins.tsv")" "newsletter	off"
-W="${R}/volumes/workspace_data"
+W="${R}/workspace"
 assert_eq "a plugin's skill is written into the workspace (skill's existential)" "yes" "$(is_file "${W}/.claude/skills/existential/SKILL.md")"
 assert_eq "...and one a plugin needs carries too (fleet's gpu-leasing)" "yes" "$(is_file "${W}/.claude/skills/gpu-leasing/SKILL.md")"
 assert_has "...as the SKILL.md itself, frontmatter first" "$(head -2 "${W}/.claude/skills/gpu-leasing/SKILL.md")" "name: gpu-leasing"
@@ -117,8 +117,8 @@ echo ""; echo "=== topics ==="
 # ntfy topics: the table on the ntfy docs page is the list, and every sender names one in it.
 topics=" $(awk '/^### Topics/{f=1} f && /^## /{exit} f' "${REPO_DIR}/site/docs/services/ntfy.md" | sed -n 's/^| `\([a-z-]*\)`.*/\1/p' | xargs) "
 used="$(cd "${REPO_DIR}" && {
-    grep -rhoE 'ntfy_topic=[a-z-]+' automation | cut -d= -f2
-    grep -rhoE 'ntfy_topic: (\{type: string, default: )?[a-z-]+' automation | grep -oE '[a-z-]+$'
+    grep -rhoE 'ntfy_topic=[a-z-]+' automation workspace.example | cut -d= -f2
+    grep -rhoE 'ntfy_topic: (\{type: string, default: )?[a-z-]+' automation workspace.example | grep -oE '[a-z-]+$'
     grep -rhoE '^x-exist-topic: [a-z-]+' automation/plugins | cut -d' ' -f2
     grep -hoE 'NTFY_URL\}/[a-z-]+\?' hosting/grafana/provisioning/alerting/*.yaml | sed 's#.*/##; s/?//'
     echo decree; } | sort -u)"   # decree: notify's default, and attention-notify's

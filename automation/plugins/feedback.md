@@ -65,7 +65,7 @@ scripts:
     #!/usr/bin/env bash
     # asked — the Waiting on you line points here: what to run, and how to answer.
     set -euo pipefail
-    printf 'Open feedback: workspace/ai/feedback.md. On the controller, in the repo:\n\n  claude "Handle the open feedback in volumes/workspace_data/ai/feedback.md, as it says."\n\nThen:  docker exec automation decree reply %s handled\nNot now: docker exec automation decree reply %s later\n' "$DECREE_WAIT_ID" "$DECREE_WAIT_ID"
+    printf 'Open feedback: workspace/ai/feedback.md. On the controller, in the repo:\n\n  claude "Handle the open feedback in workspace/ai/feedback.md, as it says."\n\nThen:  docker exec automation decree reply %s handled\nNot now: docker exec automation decree reply %s later\n' "$DECREE_WAIT_ID" "$DECREE_WAIT_ID"
   clear.sh: |
     #!/usr/bin/env bash
     # clear — the items this run asked about move to handled.jsonl; what came in since stays open.

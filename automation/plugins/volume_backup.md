@@ -80,6 +80,8 @@ scripts:
         [[ "$vol" =~ ^# ]] && continue
 
         src="${VOLUMES_ROOT}/${vol}"
+        # The workspace is the one volume at the repo root, mounted here at /workspace.
+        [ "$vol" != workspace ] || src=/workspace
         if [ ! -d "$src" ]; then
             echo "skip   $vol (no volumes/$vol on disk — is the service enabled?)"
             skipped=$((skipped + 1))
@@ -126,7 +128,7 @@ cron:
     params:
       TIER: nightly
       VOLUMES: |
-        workspace_data        nextcloud,nextcloud-cron,code-server,automation
+        workspace             nextcloud,nextcloud-cron,code-server,automation
         actual_budget_data    actual-budget
         immich_data           immich-server
         mealie_data           mealie
@@ -144,7 +146,7 @@ cron:
     params:
       TIER: weekly
       VOLUMES: |
-        workspace_data        nextcloud,nextcloud-cron,code-server,automation
+        workspace             nextcloud,nextcloud-cron,code-server,automation
         actual_budget_data    actual-budget
         immich_data           immich-server
         mealie_data           mealie
@@ -158,7 +160,7 @@ cron:
     params:
       TIER: monthly
       VOLUMES: |
-        workspace_data        nextcloud,nextcloud-cron,code-server,automation
+        workspace             nextcloud,nextcloud-cron,code-server,automation
         actual_budget_data    actual-budget
         immich_data           immich-server
         mealie_data           mealie

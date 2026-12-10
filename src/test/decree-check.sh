@@ -68,7 +68,7 @@ tagged() {  # <project>: every plugin whose x-exist-project names it
 # Each project, with every plugin tagged for it.
 for project in automation backup host; do
     p="${TMP}/${project}"; mkdir -p "${p}/.decree"
-    [[ "$project" != automation ]] || cp "${REPO}/automation/decree-go.example.yml" "${p}/.decree/decree-go.yml"
+    [[ "$project" != automation ]] || cp "${REPO}/workspace.example/.decree/decree-go.yml" "${p}/.decree/decree-go.yml"
     # shellcheck disable=SC2046
     unpack "$p" $(tagged "$project")
     # shellcheck disable=SC2046
@@ -80,7 +80,7 @@ done
 # what an install that turns just that one on gets.
 for n in $PLUGINS; do
     q="${TMP}/alone-${n}"; mkdir -p "${q}/.decree"
-    cp "${REPO}/automation/decree-go.example.yml" "${q}/.decree/decree-go.yml"
+    cp "${REPO}/workspace.example/.decree/decree-go.yml" "${q}/.decree/decree-go.yml"
     # shellcheck disable=SC2086
     unpack "$q" $PLUGIN_KERNEL "$n"
     messages "${q}/.decree" "$n"

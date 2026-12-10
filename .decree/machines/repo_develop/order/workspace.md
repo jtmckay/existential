@@ -5,7 +5,7 @@ machine: repo_develop
 
 ## Overview
 
-The person works in one folder: `workspace/` (the `workspace_data` volume), holding `notes/`,
+The person works in one folder: `workspace/` (the `workspace` volume, at the repo root), holding `notes/`,
 `ai/` and `.decree/`. They write notes in code-server's editor (or Obsidian, through a sync),
 then start Claude in the same folder and say what they want automated. Claude must already
 know how to write a decree machine, with nothing to install. Notes are what a person tells the
@@ -16,8 +16,8 @@ stack to do, so nothing the stack runs may change them.
 - A fresh workspace has `notes/my-first-note.md`, a short note explaining the loop in the
   person's terms (write here; start Claude here and say what should happen; it becomes an
   automation; install ntfy on your phone to hear back; a change to a matching file can start
-  an automation, and `.gitignore` keeps a folder out of it). It is written once and never
-  overwritten.
+  an automation, and `.gitignore` keeps a folder out of it). A new workspace is
+  `workspace.example/`, copied in once: an edit or a delete of any of it stays.
 - The workspace root has the decree skill (`.claude/skills/decree/`, as `decree skill --ai
   claude` writes it) and this stack's own beside it (`.claude/skills/existential/`), refreshed
   when the decree version changes; files the person added there are kept.
@@ -42,11 +42,11 @@ stack to do, so nothing the stack runs may change them.
 
 - **Given** a fresh install
   **When** the stack starts
-  **Then** `volumes/workspace_data/notes/my-first-note.md` and
-  `volumes/workspace_data/.claude/skills/decree/SKILL.md` exist
-- **Given** an edited `notes/my-first-note.md`
+  **Then** `workspace/notes/my-first-note.md` and
+  `workspace/.claude/skills/decree/SKILL.md` exist
+- **Given** an edited or deleted `notes/my-first-note.md`
   **When** the stack restarts
-  **Then** the edit is still there
+  **Then** the edit, or the delete, is still there
 - **Given** a running stack
   **When** `docker exec automation touch /workspace/notes/x` runs
   **Then** it fails with a read-only file system

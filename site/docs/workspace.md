@@ -4,7 +4,7 @@ sidebar_position: 3
 
 # Your Workspace
 
-Everything you and the stack write is one folder, `workspace/` (`volumes/workspace_data` on the
+Everything you and the stack write is one folder, `workspace/` (in the `existential` folder on the
 computer), of plain files you can read without Existential.
 
 | Folder | What's in it |

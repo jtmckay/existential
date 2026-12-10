@@ -40,7 +40,11 @@ function loadEnv(filePath: string): Record<string, string> {
 
 // ── Service discovery ──────────────────────────────────────────────────────────
 
-const SKIP_DIRS = new Set(['.git', 'site', 'src', 'automation', 'node_modules', 'volumes']);
+const SKIP_DIRS = new Set(['.git', 'site', 'src', 'automation', 'node_modules', 'volumes', 'workspace', 'workspace.example', 'archive']);
+
+// A volume that is a folder of its own at the repo root, not under volumes/: the
+// person's workspace, where they will look for it.
+const ROOT_VOLUMES = new Set(['workspace']);
 
 function serviceEnvKey(relPath: string): string {
   return 'EXIST_IS_' + relPath.toUpperCase().replace(/[^A-Z0-9]/g, '_');
@@ -238,11 +242,11 @@ function adjustVolume(vol: VolumeEntry, ctx: VolumeContext): VolumeEntry {
   if (src.startsWith('/')) return vol;
 
   // Named volume — a bare name, optionally followed by a subpath into it
-  // (`workspace_data/.decree`). Materialise as a host bind mount, placed by
+  // (`workspace/.decree`). Materialise as a host bind mount, placed by
   // its x-exist-volumes declaration.
   //
   // The subpath mounts part of one volume somewhere else, or with other
-  // options: automation mounts workspace_data read-write and its notes/
+  // options: automation mounts workspace read-write and its notes/
   // read-only over it. Without it each part would have to be its own volume.
   if (!src.startsWith('.')) {
     const slash = src.indexOf('/');
@@ -298,10 +302,9 @@ function adjustVolume(vol: VolumeEntry, ctx: VolumeContext): VolumeEntry {
       }
     }
 
-    parts[0] = sub
-      ? `${ctx.hostRepoRoot}/volumes/${name}/${sub}`
-      : `${ctx.hostRepoRoot}/volumes/${name}`;
-    mkdirOwned(path.join(ctx.repoRoot, 'volumes', name, sub));
+    const dir = ROOT_VOLUMES.has(name) ? name : `volumes/${name}`;
+    parts[0] = sub ? `${ctx.hostRepoRoot}/${dir}/${sub}` : `${ctx.hostRepoRoot}/${dir}`;
+    mkdirOwned(path.join(ctx.repoRoot, dir, sub));
     return parts.join(':');
   }
 

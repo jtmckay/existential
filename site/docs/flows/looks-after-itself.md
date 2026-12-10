@@ -42,7 +42,7 @@ a NAS, or cloud storage.
 ```
 
 Restore with `./existential.sh run backup-restore`. Core ships no backups: until you turn these
-on, or put `volumes/workspace_data` under git with a remote of your own, your workspace is on one
+on, or put `workspace/` under git with a remote of your own, your workspace is on one
 disk. More: [Automation Backup](../decree/automation-backup.md).
 
 ## Staying up to date

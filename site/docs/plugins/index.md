@@ -112,7 +112,7 @@ something else on needs it.
 ## Changing one
 
 On the host, change the installed machine and scripts in its project
-(`volumes/workspace_data/.decree/machines/<name>/` for `automation`, also writable from
+(`workspace/.decree/machines/<name>/` for `automation`, also writable from
 code-server) until it works, then write it back (`decree export`) and commit. A plugin that `backup` or the host
 runs is exported from there, never from the workspace:
 

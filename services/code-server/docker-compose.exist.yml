@@ -7,7 +7,7 @@
 #   code-server   — VS Code web IDE (port 8080)
 #
 # Volumes:
-#   workspace_data — primary working directory, the same tree decree and
+#   workspace — primary working directory, the same tree decree and
 #   Nextcloud mount. Edits here reach desktop clients via nextcloud-cron's scan,
 #   and start whatever file handler in workspace/.decree/handlers.yml matches.
 
@@ -114,10 +114,10 @@ services:
       # disposable cache, hence the _data suffix. Not backed up: worst case is
       # reinstalling those and logging back in.
       - code_server_data:/code-server-data
-      - workspace_data:/workspace
+      - workspace:/workspace
 
 x-exist-volumes:
   code_server_data: {}
   # The user's workspace, shared with nextcloud (which serves it to the desktop
   # client), code-server and decree. Declared identically everywhere it is mounted.
-  workspace_data: {}
+  workspace: {}

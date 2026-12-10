@@ -15,10 +15,10 @@ skip_if_disabled
 
 # ── 1. Rendered state ────────────────────────────────────────────────────────
 
-file_present "decree inbox present" /repo/volumes/workspace_data/.decree/inbox
-file_present "first note present" /repo/volumes/workspace_data/notes/my-first-note.md
+file_present "decree inbox present" /repo/workspace/.decree/inbox
+file_present "first note present" /repo/workspace/notes/my-first-note.md
 # entrypoint.sh writes it on the daemon's first start.
-file_present "decree skill for claude present" /repo/volumes/workspace_data/.claude/skills/decree/SKILL.md
+file_present "decree skill for claude present" /repo/workspace/.claude/skills/decree/SKILL.md
 
 if [[ "${EXIST_IS_SERVICES_AUTOMATION_BACKUP:-false}" == true ]]; then
     file_present "automation-backup inbox present" /repo/volumes/automation_backup_data/inbox

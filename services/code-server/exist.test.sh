@@ -30,11 +30,11 @@ probe_service "code-server auth gate" code-server 8080 / 302
 # (sourced to configure opencode and pi; pi is on by default) and the capture hook
 # and plugin, which the capture plugin installs. A missing one only makes the
 # entrypoint warn, so check them on disk, once capture is on.
-if ! grep -qxF capture /repo/volumes/workspace_data/.decree/plugins/.on 2>/dev/null; then
+if ! grep -qxF capture /repo/workspace/.decree/plugins/.on 2>/dev/null; then
     skip "code-server agents" "capture is off (./existential.sh plugin on capture)"
 else
     for _src in model.sh pi.sh capture/capture.sh capture/opencode.ts; do
-        if [ -f "/repo/volumes/workspace_data/.decree/lib/${_src}" ]; then
+        if [ -f "/repo/workspace/.decree/lib/${_src}" ]; then
             ok "code-server lib/${_src} installed"
         else
             fail "code-server lib/${_src} installed" "workspace/.decree/lib/${_src} is missing" \
@@ -68,7 +68,7 @@ if [ "${EXIST_IS_AI_QMD:-false}" = "true" ]; then
     else
         fail "code-server allows mcp__qmd" "${_home}/settings.json does not allow mcp__qmd" "$_fix"
     fi
-    if [ -f /repo/volumes/workspace_data/.claude/skills/recall/SKILL.md ]; then
+    if [ -f /repo/workspace/.claude/skills/recall/SKILL.md ]; then
         ok "code-server recall skill"
     else
         fail "code-server recall skill" "workspace/.claude/skills/recall/SKILL.md is missing" "$_fix"

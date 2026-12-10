@@ -214,7 +214,7 @@ cron:
     written to `workspace/newsletter/<date>.md` with a notification of its first lines.
 
     Edit taste.md — it is the whole judgment. A link is never sent twice: the
-    machine's store (volumes/workspace_data/.decree/store/newsletter/seen.tsv) remembers every one.
+    machine's store (workspace/.decree/store/newsletter/seen.tsv) remembers every one.
 
     `./existential.sh plugin on newsletter` turns it on. To write an issue now:
 

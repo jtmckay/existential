@@ -23,12 +23,12 @@ check() { if eval "$2"; then _ok "$1"; else _fail "$1" "$2"; fi; }
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 R="${TMP}/repo"
-P="${R}/volumes/workspace_data/.decree"
+P="${R}/workspace/.decree"
 
 mkdir -p "${R}/automation" "${R}/services/automation"
 cp "${REPO_DIR}/services/automation/exist.initial.sh" "${R}/services/automation/"
 cp -rp "${REPO_DIR}/automation/plugins" "${REPO_DIR}/automation/lib" "${R}/automation/"
-cp -p "${REPO_DIR}/automation/.gitignore" "${REPO_DIR}/automation/decree-go.example.yml" "${REPO_DIR}/automation/handlers.example.yml" "${R}/automation/"
+cp -Rp "${REPO_DIR}/workspace.example" "${R}/"
 mkdir -p "${R}/src"
 cp "${REPO_DIR}/src/plugins.sh" "${R}/src/"
 grep -E "^EXIST_IS_" "${REPO_DIR}/.env.exist.shared" > "${R}/.env.shared"
@@ -57,7 +57,7 @@ done
 check "lib/ holds the plugin system's lib" "cmp -s '${R}/automation/lib/plugin.sh' '${P}/lib/plugin.sh'"
 check "...and the lib of plugins that are on (note-to-automation: model)" "[[ -f '${P}/lib/model.sh' ]]"
 check "...and no plugin's lib that is not on" "[[ ! -e '${P}/lib/comfy' ]]"
-check "no secret lands under workspace/" "! grep -rqx 'secret' '${R}/volumes/workspace_data'"
+check "no secret lands under workspace/" "! grep -rqx 'secret' '${R}/workspace'"
 check "the .env mount point is empty" "[[ -f '${P}/.env' && ! -s '${P}/.env' ]]"
 check "what is on is the project's own list, the defaults the first time" "[[ \"\$(xargs < '${P}/plugins/.on')\" == 'note_watch reconcile service_health pi file_advise you_were_here' ]]"
 check "nothing tagged for another project is installed (x-exist-project: backup, host)" "[[ ! -e '${P}/machines/triage/machine.yml' && ! -e '${P}/machines/pull_existential/machine.yml' ]]"
@@ -70,12 +70,12 @@ check "file_advise's list of what could be on is written" "grep -q '^newsletter	
 grep -vxF service_health "${P}/plugins/.on" > "${P}/plugins/.on.new"; mv "${P}/plugins/.on.new" "${P}/plugins/.on"; run_init
 check "one taken out of the list goes" "[[ ! -e '${P}/machines/service_health/machine.yml' ]]"
 check "...and stays out: the list is never rewritten" "! grep -q 'service_health' '${P}/plugins/.on'"
-N="${R}/volumes/workspace_data/notes/my-first-note.md"
+N="${R}/workspace/notes/my-first-note.md"
 check "notes/my-first-note.md is written" "[[ -s '${N}' ]]"
 for _w in claude .decree ntfy 'matching file' .gitignore; do
     check "the first note mentions ${_w}" "grep -qiF '${_w}' '${N}'"
 done
-check "nothing in the workspace names Nextcloud" "! grep -rqi 'nextcloud' '${R}/volumes/workspace_data/README.md' '${N}'"
+check "nothing in the workspace names Nextcloud" "! grep -rqi 'nextcloud' '${R}/workspace/README.md' '${N}'"
 
 # The user's edits win, and their own files stay.
 printf 'my note\n' > "${N}"
@@ -90,6 +90,8 @@ check "a user's own machine is left alone" "[[ -f '${P}/machines/mine/machine.ym
 check "a removed plugin that is on comes back" "[[ -f '${P}/machines/decree_prune/machine.yml' ]]"
 check "an edited first note is kept" "[[ \"\$(cat '${N}')\" == 'my note' ]]"
 check "an edited schedule is kept (decree installs a plugin's cron files once)" "grep -qF '0 6 * * *' '${P}/machines/decree_prune/cron/weekly.md'"
+rm "${N}"; run_init
+check "a deleted first note stays deleted (workspace.example/ is copied once)" "[[ ! -e '${N}' ]]"
 
 check "skill writes decree's skill to the workspace root, not this project's" "grep -qxF '/workspace/.claude/skills/decree' '${P}/machines/skill/scripts/dirs'"
 

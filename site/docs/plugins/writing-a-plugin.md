@@ -83,7 +83,7 @@ version. Where it is installed is its `x-exist-project` key: `automation` (the d
 
 ## Changing it live, then committing
 
-On the host, edit the installed copy in `volumes/workspace_data/.decree/machines/my_job/`
+On the host, edit the installed copy in `workspace/.decree/machines/my_job/`
 (`machine.yml`, `scripts/`) until a run does what you want, then write it back. The same folders are
 writable in code-server, where `decree install <name>` reinstalls from the plugin file.
 
@@ -213,7 +213,7 @@ echo | docker exec -i automation decree emit --machine my_job
 # 3. Read what happened
 docker exec automation decree status          # runs by state; failed ones say how to retry
 docker exec automation decree status <id>     # one run's events
-ls volumes/workspace_data/.decree/runs/<id>/  # message.md, events.jsonl, one log per script
+ls workspace/.decree/runs/<id>/  # message.md, events.jsonl, one log per script
 ```
 
 With Monitoring on, runs also go to Loki and Grafana's **Decree Overview**.

@@ -19,10 +19,10 @@ adhoc_self_elevate "${BASH_SOURCE[0]}"
 SECRETS_DIR="${SECRETS_DIR:-/secrets}"
 LABELS_FILE="${SECRETS_DIR}/gmail/labels.json"
 ACCOUNTS_FILE="${SECRETS_DIR}/actual-budget/accounts.json"
-OFFER="/repo/volumes/workspace_data/ai/proposed/gmail_transactions.md"
-ACCEPTED="/repo/volumes/workspace_data/.decree/plugins/gmail_transactions.md"
+OFFER="/repo/workspace/ai/proposed/gmail_transactions.md"
+ACCEPTED="/repo/workspace/.decree/plugins/gmail_transactions.md"
 # Installed by the actual_budget_parse plugin (gmail_sync needs it), with any parser of yours beside it.
-PARSE_SCRIPTS_DIR="${PARSE_SCRIPTS_DIR:-/repo/volumes/workspace_data/.decree/lib/actual-budget}"
+PARSE_SCRIPTS_DIR="${PARSE_SCRIPTS_DIR:-/repo/workspace/.decree/lib/actual-budget}"
 DECREE_LIB_DIR="/workspace/.decree/lib/actual-budget"
 
 hr() { printf '%0.s─' {1..56}; echo; }

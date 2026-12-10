@@ -138,7 +138,7 @@ E2E_DAEMONS="automation automation-backup"
 # _daemon_dir <daemon> <work> — that daemon's decree project inside the clone.
 _daemon_dir() {
     case "$1" in
-        automation)        echo "$2/volumes/workspace_data/.decree" ;;
+        automation)        echo "$2/workspace/.decree" ;;
         automation-backup) echo "$2/volumes/automation_backup_data" ;;
     esac
 }
@@ -186,7 +186,7 @@ applicable_checks() {
 # shipped in automation/plugins/, which is what a user's install installs: test code has
 # no business in the product tree.
 stage_checks() {
-    local work="$1" md m st project="$1/volumes/workspace_data/.decree"
+    local work="$1" md m st project="$1/workspace/.decree"
     [ -d "$work/automation/plugins" ] || { log "  (no decree in this unit — no checks to stage)"; return 0; }
     mkdir -p "$project/machines"
 
