@@ -3,6 +3,113 @@ name: lease_gpu
 x-exist-topic: host
 extends: decree_lease
 x-exist-project: host
+# decree_lease's machine, whole (an extension replaces the machine, never merges it), with
+# one change: the swap's timeout is 12h, not 30m. Keep it in step with decree_lease's.
+machine:
+  description: One mode per resource at a time, held by one lease (or up to the resource's holders, all in that mode) for a limited time; the next holder is picked to keep mode swaps rare. Ask with params resource and mode (and optionally callback, an address to POST the lease's status to once it is held); the lease is held from when it is granted (state granted, then held once its callback answered) until the expires of state/status/leases/<id>.json; give it back with decree reply <id> release.
+  concurrency: 16
+  data:
+    resource:
+      type: string
+      default: ''
+    mode:
+      type: string
+      default: ''
+    duration:
+      type: string
+      default: ''
+    holder:
+      type: string
+      default: ''
+    callback:
+      type: string
+      default: ''
+  state_files:
+    leases: 'One folder per resource: queue (the leases waiting, with when each asked), holder (one line per lease that holds it, with its mode and expiry), mode (what the resource is set up for), mode_since (when that mode was swapped in, for max_wait), free_since (when it was last given back) and lock. turn, swap, renew and leave read and write it, each under flock.'
+    status: 'What anyone may read to check on a lease or a resource, rewritten under the lock after every change: leases/<lease id>.json ({run, resource, mode, holder, asked, state, position, expires, ended}; state waiting, swapping, granted (set up for its mode; its callback, if any, being told), held, released, expired, failed or cancelled; kept a day after it ends) and resources/<resource>.json ({resource, mode, mode_since, free_since, holders, queue, updated}). Not committed.'
+  initial: turn
+  states:
+    turn:
+      description: 'Who goes next: checks the request, joins the line, and grants the resource when this lease is the one the rules pick (current mode first, linger, max_wait''s slice per mode); for a held lease, checks its expiry.'
+      invoke: turn
+      transitions:
+        granted: swap
+        wait: waiting
+        held: held
+        expired: done
+    waiting:
+      description: In line, looking at nothing. When the line or the holders change, the lease the rules would pick next is woken with again, and only that one; the deadline (lease.deadline, written by turn) is the next instant the pick can change by time alone (a holder's expiry, the linger's end, the mode's slice), for the lease the rules would pick then, else a backstop of a minute and up to 15 s more, so a lease whose run died never holds the line for long.
+      invoke:
+        reply:
+          question: This lease waits in line for its resource. Give up its place, or ask to keep it longer once held?
+          notify: tell
+          timeout_at: lease.deadline
+          attention: false
+      transitions:
+        again:
+          target: turn
+          description: The line or the holders changed; look again.
+        release:
+          target: done
+          description: Give up this lease's place in line; it is never held.
+        renew:
+          target: renew
+          description: Refused while the lease is not held yet; the log says so.
+        error: turn
+    swap:
+      description: Puts the resource into this lease's mode with scripts/swap/<resource>.sh, a step with a timeout because unloading a model can take minutes; its failure fails the lease and leaves the mode unknown. In lease_gpu it may take 12h, not decree_lease's 30m, since leaving ComfyUI waits for its queue, work sent to it outside any lease included, and a busy card is a wait, never a failure. Then the hold starts.
+      invoke:
+        script:
+          name: swap
+          timeout: 12h
+      transitions:
+        done: callback
+    callback:
+      description: The hold starts. When the lease was asked for with a callback, POSTs its status (state/status/leases/<id>.json, state granted) there (a few tries, a few seconds each), so the asker can start at once; then, or at once with none, the lease is held. If no try is answered with a 2xx, the lease fails and gives the resource back, since nobody knows they hold it.
+      invoke:
+        script:
+          name: callback
+          timeout: 1m
+      transitions:
+        done: held
+    held:
+      description: The lease holds the resource until its expires (lease.deadline, and the expires of its status), the wait's deadline, so a lease nobody releases ends at its expiry with no looking in between. A renewal moves the deadline; a refused one leaves it.
+      invoke:
+        reply:
+          question: This lease holds its resource. Give it back, or keep it for its duration again?
+          notify: tell
+          timeout_at: lease.deadline
+          attention: false
+      transitions:
+        again:
+          target: turn
+          description: A wake meant for the line reached this lease after it was granted; turn finds it held.
+        release:
+          target: done
+          description: Give the resource back now.
+        renew:
+          target: renew
+          description: Keep the resource for this lease's duration again, from now; refused while a lease waits that could not join the holders.
+        error:
+          target: turn
+          description: The deadline passed; turn ends the lease as expired.
+    renew:
+      description: Extends a held lease by its duration, unless a lease waits that could not join the holders (another mode, or the holders full); then it logs the refusal and keeps the expiry.
+      invoke: renew
+      transitions:
+        held: held
+        waiting:
+          target: turn
+          description: Not held yet; turn looks at the line again and sets when to look next.
+        expired: done
+    done:
+      final: true
+      onentry:
+      - leave
+    failed:
+      final: true
+      onentry:
+      - leave
 scripts:
   resources: |
     # A separate AI box's one card: one GPU-heavy service at a time.

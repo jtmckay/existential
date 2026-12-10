@@ -23,8 +23,12 @@ daemon gets `lease_gpu`, decree's `decree_lease` with one resource, `gpu`, in mo
 `comfy`, `tts`, `strata` or `free` (none of them: the card is yours). A lease in one mode frees
 the card first: the llama.cpp router unloads its models, ComfyUI finishes its queue and
 unloads, TTS and Strata stop. A `tts` or `strata` lease then starts its server. Up to four
-leases share it in one mode; another mode waits for them, and none waits more than 30 minutes
-for its turn.
+leases share it in one mode; another mode waits for them, and after 30 minutes in one mode a
+lease for another is next. A busy card is a wait, never an error: a lease waits its turn
+however long it takes, and switching away from ComfyUI waits (up to 12 hours) for its queue,
+work sent to it outside any lease included. A cron that uses the card and fires more often
+than it may wait declares `queue: 1` on its machine, so the runs it fires while one waits are
+skipped, not stacked.
 
 ```bash
 decree emit --machine lease_gpu --param resource=gpu --param mode=comfy --param holder=me </dev/null

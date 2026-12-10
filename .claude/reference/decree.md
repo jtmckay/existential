@@ -268,6 +268,12 @@ service another host offers: `model_chat`/`pi_run` (`llm`) and `comfy` call it, 
 container holds one lease for a run of calls and releases it `FLEET_IDLE` (5) seconds after the
 last (comfy: after ComfyUI's queue empties too), and a new lease asks the controller again, so
 a service moved between hosts is followed. Leases are 10 minutes, renewed by the keeper.
+**A busy card is a wait, never a failure:** `fleet_lease` waits its turn with no deadline
+(`FLEET_WAIT` only to give up sooner), and `lease_gpu` carries `decree_lease`'s machine whole
+(an extension replaces a machine, never merges it) for one change, a 12h swap timeout, since
+leaving ComfyUI waits for its queue. A GPU cron that can fire while its last run still waits
+declares decree's `queue: 1` on its machine: a firing into a full queue is skipped, which is
+the no-catch-up rule.
 With `comfy` on in a GPU box's host project (`comfy` and `fleet` are tagged `automation` and
 `host`), its offer gains `generate` and `workflows`, the box's `fleet-api` takes
 `POST /comfy/<type>/<name>`, and a run writes `state/status/runs/<id>.json`, read by `GET /comfy/run/<id>`.

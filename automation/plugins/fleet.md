@@ -25,7 +25,8 @@ x-exist-lib:
     # a service moved to another host is found there on the next one.
     #
     #   fleet_offers [<service>]          every host's latest offers, one JSON object a line
-    #   fleet_lease <offer> <holder>      ask, wait until held (FLEET_WAIT s, default 2400), print the id
+    #   fleet_lease <offer> <holder>      ask, wait its turn until held, print the id (FLEET_WAIT s
+    #                                     gives up sooner; unset, it waits as long as the line takes)
     #   fleet_answer <offer> <id> <release|renew>
     #
     # Env: EXIST_FLEET_SECRET (every host's decree-go takes it, and the controller's
@@ -61,7 +62,8 @@ x-exist-lib:
         id="$(curl --proto =http,https -fsS --max-time 15 -X POST -H "$(_fleet_auth)" "${url}/${holder}" | jq -r '.id // empty')" || return 1
         [ -n "$id" ] || return 1
         echo "fleet: asked $(jq -r .host <<<"$offer") for its $(jq -r .service <<<"$offer"), lease ${id}" >&2
-        while [ "$waited" -lt "${FLEET_WAIT:-2400}" ]; do
+        # A busy card is a wait, never a failure: the line is the queue.
+        while [ -z "${FLEET_WAIT:-}" ] || [ "$waited" -lt "$FLEET_WAIT" ]; do
             state="$(curl --proto =http,https -fsS --max-time 10 -H "$(_fleet_auth)" "${api}/gpu/lease/${id}" 2>/dev/null | jq -r '.state // empty' || true)"
             case "$state" in
                 granted|held) echo "$id"; return 0 ;;
@@ -70,7 +72,7 @@ x-exist-lib:
             sleep 2; waited=$((waited + 2))
         done
         fleet_answer "$offer" "$id" release
-        echo "fleet: lease ${id} not granted within ${FLEET_WAIT:-2400}s" >&2
+        echo "fleet: lease ${id} not granted within ${FLEET_WAIT}s" >&2
         return 1
     }
 
@@ -251,8 +253,9 @@ x-exist-skills:
     - **"no host that offers X would lease it"**: a host offers it but every lease failed. Look
       at the box's `lease_gpu` runs (`decree status` in its repo's `.decree`) and its
       `fleet-api` logs.
-    - **A call waits a long time**: another holder has the card in another mode; `fleet_lease`
-      waits up to `FLEET_WAIT` (2400) seconds. `GET /gpu` on the box is the card's state.
+    - **A call waits a long time**: another holder has the card in another mode, or ComfyUI
+      finishes work sent to it outside any lease first; `fleet_lease` waits its turn, however
+      long (`FLEET_WAIT` seconds gives up sooner). `GET /gpu` on the box is the card's state.
     - **The wrong host, or no fleet**: `EXIST_FLEET_SECRET` blank, or no `EXIST_FLEET_LOKI` (set
       from `EXIST_CONTROLLER`), means no fleet, and every caller uses its own address.
     - The stack's own docs say more: search them with the qmd `query` tool and
