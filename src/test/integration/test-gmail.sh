@@ -4,11 +4,11 @@
 
 set -euo pipefail
 
-CREDENTIALS="${SECRETS_DIR:-/secrets}/gmail/credentials.env"
+CREDENTIALS="${SECRETS_DIR:-$(cd "$(dirname "$0")/../../.." && pwd)/automation/secrets}/gmail/credentials.env"
 
 if [ ! -f "$CREDENTIALS" ]; then
-    echo "No credentials at ${CREDENTIALS} — run: ./existential.sh run gmail" >&2
-    exit 1
+    echo "skipped — No credentials at ${CREDENTIALS}: opt in with ./existential.sh run gmail"
+    exit 0
 fi
 
 # shellcheck source=/dev/null

@@ -14,8 +14,8 @@ and nothing on a day with neither. The whole digest is in `workspace/ai/you-were
 
 - **The picture**: two or three sentences.
 - **Waiting on you**: at most three things, and **one next thing**.
-- **Where you left off**: the last thing you said in each conversation with an agent, by project
-  (with [Capture](./one-place.md#everything-you-typed-to-an-ai) on).
+- **Where you left off**: the notes you changed, with their open checkboxes, and the last thing
+  you said in each conversation with an agent (with [Capture](./one-place.md#everything-you-typed-to-an-ai) on).
 - **Holding steady**: the routines that ran fine, so you don't have to check.
 - **From your feeds**: three to five new items close to what you're working on, if
   `workspace/notes/feeds.md` lists feeds.

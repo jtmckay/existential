@@ -416,14 +416,16 @@ x-exist-lib:
         remember: f.remember?.length ? `## Remember\n\n${list(f.remember, "")}` : "",
         next: m.next?.trim() ? `## One next thing\n\n${m.next.trim()}` : "",
         steady: `## Holding steady\n\n${list(steady, "Nothing has run yet.")}`,
-        leftOff: `## Where you left off\n\n${list(f.threads.map((t) => `**${md(t.project)}**: ${t.count} prompt${t.count === 1 ? "" : "s"}${t.sessions.map((s) => `\n  - last: "${md(s.text)}" ([capture](${s.file}))`).join("")}`), "Nothing captured since the last digest.")}`,
+        leftOff: `## Where you left off\n\n${list([
+          ...f.notes.map((n) => `[${md(n.title)}](${n.path})${n.open.map((o) => `\n  - [ ] ${o}`).join("")}`),
+          ...f.threads.map((t) => `**${md(t.project)}**: ${t.count} prompt${t.count === 1 ? "" : "s"}${t.sessions.map((s) => `\n  - last: "${md(s.text)}" ([capture](${s.file}))`).join("")}`),
+        ], "No notes changed since the last digest.")}`,
         learn: l ? `## Worth learning\n\n[${md(l.title)}](${l.url})${l.extract ? `: ${l.extract}` : ""}\n\nFor what you've been looking into: ${md(l.topic)}.` : "",
         feeds: f.feeds === null ? "" : `## From your feeds\n\n${list(f.feeds.map((i) => `[${md(i.title || i.link)}](${i.link})${m.reasons?.[i.link] ? `: ${oneLine(m.reasons[i.link])}` : ""}`), "Nothing new in your feeds.")}`,
         rest: [
           "## Everything else",
           `### Decisions\n\n${list(f.decisions.map((d) => `[${md(d.title)}](${d.path})`), "No new decisions in notes/decisions/.")}`,
           ...(f.candidates.length ? [`### Decision candidates (not decided until you confirm)\n\n${list(f.candidates.map((c) => `${md(c.project)}: "${md(c.text)}" ([capture](${c.file}))`), "")}`] : []),
-          `### Notes touched\n\n${list(f.notes.map((n) => `[${md(n.title)}](${n.path})${n.open.map((o) => `\n  - [ ] ${o}`).join("")}`), "None.")}`,
           `### Scheduled\n\n${list(f.schedules.map((s) => `[${s.name}](${s.path}): \`${s.cron}\` runs **${s.machine}**`), "Nothing scheduled.")}`,
           `### Changed since the last digest\n\n${list(changed, "Nothing.")}`,
         ].join("\n\n"),

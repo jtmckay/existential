@@ -3,11 +3,11 @@
 
 set -euo pipefail
 
-RCLONE_CONFIG="${SECRETS_DIR:-/secrets}/rclone/rclone.conf"
+RCLONE_CONFIG="${SECRETS_DIR:-$(cd "$(dirname "$0")/../../.." && pwd)/automation/secrets}/rclone/rclone.conf"
 
 if [ ! -f "$RCLONE_CONFIG" ]; then
-    echo "No rclone config at ${RCLONE_CONFIG} — run: ./existential.sh run rclone" >&2
-    exit 1
+    echo "skipped — No rclone config at ${RCLONE_CONFIG}: opt in with ./existential.sh run rclone"
+    exit 0
 fi
 
 mapfile -t remotes < <(rclone --config "$RCLONE_CONFIG" listremotes 2>/dev/null | sed 's/:$//')

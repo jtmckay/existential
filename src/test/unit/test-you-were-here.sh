@@ -6,7 +6,7 @@
 #
 #   day 1   model unreachable: the attention item is under Waiting on you, the
 #           machine that succeeded under Holding steady; the push has only the first;
-#           Where you left off shows each session's last prompt, by project;
+#           Where you left off shows the notes touched, then each session's last prompt, by project;
 #           no feeds.md, so no feeds section; the day's archive is written
 #   day 1   again with nothing changed: the note is refreshed, nothing is pushed
 #   day 2   model up, feeds.md present: The picture and a feed reason appear; the
@@ -161,7 +161,7 @@ assert_has "the project counts every session's prompts" "$LEFT" "**shed**: 3 pro
 assert_has "...and shows one session's last prompt" "$LEFT" 'last: "order the brackets"'
 assert_has "...and the other's" "$LEFT" 'last: "price the roof panels"'
 assert_lacks "...but not a session's earlier prompt" "$LEFT" "list the shelving parts"
-assert_has "the touched note lists its open checkboxes" "$(section "$NOTE" "Everything else")" "- [ ] order the raised beds"
+assert_has "the touched note, with its open checkboxes, is under Where you left off" "$LEFT" "- [ ] order the raised beds"
 assert_lacks "no model, no picture" "$(cat "$NOTE")" "## The picture"
 assert_lacks "no model, no next thing" "$(cat "$NOTE")" "## One next thing"
 assert_lacks "no feeds.md, no feeds section" "$(cat "$NOTE")" "## From your feeds"
