@@ -22,14 +22,16 @@ Then `./existential.sh && docker compose up -d` from the repo root.
 The endpoints are `workspace/.decree/decree-go.yml`, copied once from
 `automation/decree-go.exist.yml`. Each [plugin](../plugins/index.md) you have on adds its own
 (`endpoints:`) and takes them away when it goes off. Edits are picked up without a restart, and
-`GET /openapi.json` lists them all. Among them:
+`GET /openapi.json` lists them all, and [Grafana](../hosting/grafana.md)'s Run page
+(`https://grafana.<domain>/run`) turns that list into a form for each. Among them:
 
 | Endpoint | Runs |
 |---|---|
 | `/capture` | `capture`: a line in the [capture stream](../flows/one-place.md#everything-you-typed-to-an-ai) |
 | `/you-were-here` | `you_were_here`: [the digest](../flows/pick-up-the-thread.md#where-you-were-every-morning), now |
 | `/look-back`, `/look-back/{period}`, `/look-back/{period}/{scope}` | `look_back`: [a look back](../flows/pick-up-the-thread.md#what-did-i-even-do-this-year) |
-| `/notify`, `/notify/{title}` | `notify`: an ntfy push |
+| `/recipe-find`, `/meal-plan`, `/meal-plan/{start}/{days}` | `recipe_find`, `meal_plan`: [dinner](../flows/home.md#dinner) |
+| `/notify`, `/notify/{title}`, `/notify/{priority}/{title}` | `notify`: an ntfy push, high priority unless one is named (`min`, `low`, `default`, `high`, `urgent`) |
 
 Every request carries `Authorization: Bearer <secret>`. The default secret is
 `AUTOMATION_WEBHOOK_SECRET` in `services/automation-webhook/.env`.

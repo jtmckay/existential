@@ -5682,8 +5682,10 @@ x-exist-endpoints:
   #
   # `type` names a workflow binding in lib/comfy/workflows/ (this plugin's lib); `name`
   # becomes the output filename prefix, under ComfyUI's output/comfy/.
+  # Each form lists the bindings it fits, so a form (the Run page) offers them as a list and
+  # an unknown one is refused before it runs; a new binding is added to its form here.
   - path: /comfy/{type}/{name}
-    patterns: {type: "[a-z0-9-]+", name: "[A-Za-z0-9_.-]+"}
+    patterns: {type: "image-text|video-ltx-text", name: "[A-Za-z0-9_.-]+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}"}
@@ -5691,14 +5693,14 @@ x-exist-endpoints:
   # anything in its input/ folder. A path parameter cannot contain "/", so this
   # reaches only images sitting directly in input/.
   - path: /comfy/{type}/{name}/{image}
-    patterns: {type: "[a-z0-9-]+", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+"}
+    patterns: {type: "image-qwen-angles|image-text-image|video-i2v|video-ltx-image", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}"}
   # The two-image form, for video-ltx-first-last: input_image anchors the first
   # frame, last_image the final one.
   - path: /comfy/{type}/{name}/{image}/{last}
-    patterns: {type: "[a-z0-9-]+", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+", last: "[A-Za-z0-9_.-]+"}
+    patterns: {type: "video-ltx-first-last", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+", last: "[A-Za-z0-9_.-]+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", last_image: "{{last}}"}

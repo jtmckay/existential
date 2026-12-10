@@ -330,7 +330,7 @@ const GPU_PAGE = `<!DOCTYPE html>
 </style></head><body>
 <main>
   <header><h1>GPUs</h1><div class="live" id="live" aria-live="polite"></div></header>
-  <nav aria-label="Grafana dashboards"><a data-to="/d/hosts/hosts">Hosts</a><a data-to="/d/decree-overview/decree-overview">Decree Overview</a><a data-to="/d/notifications/notifications">Notifications</a></nav>
+  <nav aria-label="Grafana dashboards"><a data-to="/d/hosts/hosts">Hosts</a><a data-to="/d/decree-overview/decree-overview">Decree Overview</a><a data-to="/d/notifications/notifications">Notifications</a><a data-to="/run?orgId=0">Run</a></nav>
   <div id="app"><div class="card skel"></div></div>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>

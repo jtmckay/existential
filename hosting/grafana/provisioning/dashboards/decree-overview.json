@@ -6,7 +6,8 @@
   "links": [
     { "title": "Hosts", "type": "link", "url": "/d/hosts/hosts" },
     { "title": "Notifications", "type": "link", "url": "/d/notifications/notifications" },
-    { "title": "GPUs", "type": "link", "url": "/gpu?orgId=0", "tooltip": "Each GPU host live: who holds its card, who waits, and a button to take it for an hour" }
+    { "title": "GPUs", "type": "link", "url": "/gpu?orgId=0", "tooltip": "Each GPU host live: who holds its card, who waits, and a button to take it for an hour" },
+    { "title": "Run", "type": "link", "url": "/run?orgId=0", "tooltip": "A form for each automation you can start by hand: find a recipe, plan meals, a look back" }
   ],
   "panels": [
     {

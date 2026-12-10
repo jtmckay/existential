@@ -175,6 +175,21 @@ grafana.{$CADDY_DOMAIN} {
   @gpu path /gpu /gpu/*
   reverse_proxy @gpu model-gateway:4400
   reverse_proxy grafana:3000
+  # The Run page (run.html): a form for each machine automation-webhook starts, and its API.
+  handle_path /run/api/* {
+    reverse_proxy automation-webhook:8801
+  }
+  handle /run {
+    header Cache-Control no-store
+    root * /var/www/html
+    rewrite * /run.html
+    file_server
+  }
+  # Each card's description: the top of the machine's plugin file (the repo's, read-only).
+  handle_path /run/about/* {
+    root * /srv/plugins
+    file_server
+  }
 }
 
 pihole.{$CADDY_DOMAIN} {

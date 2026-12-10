@@ -26,7 +26,9 @@ Dashboards for [Prometheus](./prometheus.md) metrics and [Loki](./loki.md) logs,
 | Notifications dashboard | `provisioning/dashboards/notifications.json` | Every notification the stack sent to ntfy: which topics, and what each said |
 | decree alerts | `provisioning/alerting/decree.yaml` | A failed run in `automation-backup` or a host's own project, a backup with no `done` run in 48h, a container that stopped running on a host, or a host that stopped reporting → one ntfy notification |
 
-The GPUs link is `/gpu?orgId=0`: Grafana keeps a plain `/...` link inside its own app, where `/gpu` is no page, and loads the page for real only for another organisation's link; the GPUs page ignores the query.
+The GPUs link is `/gpu?orgId=0`, and the Run link `/run?orgId=0`: Grafana keeps a plain `/...` link inside its own app, where neither is a page, and loads the page for real only for another organisation's link; both pages ignore the query.
+
+The **Run page** (`/run`, `hosting/caddy/run.html`, which Caddy serves at Grafana's address) is a form for each machine [automation-webhook](../decree/automation-webhook.md) can start: finding a recipe, planning meals, a look back. It is built from the webhook's `/openapi.json`, so a plugin's endpoints appear there when it is on: one form per machine, under the machine's own description (the top of its plugin file, which Caddy serves read-only at `/run/about/`), with a field per path parameter (a list when its pattern is words, `a|b|c`, split in two when each is `<group>-<rest>`, like comfy's `image-…` and `video-…`), and it runs the endpoint whose parameters are the fields filled in. It asks for `AUTOMATION_WEBHOOK_SECRET` once and keeps it in the browser; with the webhook off, it says how to turn it on.
 
 Grafana re-reads the dashboards directory every 30 seconds, so a dashboard JSON edit lands without a restart. Datasource provisioning is applied at startup only — restart grafana after editing a datasource YAML.
 

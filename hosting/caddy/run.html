@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<!--
+  The Run page, at grafana.<domain>/run (Caddy serves it, and /run/api/* is automation-webhook).
+  A form for every machine automation-webhook can start, built from its /openapi.json, under what
+  the machine does (its description, from the top of its plugin file, /run/about/). A machine's
+  endpoints are one form: a field per path parameter they take (a list when its pattern is
+  words, a|b|c, split in two when every word is <group>-<rest>; a date when it is a date), a
+  text box when one takes a body, and the endpoint run is the one whose parameters are the
+  fields filled in. A plugin's x-exist-endpoints put it here; nothing on this page names a machine.
+-->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Run</title>
+<style>
+  :root { --bg: #f5f6f8; --card: #fff; --fg: #15171a; --mute: #6b7280; --line: #e4e7ec; --chip: #f0f2f5;
+    --acc: #2563eb; --acc-fg: #fff; --ok: #15803d; --ok-bg: #dcfce7; --bad: #b91c1c; --bad-bg: #fee2e2;
+    --r: 14px; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0c0e11; --card: #16191e; --fg: #e8eaed; --mute: #9aa1ab; --line: #272c34; --chip: #1f242b;
+    --acc: #3b82f6; --ok: #4ade80; --ok-bg: #14532d55; --bad: #f87171; --bad-bg: #7f1d1d55; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); -webkit-tap-highlight-color: transparent; }
+  main { max-width: 40rem; margin: 0 auto; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); }
+  header { margin: .5rem 0; }
+  h1 { font-size: 1.6rem; margin: 0; letter-spacing: -.02em; }
+  nav { display: flex; gap: .4rem; flex-wrap: wrap; margin: 0 0 1rem; }
+  nav a { font-size: .85rem; color: var(--fg); text-decoration: none; padding: .35rem .75rem; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 1rem; margin-bottom: 1rem; }
+  h2 { font-size: 1.15rem; margin: 0 0 .6rem; }
+  .about { margin: 0 0 .75rem; padding: .6rem .75rem; border-radius: 10px; background: var(--chip); border-left: 4px solid var(--acc); font-size: .9rem; }
+  form { display: grid; gap: .6rem; }
+  label { display: grid; gap: .25rem; font-size: .85rem; color: var(--mute); font-weight: 600; }
+  .pair { display: grid; grid-template-columns: 1fr 2fr; gap: .5rem; }
+  input, select, textarea { font: inherit; padding: .75rem .9rem; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); width: 100%; }
+  textarea { min-height: 5rem; resize: vertical; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .primary { background: var(--acc); color: var(--acc-fg); padding: .75rem; border-radius: 10px; font-weight: 600; }
+  .primary:disabled { opacity: .55; cursor: default; }
+  .hint { color: var(--mute); font-size: .85rem; margin: .25rem 0 0; }
+  .done { margin: .6rem 0 0; padding: .6rem .75rem; border-radius: 10px; background: var(--ok-bg); font-size: .9rem; }
+  .done a { color: inherit; }
+  .link { background: none; color: var(--mute); text-decoration: underline; font-size: .85rem; padding: .5rem 0; }
+  .spin { display: inline-block; width: .9em; height: .9em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: s .7s linear infinite; vertical-align: -.1em; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  #toast { position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translate(-50%, 1rem); max-width: calc(100% - 2rem);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    background: var(--fg); color: var(--bg); padding: .75rem 1rem; border-radius: 12px; font-size: .95rem; box-shadow: 0 8px 24px #0004; transition: transform .25s, opacity .25s, visibility .25s; }
+  #toast.on { transform: translate(-50%, 0); opacity: 1; visibility: visible; } #toast.err { background: var(--bad); color: #fff; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style></head><body>
+<main>
+  <header><h1>Run</h1></header>
+  <nav aria-label="Grafana dashboards"><a href="/d/hosts/hosts">Hosts</a><a href="/d/decree-overview/decree-overview">Decree Overview</a><a href="/d/notifications/notifications">Notifications</a><a href="/gpu?orgId=0">GPUs</a></nav>
+  <div id="app"></div>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+const API = '/run/api';
+const app = document.getElementById('app');
+const key = () => localStorage.getItem('runKey') || '';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const words = s => s.replace(/[_-]+/g, ' ').replace(/^./, c => c.toUpperCase());
+let machines = null, error = '';
+const vals = {}, done = {}, about = {};
+
+let toastTimer = 0;
+function toast(msg, err) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'on' + (err ? ' err' : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = err ? 'err' : ''; }, 4000);
+}
+
+// A path parameter, from its pattern: words (a|b|c) are a list, a date is a date, else text.
+function param(p) {
+  const re = (p.schema && p.schema.pattern || '').replace(/^\^\(\?:/, '').replace(/\)\$$/, '');
+  return { name: p.name, re, opts: /^[\w-]+(\|[\w-]+)*$/.test(re) ? re.split('|') : null, date: re === '\\d{4}-\\d{2}-\\d{2}' };
+}
+
+// The endpoints a form can still reach: each list chosen, one that takes that choice.
+const isList = (m, n) => machines[m].some(v => v.params.some(p => p.name === n && p.opts));
+const fits = (m, v) => Object.keys(vals[m]).every(n => !vals[m][n] || !isList(m, n)
+  || v.params.some(p => p.name === n && p.opts.includes(vals[m][n])));
+
+function field(m, name, eps) {
+  const all = eps.filter(v => v.params.some(p => p.name === name));
+  const ps = all.map(v => v.params.find(p => p.name === name)), p = ps[0];
+  const need = all.length === eps.length, val = vals[m][name] || '', n = esc(name), lab = esc(words(name)) + (need ? '' : ' (optional)');
+  if (p.opts) {
+    const opts = [...new Set([].concat(...machines[m].map(v => (v.params.find(q => q.name === name) || {}).opts || [])))];
+    const groups = [...new Set(opts.map(o => o.split('-')[0]))];
+    // <group>-<rest> for every word: the group first, then what is in it.
+    if (need && groups.length > 1 && opts.every(o => o.includes('-'))) {
+      const g = val ? val.split('-')[0] : groups[0];
+      return '<div class="pair"><label>' + lab + '<select data-group="' + n + '">' + groups.map(x => '<option value="' + esc(x) + '"' + (x === g ? ' selected' : '') + '>' + esc(words(x)) + '</option>').join('') + '</select></label>'
+        + '<label>&nbsp;<select data-p="' + n + '">' + opts.filter(o => o.split('-')[0] === g).map(o => '<option value="' + esc(o) + '"' + (o === val ? ' selected' : '') + '>' + esc(words(o.slice(g.length + 1))) + '</option>').join('') + '</select></label></div>';
+    }
+    return '<label>' + lab + '<select data-p="' + n + '">' + (need ? '' : '<option value="">—</option>')
+      + opts.map(o => '<option value="' + esc(o) + '"' + (o === val ? ' selected' : '') + '>' + esc(words(o)) + '</option>').join('') + '</select></label>';
+  }
+  if (p.date) return '<label>' + lab + '<input data-p="' + n + '" type="date" value="' + esc(val) + '"></label>';
+  return '<label>' + lab + '<input data-p="' + n + '" value="' + esc(val) + '" autocomplete="off"></label>';
+}
+
+function card(m) {
+  const id = esc(m), d = done[m];
+  vals[m] = vals[m] || {};
+  // A list that must be chosen starts on its first word, so the fields that follow are right.
+  for (const v of machines[m]) for (const p of v.params) if (p.opts && !vals[m][p.name] && machines[m].every(o => o.params.some(q => q.name === p.name)))
+    vals[m][p.name] = [].concat(...machines[m].map(o => o.params.find(q => q.name === p.name).opts))[0];
+  const eps = machines[m].filter(v => fits(m, v));
+  const names = [...new Set([].concat(...eps.map(v => v.params.map(p => p.name))))];
+  const body = eps.filter(v => v.body);
+  return '<section class="card" aria-label="' + id + '"><h2>' + esc(words(m)) + '</h2>'
+    + (about[m] ? '<p class="about">' + esc(about[m]) + '</p>' : '')
+    + '<form data-m="' + id + '">' + names.map(n => field(m, n, eps)).join('')
+    + (body.length ? '<label>Message' + (body.length === eps.length && body.every(v => v.body === 'required') ? '' : ' (optional)')
+        + '<textarea name="body">' + esc(vals[m].body || '') + '</textarea></label>' : '')
+    + '<button class="primary">Run</button></form>'
+    + (d ? '<p class="done">Queued at ' + esc(d.at) + ' · <a href="/d/decree-run-detail/decree-run-detail?var-run_id=' + encodeURIComponent(d.id) + '">see the run</a></p>' : '')
+    + '</section>';
+}
+
+function render() {
+  if (!key()) {
+    app.innerHTML = '<section class="card"><form id="login"><h2>Sign in</h2>'
+      + '<input id="secret" type="password" autocomplete="current-password" placeholder="Webhook secret" aria-label="Webhook secret" required>'
+      + '<button class="primary">Continue</button><p class="hint">AUTOMATION_WEBHOOK_SECRET from services/automation-webhook/.env. It stays in this browser.</p></form></section>';
+    return;
+  }
+  if (error) { app.innerHTML = '<section class="card"><h2>Nothing to run</h2><p class="hint">' + esc(error) + '</p></section>'; return; }
+  if (!machines) { app.innerHTML = '<section class="card"><p class="hint"><span class="spin"></span> Loading…</p></section>'; return; }
+  const names = Object.keys(machines).sort();
+  app.innerHTML = (names.length ? names.map(card).join('') : '<section class="card"><h2>Nothing to run</h2><p class="hint">No plugin you have on offers an endpoint.</p></section>')
+    + '<button class="link" id="forget">Forget the secret on this device</button>';
+}
+
+// Every POST endpoint, by the machine it starts.
+async function load() {
+  try {
+    const r = await fetch(API + '/openapi.json', { cache: 'no-store' });
+    const spec = await r.json();
+    const all = {};
+    for (const [path, ops] of Object.entries(spec.paths || {})) {
+      const op = ops.post, m = op && /machine (\S+)$/.exec(op.summary || '');
+      if (!m) continue;
+      const body = !op.requestBody ? '' : op.requestBody.required ? 'required' : 'optional';
+      (all[m[1]] = all[m[1]] || []).push({ path, body, params: (op.parameters || []).filter(p => p.in === 'path').map(param) });
+    }
+    machines = all; error = '';
+    // What each does: its machine's description, near the top of its plugin file (only the top is read).
+    await Promise.all(Object.keys(all).map(m => fetch(API.replace(/api$/, 'about/') + m + '.md', { headers: { range: 'bytes=0-4095' } })
+      .then(r => r.ok ? r.text() : '').then(t => { const d = /^machine:\n(?:.*\n)*?  description: (.+)$/m.exec(t); if (d) about[m] = d[1].replace(/^(["'])(.*)\1$/, '$2'); }, () => {})));
+  } catch (e) {
+    error = 'automation-webhook did not answer. It is an add-on: ./existential.sh service on automation-webhook, then docker compose up -d.';
+  }
+  render();
+}
+
+// What is typed is kept, so a redraw (a list changing which fields show) loses nothing.
+app.addEventListener('input', ev => {
+  const f = ev.target.closest('form'), t = ev.target; if (!f || !f.dataset.m) return;
+  if (t.dataset.p) vals[f.dataset.m][t.dataset.p] = t.value;
+  if (t.name === 'body') vals[f.dataset.m].body = t.value;
+});
+app.addEventListener('change', ev => {
+  const f = ev.target.closest('form'), t = ev.target; if (!f || !f.dataset.m || t.tagName !== 'SELECT') return;
+  if (t.dataset.group) { const m = f.dataset.m, n = t.dataset.group;
+    vals[m][n] = [].concat(...machines[m].map(v => (v.params.find(p => p.name === n) || {}).opts || [])).find(o => o.split('-')[0] === t.value); }
+  render();
+});
+
+app.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.id === 'forget') { localStorage.removeItem('runKey'); render(); }
+});
+
+app.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const f = ev.target;
+  if (f.id === 'login') { localStorage.setItem('runKey', document.getElementById('secret').value.trim()); render(); return load(); }
+  const m = f.dataset.m, v = vals[m], eps = machines[m].filter(e => fits(m, e));
+  // The endpoint whose parameters are exactly the fields filled in.
+  const filled = [...new Set([].concat(...eps.map(e => e.params.map(p => p.name))))].filter(n => v[n]);
+  const ep = eps.find(e => e.params.length === filled.length && e.params.every(p => filled.includes(p.name)));
+  if (!ep) {
+    const near = eps.filter(e => filled.every(n => e.params.some(p => p.name === n))).sort((a, b) => a.params.length - b.params.length)[0];
+    return toast(near ? 'Fill in ' + near.params.filter(p => !v[p.name]).map(p => words(p.name)).join(' and ') + ' too.' : 'Leave something empty: no form takes all of these.', true);
+  }
+  const bad = ep.params.find(p => { try { return !new RegExp('^(?:' + p.re + ')$').test(v[p.name]); } catch (_) { return false; } });
+  if (bad) return toast(words(bad.name) + ' is not in the form it takes.', true);
+  if (ep.body === 'required' && !(v.body || '').trim()) return toast('Write the message first.', true);
+  const path = ep.path.replace(/\{(\w+)\}/g, (_, n) => encodeURIComponent(v[n]));
+  // Only the button changes while it is sent.
+  const go = f.querySelector('.primary');
+  go.disabled = true; go.innerHTML = '<span class="spin"></span>';
+  try {
+    const r = await fetch(API + path, { method: 'POST', body: ep.body ? v.body || '' : undefined,
+      headers: { authorization: 'Bearer ' + key(), 'content-type': 'text/plain; charset=utf-8', 'idempotency-key': crypto.randomUUID() },
+      signal: AbortSignal.timeout(20000) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { localStorage.removeItem('runKey'); throw new Error('That secret was not accepted.'); }
+    if (!r.ok) throw new Error(j.error || 'automation-webhook answered ' + r.status);
+    done[m] = { id: j.id, at: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) };
+    vals[m].body = '';
+    toast(words(m) + ' is queued.');
+    render();
+  } catch (e) { toast(e.message, true); if (!key()) return render(); go.disabled = false; go.textContent = 'Run'; }
+});
+
+render(); if (key()) load();
+</script></body></html>

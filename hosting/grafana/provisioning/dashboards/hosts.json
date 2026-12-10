@@ -6,7 +6,8 @@
   "links": [
     { "title": "Decree Overview", "type": "link", "url": "/d/decree-overview/decree-overview" },
     { "title": "Notifications", "type": "link", "url": "/d/notifications/notifications" },
-    { "title": "GPUs", "type": "link", "url": "/gpu?orgId=0", "tooltip": "Each GPU host live: who holds its card, who waits, and buttons to take it for 30 minutes to 4 hours" }
+    { "title": "GPUs", "type": "link", "url": "/gpu?orgId=0", "tooltip": "Each GPU host live: who holds its card, who waits, and buttons to take it for 30 minutes to 4 hours" },
+    { "title": "Run", "type": "link", "url": "/run?orgId=0", "tooltip": "A form for each automation you can start by hand: find a recipe, plan meals, a look back" }
   ],
   "schemaVersion": 39,
   "tags": ["hosts", "decree"],

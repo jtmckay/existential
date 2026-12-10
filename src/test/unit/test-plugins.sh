@@ -129,6 +129,14 @@ unnamed="$(cd "${REPO_DIR}" && grep -rnE -- '--machine notify' automation | grep
 [[ -z "$unnamed" ]] || _fail "a notify call names no topic (--machine notify --param ntfy_topic=<topic>)" "$unnamed"
 _ok "every notify call names its topic"
 
+echo ""; echo "=== comfy types ==="
+# comfy's endpoints list the bindings each form fits (the Run page's lists): together, every one.
+comfy="${REPO_DIR}/automation/plugins/comfy.md"
+bindings="$(sed -n 's#^  comfy/workflows/\([a-z0-9-]*\)\.yml: |$#\1#p' "$comfy" | sort)"
+listed="$(sed -n 's/^    patterns: {type: "\([a-z0-9|-]*\)".*/\1/p' "$comfy" | tr '|' '\n' | sort)"
+[[ -n "$bindings" ]] || _fail "comfy.md has no workflow bindings where this test reads them"
+assert_eq "comfy's endpoints list each workflow binding once" "$bindings" "$listed"
+
 # Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own
 # FAIL→exit path is proven (run-all.sh selfcheck).
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
