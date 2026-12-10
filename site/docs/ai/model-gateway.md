@@ -54,18 +54,20 @@ scripts on the controller lease the same way, so they wait their turn with your 
 `/gpu`, here and at `https://grafana.<domain>/gpu` (the Hosts dashboard links to it), shows
 every host whose offers carry a lease (an AI box with `lease_gpu` and [fleet-api](../hosting/fleet-api.md)),
 live: the mode its card is in, each lease that holds it and until when, and each that waits.
-Its buttons take the card for an hour (`POST /gpu/hold/<mode>` on the box, holder `manual`) in
-a mode the box offers or `free`, none of its services; **Release** gives back such a hold, and
+Its buttons take the card for 30 minutes, an hour, 2 hours or 4 hours, as chosen above them
+(`POST /gpu/hold/<mode>/<duration>` on the box, holder `manual`), in a mode the box offers or
+`free`, none of its services; **Release** gives back such a hold, and
 only such a hold. A hold waits its turn in line like any lease, and when it ends the card is
 shared again in the mode it was left in.
 
-Work that took no lease shows too: when ComfyUI's queue is busy and no `comfy` lease holds the
+While a `comfy` lease holds the card, or ComfyUI has work, the card shows ComfyUI's running
+and queued prompts. Work that took no lease shows too: when ComfyUI's queue is busy and no `comfy` lease holds the
 card (prompts sent straight to ComfyUI, from its own page most often), the card says **In use,
 no lease**, with a button for an Images hold, which makes the rest wait their turn while you use
 ComfyUI by hand.
 
 The page itself needs no key. It asks for the fleet secret once and keeps it in the browser;
-its calls (`GET /gpu/status`, `POST /gpu/hold/<host>/<mode>`, `POST
+its calls (`GET /gpu/status`, `POST /gpu/hold/<host>/<mode>/<duration>`, `POST
 /gpu/release/<host>/<lease>`) take it like every other path.
 
 ## Feedback

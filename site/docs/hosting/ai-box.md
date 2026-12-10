@@ -46,7 +46,7 @@ lease is served over HTTP too, each call with the bearer secret:
 | Call | What it does |
 |---|---|
 | `POST /gpu/<mode>/<client>` | Ask for the card in mode `llm`, `comfy`, `tts` or `strata`; the answer's `id` is the lease |
-| `POST /gpu/hold/<mode>` | A person's hold, as holder `manual`: an hour in any mode, `free` too, unless released. The controller's [GPUs page](../ai/model-gateway.md#the-gpus-page) is its button |
+| `POST /gpu/hold/<mode>/<duration>` | A person's hold, as holder `manual`: `30m`, `1h`, `2h` or `4h` in any mode, `free` too, unless released. The controller's [GPUs page](../ai/model-gateway.md#the-gpus-page) is its button |
 | `GET /gpu/lease/<id>` | The lease's status: its `state` is `granted` or `held` once it holds the card |
 | `POST /gpu/lease/<id>/release` | Give it back (`/renew`: keep it for its duration again) |
 | `GET /gpu` | The card: its mode, holders and line |

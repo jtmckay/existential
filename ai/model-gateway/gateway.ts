@@ -11,7 +11,7 @@
 //   POST /v1/feedback    one host's feedback, into this host's Loki for the feedback plugin
 //   GET  /plugins/fleet_gpu.md   the fleet lib as a decree plugin, for a project of your own
 //   GET  /gpu         a page, with no key: each GPU host's card, its holders and line, a person's hold
-//   GET  /gpu/status, POST /gpu/hold/<host>/<mode>, POST /gpu/release/<host>/<lease>   its calls
+//   GET  /gpu/status, POST /gpu/hold/<host>/<mode>/<span>, POST /gpu/release/<host>/<lease>   its calls
 //   *    /loki/api/v1/{push,query_range,labels,status/buildinfo}   this host's Loki, for the
 //                     other hosts, as https://model-gateway.<domain> through Caddy (Loki has no login)
 //   GET  /health, /ready   200, for the healthcheck; /ready is Loki's
@@ -195,9 +195,10 @@ async function feedback(req: http.IncomingMessage, res: http.ServerResponse): Pr
 }
 
 // The GPU page: each host's card (lease_gpu's GET /gpu), who holds it and who waits, and a
-// person's hold, an hour in one mode (or free) unless given back. The page is static and
-// asks for the fleet secret once (kept in the browser); its calls take it like any other.
+// person's hold, 30 minutes to 4 hours in one mode (or free) unless given back. The page is
+// static and asks for the fleet secret once (kept in the browser); its calls take it like any other.
 const HOLD_MODES = ['llm', 'comfy', 'tts', 'strata', 'free'];
+const HOLD_SPANS = ['30m', '1h', '2h', '4h'];
 const box = (api: string, path: string, method = 'GET') =>
   fetch(api.replace(/\/$/, '') + path, { method, headers: { authorization: `Bearer ${SECRET}` }, signal: AbortSignal.timeout(10_000) })
     .then(async r => { if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`); return r.json(); });
@@ -215,15 +216,15 @@ async function gpuHosts(): Promise<Map<string, GpuHost>> {
   return hosts;
 }
 
-type Entry = { lease: string; mode?: string; holder?: string };
+type Entry = { lease: string; mode?: string; holder?: string; duration?: string };
 
-// Work on the card that took no lease: ComfyUI running prompts sent straight to it (its own
-// web page, most often) while no comfy lease holds the card. Its queue needs no key.
-async function outside(comfy: string | undefined, holders: Entry[]): Promise<{ service: string; running: number; pending: number } | null> {
-  if (!comfy || holders.some(e => e.mode === 'comfy')) return null;
+// ComfyUI's own queue (it needs no key), and whether a comfy lease holds the card: busy with
+// none is work outside the lease, prompts sent straight to it (its own web page, most often).
+async function comfyQueue(comfy: string | undefined, holders: Entry[]): Promise<{ running: number; pending: number; leased: boolean } | null> {
+  if (!comfy) return null;
   const q = await fetch(comfy.replace(/\/$/, '') + '/queue', { signal: AbortSignal.timeout(3000) }).then(r => r.json(), () => null);
-  const running = q?.queue_running?.length ?? 0, pending = q?.queue_pending?.length ?? 0;
-  return running + pending ? { service: 'comfy', running, pending } : null;
+  if (!q) return null;
+  return { running: q.queue_running?.length ?? 0, pending: q.queue_pending?.length ?? 0, leased: holders.some(e => e.mode === 'comfy') };
 }
 async function gpuStatus(res: http.ServerResponse): Promise<void> {
   const hosts = await gpuHosts();
@@ -232,23 +233,25 @@ async function gpuStatus(res: http.ServerResponse): Promise<void> {
       const card = await box(api, '/gpu') as { holders: Entry[]; queue: Entry[] };
       // Each lease's holder, from its own status: the card names only lease ids.
       await Promise.all([...card.holders, ...card.queue].map(async e => {
-        e.holder = await box(api, `/gpu/lease/${encodeURIComponent(e.lease)}`).then(s => s.holder ?? '', () => '');
+        const s = await box(api, `/gpu/lease/${encodeURIComponent(e.lease)}`).catch(() => ({}));
+        e.holder = s.holder ?? ''; e.duration = s.duration;
       }));
-      return { host, modes: HOLD_MODES.filter(m => m === 'free' || services.includes(m)), card, outside: await outside(comfy, card.holders) };
+      return { host, modes: HOLD_MODES.filter(m => m === 'free' || services.includes(m)), card, comfy: await comfyQueue(comfy, card.holders) };
     } catch (e) { return { host, error: (e as Error).message }; }
   })));
 }
 
-// POST /gpu/hold/<host>/<mode>, or /gpu/release/<host>/<lease>: only a lease held by `manual`.
-async function gpuAct(res: http.ServerResponse, act: string, host: string, arg: string): Promise<void> {
+// POST /gpu/hold/<host>/<mode>/<span>, or /gpu/release/<host>/<lease>: only a lease held by `manual`.
+async function gpuAct(res: http.ServerResponse, act: string, host: string, arg: string, span = '1h'): Promise<void> {
   const api = (await gpuHosts()).get(host)?.api;
   if (!api) return fail(res, 404, `${host} offers no GPU lease now`);
   try {
     if (act === 'hold') {
       if (!HOLD_MODES.includes(arg)) return fail(res, 400, `the modes are ${HOLD_MODES.join(', ')}`);
-      // A box from before the hold took `hold` for a mode: say what to do instead.
-      return send(res, 202, await box(api, `/gpu/hold/${arg}`, 'POST').catch(e => {
-        throw /^400 .*parameter mode/.test(e.message) ? new Error(`it has no hold yet: update it (git pull && ./existential.sh there)`) : e;
+      if (!HOLD_SPANS.includes(span)) return fail(res, 400, `a hold is ${HOLD_SPANS.join(', ')}`);
+      // A box from before holds took a length: say what to do instead.
+      return send(res, 202, await box(api, `/gpu/hold/${arg}/${span}`, 'POST').catch(e => {
+        throw /^(404|400 .*parameter)/.test(e.message) ? new Error(`its hold takes no length yet: update it (git pull && ./existential.sh there)`) : e;
       }));
     }
     const lease = await box(api, `/gpu/lease/${encodeURIComponent(arg)}`);
@@ -296,6 +299,9 @@ const GPU_PAGE = `<!DOCTYPE html>
   .none { color: var(--mute); font-size: .9rem; margin: 0; }
   .note { margin: .9rem 0 0; padding: .8rem .9rem; border-radius: 10px; background: var(--bad-bg); border-left: 4px solid var(--bad); font-size: .92rem; }
   .note b { color: var(--bad); } .note p { margin: .35rem 0 0; } .note .primary { width: 100%; margin-top: .7rem; }
+  .spans { display: flex; gap: .25rem; padding: .2rem; background: var(--chip); border-radius: 10px; margin-bottom: .5rem; }
+  .s { flex: 1; padding: .45rem 0; border-radius: 8px; background: none; font-weight: 600; font-size: .9rem; color: var(--mute); }
+  .s.cur { background: var(--card); color: var(--fg); box-shadow: 0 1px 2px #0002; }
   .modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .5rem; }
   button { font: inherit; color: inherit; border: 0; cursor: pointer; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
@@ -334,7 +340,11 @@ const grafana = location.hostname.startsWith('model-gateway.') ? 'https://grafan
 document.querySelectorAll('nav a').forEach(a => { a.href = grafana + a.dataset.to; });
 const MODES = { llm: ['Language models', 'llama.cpp'], comfy: ['Images', 'ComfyUI'], tts: ['Speech', 'Text to speech'],
   strata: ['Strata', 'Large models'], free: ['Free', 'Nothing on the card'] };
-const HOUR = 3600e3;
+const HOUR = 3600e3, SPANS = { '30m': HOUR / 2, '1h': HOUR, '2h': 2 * HOUR, '4h': 4 * HOUR };
+let span = SPANS[localStorage.getItem('gpuSpan')] ? localStorage.getItem('gpuSpan') : '1h';
+// The bar's 100%: the hold's own length when its status says, never less than what is left.
+const full = e => Math.max(SPANS[e.duration] || HOUR, new Date(e.expires) - Date.now());
+const spanLabel = s => ({ '30m': '30 minutes', '1h': 'an hour', '2h': '2 hours', '4h': '4 hours' })[s];
 let shown = '', hosts = null, armed = '', armTimer = 0, busy = '', updated = 0, failed = false;
 const app = document.getElementById('app');
 const key = () => localStorage.getItem('gpuKey') || '';
@@ -356,18 +366,21 @@ function toast(msg, err) {
 }
 
 async function call(path, method) {
-  const r = await fetch(path, { method: method || 'GET', headers: { authorization: 'Bearer ' + key() } });
+  const r = await fetch(path, { method: method || 'GET', cache: 'no-store', headers: { authorization: 'Bearer ' + key() }, signal: AbortSignal.timeout(20000) });
   if (r.status === 401) { localStorage.removeItem('gpuKey'); hosts = null; render(); throw new Error('That secret was not accepted.'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((j.error && j.error.message) || 'Error ' + r.status);
   return j;
 }
 
+// Loads overlap (a poll, the one after a tap, a slow host): only an answer newer than the one
+// shown is shown, or an old one landing last would undo what the page already says.
+let asked = 0, applied = 0;
 async function load() {
   if (!key() || document.hidden) return;
-  let was = failed;
-  try { hosts = await call('/gpu/status'); updated = Date.now(); failed = false; }
-  catch (e) { failed = true; if (key()) toast(e.message, true); }
+  const my = ++asked, was = failed;
+  try { const r = await call('/gpu/status'); if (my < applied) return; applied = my; hosts = r; updated = Date.now(); failed = false; }
+  catch (e) { if (my < applied) return; failed = true; if (key()) toast(e.message, true); }
   // Redraw only when something changed: the times count down on their own, below.
   const now = JSON.stringify(hosts);
   if (now !== shown || was !== failed) { shown = now; render(); }
@@ -379,7 +392,7 @@ function holderRow(h, e) {
   const id = 'r|' + h.host + '|' + e.lease;
   return '<div class="row"><div class="who"><div class="name">' + (mine ? 'Your hold' : esc(e.holder || 'Unknown')) + '</div>'
     + '<div class="meta">' + esc(label(e.mode)) + (state ? ' · ' + state : '') + '</div>'
-    + (mine && e.expires ? '<div class="bar"><i data-bar="' + esc(e.expires) + '" style="width:' + Math.min(100, left / HOUR * 100) + '%"></i></div>' : '')
+    + (mine && e.expires ? '<div class="bar"><i data-bar="' + esc(e.expires) + '" data-full="' + full(e) + '" style="width:' + Math.min(100, left / full(e) * 100) + '%"></i></div>' : '')
     + '</div>' + (mine ? '<button class="rel" data-id="' + esc(id) + '"' + (busy ? ' disabled' : '') + '>' + (busy === id ? '<span class="spin"></span>' : 'Release') + '</button>' : '') + '</div>';
 }
 
@@ -387,7 +400,7 @@ function hostCard(h) {
   if (h.error) return '<section class="card"><div class="top"><h2>' + esc(h.host) + '</h2><span class="pill bad">Unreachable</span></div>'
     + '<p class="hint">' + esc(h.error) + '</p></section>';
   const c = h.card, swapping = c.holders.some(e => e.state !== 'held');
-  const o = h.outside, mine = c.holders.some(e => e.holder === 'manual');
+  const q = h.comfy, o = q && !q.leased && q.running + q.pending ? q : null, mine = c.holders.some(e => e.holder === 'manual');
   const pill = swapping ? ['warn', 'Switching'] : c.holders.length ? ['warn', 'In use'] : o ? ['bad', 'In use, no lease'] : ['ok', 'Idle'];
   // ComfyUI busy with work that took no lease: say so, and offer the hold that makes it fair.
   const oid = 'h|' + h.host + '|comfy';
@@ -395,19 +408,23 @@ function hostCard(h) {
     + ' (its own page, most likely). Nothing else can get the card until they finish, and a switch to another mode gives up after 30 minutes.</p>'
     + (h.modes.includes('comfy') && !mine ? '<p>Using ComfyUI by hand? Take an Images hold so other work waits its turn.</p>'
       + '<button class="primary" data-id="' + esc(oid) + '"' + (busy ? ' disabled' : '') + '>'
-      + (busy === oid ? '<span class="spin"></span>' : armed === oid ? 'Tap again to confirm' : 'Take an Images hold for an hour') + '</button>' : '') + '</div>';
+      + (busy === oid ? '<span class="spin"></span>' : armed === oid ? 'Tap again to confirm' : 'Take an Images hold for ' + spanLabel(span)) + '</button>' : '') + '</div>';
   return '<section class="card" aria-label="' + esc(h.host) + '"><div class="top"><h2>' + esc(h.host) + '</h2><span class="pill ' + pill[0] + '">' + pill[1] + '</span></div>'
-    + '<p class="mode">Set up for <b>' + (c.mode ? esc(label(c.mode)) : 'nothing yet') + '</b></p>' + note
+    + '<p class="mode">Set up for <b>' + (c.mode ? esc(label(c.mode)) : 'nothing yet') + '</b></p>'
+    // ComfyUI's queue whenever it is leased or busy, by hand or not; the note below says when it took no lease.
+    + (q && (q.leased || q.running + q.pending) ? '<p class="mode">ComfyUI: <b>' + q.running + ' running, ' + q.pending + ' queued</b></p>' : '') + note
     + '<h3>Holding</h3>' + (c.holders.length ? c.holders.map(e => holderRow(h, e)).join('') : '<p class="none">' + (o ? 'No lease, though ComfyUI is busy (above).' : 'Nobody — the card is free.') + '</p>')
     + '<h3>Waiting' + (c.queue.length ? ' · ' + c.queue.length : '') + '</h3>'
     + (c.queue.length ? c.queue.map(e => '<div class="row"><div class="who"><div class="name">' + (e.holder === 'manual' ? 'Your hold' : esc(e.holder || 'Unknown'))
         + '</div><div class="meta">' + esc(label(e.mode)) + ' · waiting <span data-since="' + esc(e.asked) + '">' + dur(Date.now() - new Date(e.asked)) + '</span></div></div></div>').join('')
       : '<p class="none">Nothing in line.</p>')
-    + '<h3>' + (mine ? 'Switch to' : 'Take it for an hour') + '</h3><div class="modes">'
+    + '<h3>' + (mine ? 'Switch to' : 'Take it') + ' for</h3><div class="spans" role="group" aria-label="How long">'
+    + Object.keys(SPANS).map(s => '<button class="s' + (s === span ? ' cur' : '') + '" data-span="' + s + '" aria-pressed="' + (s === span) + '">' + s + '</button>').join('')
+    + '</div><div class="modes">'
     + h.modes.map(m => {
         const id = 'h|' + h.host + '|' + m, on = armed === id;
         return '<button class="m' + (m === c.mode ? ' cur' : '') + (on ? ' armed' : '') + '" data-id="' + esc(id) + '"' + (busy || (mine && m === c.mode) ? ' disabled' : '')
-          + ' aria-label="Hold ' + esc(h.host) + ' in ' + esc(label(m)) + ' for an hour">'
+          + ' aria-label="Hold ' + esc(h.host) + ' in ' + esc(label(m)) + ' for ' + spanLabel(span) + '">'
           + '<span>' + (busy === id ? '<span class="spin"></span>' : esc(label(m))) + '</span><small>' + (on ? 'Tap again to confirm' : esc((MODES[m] || ['', m])[1])) + '</small></button>';
       }).join('')
     + '</div><p class="hint">' + (mine ? 'Switching gives your hold back first. ' : '') + 'Takes its turn after anything ahead in line, and stops the other services on the card. Afterwards the card stays as you left it.</p></section>';
@@ -434,7 +451,7 @@ setInterval(() => {
   if (ago && updated) ago.textContent = 'Updated ' + dur(now - updated) + ' ago';
   document.querySelectorAll('[data-left]').forEach(n => { n.textContent = dur(new Date(n.dataset.left) - now); });
   document.querySelectorAll('[data-since]').forEach(n => { n.textContent = dur(now - new Date(n.dataset.since)); });
-  document.querySelectorAll('[data-bar]').forEach(n => { n.style.width = Math.max(0, Math.min(100, (new Date(n.dataset.bar) - now) / HOUR * 100)) + '%'; });
+  document.querySelectorAll('[data-bar]').forEach(n => { n.style.width = Math.max(0, Math.min(100, (new Date(n.dataset.bar) - now) / Number(n.dataset.full) * 100)) + '%'; });
 }, 1000);
 
 app.addEventListener('submit', ev => {
@@ -446,6 +463,7 @@ app.addEventListener('submit', ev => {
 app.addEventListener('click', async ev => {
   const b = ev.target.closest('button'); if (!b || busy) return;
   if (b.id === 'forget') { localStorage.removeItem('gpuKey'); hosts = null; render(); return; }
+  if (b.dataset.span) { span = b.dataset.span; localStorage.setItem('gpuSpan', span); armed = ''; render(); return; }
   const id = b.dataset.id; if (!id) return;
   const parts = id.split('|'), act = parts[0], host = parts[1], arg = parts[2];
   if (act === 'h' && armed !== id) {   // first tap arms, the second holds
@@ -457,13 +475,15 @@ app.addEventListener('click', async ev => {
     const h = act === 'h' && (hosts || []).find(x => x.host === host);
     for (const e of (h && h.card ? h.card.holders : []).filter(e => e.holder === 'manual'))
       await call('/gpu/release/' + encodeURIComponent(host) + '/' + encodeURIComponent(e.lease), 'POST');
-    await call('/gpu/' + (act === 'h' ? 'hold' : 'release') + '/' + encodeURIComponent(host) + '/' + encodeURIComponent(arg), 'POST');
-    toast(act === 'h' ? 'Asked ' + host + ' for ' + label(arg) + ' — it switches when its turn comes.' : 'Released. ' + host + ' is shared again.');
+    await call('/gpu/' + (act === 'h' ? 'hold' : 'release') + '/' + encodeURIComponent(host) + '/' + encodeURIComponent(arg) + (act === 'h' ? '/' + span : ''), 'POST');
+    toast(act === 'h' ? 'Asked ' + host + ' for ' + label(arg) + ', ' + spanLabel(span) + ' — it switches when its turn comes.' : 'Released. ' + host + ' is shared again.');
   } catch (e) { toast(e.message, true); }
   busy = ''; shown = ''; await load();
 });
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+// Back from Grafana: a page restored from the browser's back/forward cache loads at once.
+addEventListener('pageshow', e => { if (e.persisted) load(); });
 render(); load(); setInterval(load, 5000);
 </script></body></html>`;
 
@@ -481,8 +501,8 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/markdown' }); return res.end(md);
   }
   if (req.method === 'GET' && path === '/gpu/status') return gpuStatus(res);
-  const act = /^\/gpu\/(hold|release)\/([^/]+)\/([^/]+)$/.exec(path);
-  if (req.method === 'POST' && act) return gpuAct(res, act[1], decodeURIComponent(act[2]), decodeURIComponent(act[3]));
+  const act = /^\/gpu\/(hold|release)\/([^/]+)\/([^/]+)(?:\/([^/]+))?$/.exec(path);
+  if (req.method === 'POST' && act) return gpuAct(res, act[1], decodeURIComponent(act[2]), decodeURIComponent(act[3]), act[4]);
   if (!path.startsWith('/v1/')) return fail(res, 404, 'not found: the API is under /v1');
   if (req.method === 'POST' && path === '/v1/feedback') return feedback(req, res);
 

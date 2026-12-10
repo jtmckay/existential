@@ -211,14 +211,14 @@ x-exist-endpoints:
     action: read
     patterns: {id: "[0-9A-Za-z._-]{1,80}"}
     read: {machine: lease_gpu, path: "status/leases/{{id}}.json"}
-  # A person's hold, from the controller's GPU page: an hour in one mode (free: nothing on the
-  # card), unless given back sooner, then the card is shared again as it is left.
-  - path: /gpu/hold/{mode}
-    patterns: {mode: "llm|comfy|tts|strata|free"}
+  # A person's hold, from the controller's GPU page: 30m to 4h (max_lease) in one mode (free:
+  # nothing on the card), unless given back sooner, then the card is shared again as it is left.
+  - path: /gpu/hold/{mode}/{duration}
+    patterns: {mode: "llm|comfy|tts|strata|free", duration: "30m|1h|2h|4h"}
     body: optional
     message:
       machine: lease_gpu
-      params: {resource: gpu, mode: "{{mode}}", holder: manual, duration: 1h}
+      params: {resource: gpu, mode: "{{mode}}", holder: manual, duration: "{{duration}}"}
   # Give it back, or keep it for its duration again.
   - path: /gpu/lease/{id}/{answer}
     action: reply
@@ -240,7 +240,7 @@ answers. It runs in the host daemon, so it reaches the services on `localhost` d
 With a decree-go in front of the host's `.decree`, another host asks over HTTP:
 `POST /gpu/<mode>/<client>` (the answer's `id` is the lease), `GET /gpu/lease/<id>` until its
 `state` is `granted` or `held`, then `POST /gpu/lease/<id>/release`; `GET /gpu` is the card.
-A person takes the card for an hour with `POST /gpu/hold/<mode>` (holder `manual`), `free`
+A person takes the card for 30m, 1h, 2h or 4h with `POST /gpu/hold/<mode>/<duration>` (holder `manual`), `free`
 being a mode that runs none of the services, from the controller's GPU page
 (`https://model-gateway.<domain>/gpu`).
 `scripts/offers.sh` tells the others all this through `reporting` (`./existential.sh run peers`).
