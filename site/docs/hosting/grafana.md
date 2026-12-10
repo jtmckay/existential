@@ -1,6 +1,6 @@
 ---
 service: hosting/grafana
-sideThe Run link goes to [automation-webhook](../decree/automation-webhook.md#the-run-page)'s Run page, `https://automation-webhook.<domain>/` (Caddy redirects `/run` there).ar_position: 11
+sidebar_position: 11
 ---
 
 # Grafana
@@ -28,7 +28,7 @@ Dashboards for [Prometheus](./prometheus.md) metrics and [Loki](./loki.md) logs,
 
 The GPUs link is `/gpu?orgId=0`, and the Run link `/run?orgId=0`: Grafana keeps a plain `/...` link inside its own app, where neither is a page, and loads the page for real only for another organisation's link; both pages ignore the query.
 
-The **Run page** (`/run`, `hosting/caddy/run.html`, which Caddy serves at Grafana's address) is a form for each machine [automation-webhook](../decree/automation-webhook.md) can start: finding a recipe, planning meals, a look back. It is built from the webhook's `/openapi.json`, so a plugin's endpoints appear there when it is on: one form per machine, under the machine's own description (the top of its plugin file, which Caddy serves read-only at `/run/about/`), with a field per path parameter (a list when its pattern is words, `a|b|c`, split in two when each is `<group>-<rest>`, like comfy's `image-…` and `video-…`), and it runs the endpoint whose parameters are the fields filled in. It asks for `AUTOMATION_WEBHOOK_SECRET` once and keeps it in the browser; with the webhook off, it says how to turn it on.
+The Run link goes to [automation-webhook](../decree/automation-webhook.md#the-run-page)'s Run page, `https://automation-webhook.<domain>/` (Caddy redirects `/run` there).
 
 Grafana re-reads the dashboards directory every 30 seconds, so a dashboard JSON edit lands without a restart. Datasource provisioning is applied at startup only — restart grafana after editing a datasource YAML.
 
