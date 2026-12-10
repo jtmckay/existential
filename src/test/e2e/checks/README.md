@@ -13,7 +13,7 @@ daemons have finished their order files. The daemon runs them and writes
 `runs/<id>/{message.md,events.jsonl,<NNNN>-<state>-<script>.log}` for each, and
 `e2e.sh` copies that out to `e2e-out/` and grades it.
 
-Checks are dropped in rather than shipped in `automation/plugins/` — that is what
+Checks are dropped in rather than shipped in `workspace.example/.decree/plugins/` — that is what
 a user's install installs from, and test code has no business in the product tree.
 
 ## Why messages, and why after the order files

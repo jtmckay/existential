@@ -37,7 +37,7 @@ services:
       - ./alerts.yml:/etc/prometheus/alerts.yml:ro
       # TSDB — must be local; mmap + POSIX locks are unsupported on NFS (corruption).
       # TODO: no backup yet — add a backup cron to a backup plugin
-      # (automation/plugins/volume_backup.md; prometheus has a snapshot API).
+      # (workspace.example/.decree/plugins/volume_backup.md; prometheus has a snapshot API).
       - prometheus_data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'

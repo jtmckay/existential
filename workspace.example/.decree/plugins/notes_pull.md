@@ -51,7 +51,7 @@ scripts:
     # A source without a "host:" prefix (a local path, or a share already mounted
     # into this container) skips SSH entirely — rsync copies it directly.
     #
-    # Turn it on, then in volumes/automation_backup_data/machines/notes_pull/cron/notes-pull.md set
+    # Turn it on, then in .decree/machines/notes_pull/cron/notes-pull.md (the repo's own) set
     # NOTES_PULL_SOURCE (and NOTES_PULL_SSH_KEY, if the key isn't at the default
     # path). The NOTES_PULL_* knobs are the machine's data.
     set -euo pipefail

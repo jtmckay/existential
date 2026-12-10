@@ -25,17 +25,15 @@ trap 'rm -rf "$TMP"' EXIT
 R="${TMP}/repo"
 P="${R}/workspace/.decree"
 
-mkdir -p "${R}/automation" "${R}/services/automation"
+mkdir -p "${R}/services/automation" "${R}/src/utils"
 cp "${REPO_DIR}/services/automation/exist.initial.sh" "${R}/services/automation/"
-cp -rp "${REPO_DIR}/automation/plugins" "${REPO_DIR}/automation/lib" "${R}/automation/"
 cp -Rp "${REPO_DIR}/workspace.example" "${R}/"
-mkdir -p "${R}/src"
-cp "${REPO_DIR}/src/plugins.sh" "${R}/src/"
+cp "${REPO_DIR}/src/plugins.sh" "${R}/src/"; cp "${REPO_DIR}/src/utils/plugin.sh" "${R}/src/utils/"
 grep -E "^EXIST_IS_" "${REPO_DIR}/.env.exist.shared" > "${R}/.env.shared"
 mkdir -p "${R}/services/automation/secrets/rclone"
 printf 'secret\n' > "${R}/services/automation/secrets/rclone/rclone.conf"
 
-# In adhoc, as on a real install: the plugin sync needs yq.
+# In adhoc, as on a real install: installing the defaults needs yq and decree.
 run_init() { IN_CONTAINER=1 EXIST_IS_SERVICES_AUTOMATION=true bash "${R}/services/automation/exist.initial.sh" >/dev/null 2>&1; }
 
 run_init; _rc=$?
@@ -54,12 +52,11 @@ check "handlers.yml is seeded, watching notes" "grep -q 'machine: note_watch' '$
 for _d in runs/ store/ inbox/ attention/ '*.log' '.env*'; do
     check ".gitignore ignores ${_d}" "grep -qxF '${_d}' '${P}/.gitignore'"
 done
-check "lib/ holds the plugin system's lib" "cmp -s '${R}/automation/lib/plugin.sh' '${P}/lib/plugin.sh'"
-check "...and the lib of plugins that are on (note-to-automation: model)" "[[ -f '${P}/lib/model.sh' ]]"
+check "lib/ holds the lib of plugins that are on (note-to-automation: model)" "[[ -f '${P}/lib/model.sh' ]]"
 check "...and no plugin's lib that is not on" "[[ ! -e '${P}/lib/comfy' ]]"
 check "no secret lands under workspace/" "! grep -rqx 'secret' '${R}/workspace'"
 check "the .env mount point is empty" "[[ -f '${P}/.env' && ! -s '${P}/.env' ]]"
-check "what is on is the project's own list, the defaults the first time" "[[ \"\$(xargs < '${P}/plugins/.on')\" == 'note_watch reconcile service_health pi file_advise you_were_here' ]]"
+check "the catalog is not copied: only what is on is in plugins/" "[[ ! -e '${P}/plugins/newsletter.md' && -f '${P}/plugins/note_watch.md' ]]"
 check "nothing tagged for another project is installed (x-exist-project: backup, host)" "[[ ! -e '${P}/machines/triage/machine.yml' && ! -e '${P}/machines/pull_existential/machine.yml' ]]"
 check "pi and the model are installed, for code-server's agents" "[[ -f '${P}/lib/pi.sh' && -f '${P}/lib/model.sh' ]]"
 check "the morning digest is on" "[[ -f '${P}/machines/you_were_here/cron/you-were-here.md' ]]"
@@ -67,9 +64,8 @@ check "the look backs and capture are off until asked for" "[[ ! -e '${P}/machin
 check "decree_prune and the health check are on" "[[ -f '${P}/machines/decree_prune/cron/weekly.md' && -f '${P}/machines/service_health/cron/health-checks.md' ]]"
 check "a plugin that is not on is not installed" "[[ ! -e '${P}/machines/newsletter/machine.yml' ]]"
 check "file_advise's list of what could be on is written" "grep -q '^newsletter	off	' '${P}/plugins.tsv'"
-grep -vxF service_health "${P}/plugins/.on" > "${P}/plugins/.on.new"; mv "${P}/plugins/.on.new" "${P}/plugins/.on"; run_init
-check "one taken out of the list goes" "[[ ! -e '${P}/machines/service_health/machine.yml' ]]"
-check "...and stays out: the list is never rewritten" "! grep -q 'service_health' '${P}/plugins/.on'"
+rm "${P}/plugins/service_health.md"; ( cd "${R}/workspace" && decree install --no-color >/dev/null 2>&1 ); run_init
+check "the defaults come once: one you removed stays removed" "[[ ! -e '${P}/plugins/service_health.md' && ! -e '${P}/machines/service_health/machine.yml' ]]"
 N="${R}/workspace/notes/my-first-note.md"
 check "notes/my-first-note.md is written" "[[ -s '${N}' ]]"
 for _w in claude .decree ntfy 'matching file' .gitignore; do
@@ -79,15 +75,13 @@ check "nothing in the workspace names Nextcloud" "! grep -rqi 'nextcloud' '${R}/
 
 # The user's edits win, and their own files stay.
 printf 'my note\n' > "${N}"
-rm "${P}/machines/notify/machine.yml"
+printf '\n# mine\n' >> "${P}/plugins/reconcile.md"
 mkdir -p "${P}/machines/mine"; printf 'mine\n' > "${P}/machines/mine/machine.yml"
-rm "${P}/machines/decree_prune/machine.yml"
 chmod -R u+w "${P}/machines/decree_prune/cron"; printf -- '---\ncron: "0 6 * * *"\nmachine: decree_prune\n---\n' > "${P}/machines/decree_prune/cron/weekly.md"
 run_init; _rc=$?
 check "second run exits 0" "[[ $_rc -eq 0 ]]"
-check "the plugin system is always installed: a removed notify comes back" "grep -q '^name: notify' '${P}/machines/notify/machine.yml'"
+check "an installed plugin is never rewritten: an edit stays" "grep -qxF '# mine' '${P}/plugins/reconcile.md'"
 check "a user's own machine is left alone" "[[ -f '${P}/machines/mine/machine.yml' ]]"
-check "a removed plugin that is on comes back" "[[ -f '${P}/machines/decree_prune/machine.yml' ]]"
 check "an edited first note is kept" "[[ \"\$(cat '${N}')\" == 'my note' ]]"
 check "an edited schedule is kept (decree installs a plugin's cron files once)" "grep -qF '0 6 * * *' '${P}/machines/decree_prune/cron/weekly.md'"
 rm "${N}"; run_init

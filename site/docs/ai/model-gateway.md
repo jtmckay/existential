@@ -22,7 +22,7 @@ it on with Loki. Then `docker compose up -d`. It is the fleet's API: besides `/v
 It serves the [GPUs page](#the-gpus-page) too, and fronts the controller's Loki for the hosts
 on your own network (`/loki/api/v1/push`, `query_range`, `labels`, `status/buildinfo`), so
 Loki itself, which has no login, never leaves loopback. Every path but `/health`, `/ready` and
-the GPUs page itself takes the fleet secret, and a body is capped at 64 MB. It reads the fleet lib from the repo's own plugin file (`automation/plugins/fleet.md`,
+the GPUs page itself takes the fleet secret, and a body is capped at 64 MB. It reads the fleet lib from the repo's own plugin file (`workspace.example/.decree/plugins/fleet.md`,
 read-only), never the workspace's copy, which an automation or a synced device could change,
 and nothing of the host's.
 

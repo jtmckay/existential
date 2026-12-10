@@ -1,5 +1,5 @@
 # Refs:
-#   gateway.ts in this folder; the fleet lib (automation/plugins/fleet.md)
+#   gateway.ts in this folder; the fleet lib (workspace.example/.decree/plugins/fleet.md)
 #
 # model-gateway — the controller's model endpoint: an OpenAI-compatible /v1 that
 # leases whichever GPU host offers the model a call names. Turned on by
@@ -47,4 +47,4 @@ services:
       # what this runs and what /plugins/fleet_gpu.md hands out. The folder, so a pull reaches
       # it (git replaces a file, and a file mount keeps the old one). Never at /lib: that would
       # hide the image's own libraries, and nothing would start.
-      - ../../automation/plugins:/fleet:ro
+      - ../../workspace.example/.decree/plugins:/fleet:ro

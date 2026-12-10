@@ -18,9 +18,10 @@ draft out of `to-process/` until it's ready), not something the stack guesses.
 - Every file change anywhere in the workspace is evaluated: created, modified, moved or
   deleted, whether code-server, Obsidian through a sync, a script or the host made it.
 - A path any `.gitignore` in the workspace ignores, or anything inside a `.git/` directory,
-  never fires a handler, whatever the handler matches. This is the same rule the sync uses,
+  never fires a handler, whatever the handler matches. This is the same rule `workspace_sync` uses,
   and it keeps decree's own run state from ever triggering a handler.
-- Handlers live in `workspace/.decree/handlers.yml`. Each handler names a path pattern (a
+- Handlers live in `workspace/.decree/handlers.yml`, and in each installed plugin's
+  `x-exist-handlers`, for its own machine, while it is installed. Each handler names a path pattern (a
   glob, so an extension like `**/*.pdf` or a folder like `notes/to-process/*.md`), optionally
   which changes it cares about, and the machine to run. A change matching no handler does
   nothing. A change matching several handlers runs each of them.

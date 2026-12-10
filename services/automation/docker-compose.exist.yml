@@ -138,15 +138,18 @@ services:
       # Its machines need only "is the service up"; triage clears this per test.
       - EXIST_TEST_LIVENESS_ONLY=true
       - IN_CONTAINER=1
+      # It runs only the installed plugins tagged backup (entrypoint.sh); the host's daemon, the rest.
+      - DECREE_TAG=backup
       - NTFY_URL=${EXIST_NTFY_URL}
       - NTFY_USER=${EXIST_NTFY_USER:-}
       - NTFY_PASSWORD=${EXIST_NTFY_PASSWORD:-}
     volumes:
-      # Its decree project; machines, plugins and lib are installed from the host, read-only here.
-      - automation_backup_data:/work/.decree:z
-      - automation_backup_data/machines:/work/.decree/machines:ro,z
-      - automation_backup_data/plugins:/work/.decree/plugins:ro,z
-      - automation_backup_data/lib:/work/.decree/lib:ro,z
+      # The repo's own .decree, where `plugin on` puts the backup plugins; machines,
+      # plugins and lib read-only here: what runs is changed only from the host.
+      - ../../.decree:/work/.decree:z
+      - ../../.decree/machines:/work/.decree/machines:ro,z
+      - ../../.decree/plugins:/work/.decree/plugins:ro,z
+      - ../../.decree/lib:/work/.decree/lib:ro,z
       - ./secrets:/secrets:ro,z
       # Every volume, read-write for restore: a new service needs no backup wiring.
       - ../../volumes:/volumes:z
@@ -195,7 +198,5 @@ x-exist-volumes:
   workspace: {}
   # code-server's, for its Claude Code login.
   code_server_data: {}
-  # automation-backup's decree project: its plugins, runs, inbox and store.
-  automation_backup_data: {}
   workspace_share: { nfs: true }  # A copy of your workspace/ on the NAS, synced both ways every minute; the newer edit wins.
   notes_share: { nfs: true }  # Your notes vault on the NAS, read-only: notes-pull copies it into workspace/notes/.

@@ -90,6 +90,40 @@ _migrate_workspace_folder() {
     echo "  ✓ workspace/ (volumes/workspace_data links to it)"
 }
 
+# One time (December 2026): the plugins came out of automation/ into the catalog
+# (workspace.example/.decree/plugins/), and no run changes an installed one any more.
+# automation-backup's own project (volumes/automation_backup_data) joins the repo's
+# .decree, which it now shares with the host's daemon; what each project kept beside
+# its plugins (its list of what was on) goes; and a host daemon started by an older
+# unit, which would run the backup plugins too, is started again by a new one.
+_migrate_plugins() {
+    local r="$SCRIPT_DIR" old="${SCRIPT_DIR}/volumes/automation_backup_data" d stamp
+    if [[ -f "${r}/.decree/plugins/.on" || -d "${old}/plugins" ]]; then
+        echo "Moving the plugins to this checkout's layout (once)..."
+        if [[ -d "${old}/plugins" ]]; then
+            mkdir -p "${r}/.decree"
+            for d in plugins machines lib store runs inbox; do
+                [[ -d "${old}/${d}" ]] || continue
+                mkdir -p "${r}/.decree/${d}"
+                cp -Rpn "${old}/${d}/." "${r}/.decree/${d}/" 2>/dev/null || true
+            done
+            stamp="${r}/archive/$(date +%Y-%m-%d_%H-%M-%S)"; mkdir -p "$stamp"
+            mv "$old" "${stamp}/automation_backup_data"
+            echo "  ✓ automation-backup's plugins, runs and store are in .decree (the old project: ${stamp#"${r}/"}/)"
+        fi
+        REPO_DIR="$r" bash "${r}/src/plugins.sh" seed host
+    fi
+    # The daemon is restarted by the new unit once no ./existential.sh runs: this one
+    # may be pull_existential's, a run of that very daemon.
+    local u="${HOME}/.config/systemd/user/existential-host.service" l="${HOME}/Library/LaunchAgents/company.existential.host.plist"
+    if { [[ -f "$u" ]] || [[ -f "$l" ]]; } && ! grep -qs 'host-daemon.sh run' "$u" "$l" \
+        && command -v decree >/dev/null 2>&1 && command -v tmux >/dev/null 2>&1; then
+        echo "  The host's daemon restarts once this run ends, leaving automation-backup's plugins to it."
+        nohup bash -c 'while pgrep -f "existential\.sh" >/dev/null; do sleep 10; done
+            tmux kill-session -t existential-host 2>/dev/null; bash "$1/src/lib/host-daemon.sh" install' _ "$r" >/dev/null 2>&1 &
+    fi
+}
+
 # One time (December 2026): services/automation-webhook and hosting/fleet-api became
 # services/automation's automation-api and automation-host-api, and automation-backup a
 # container there, its project the automation_backup_data volume. Moves what an install
@@ -350,11 +384,11 @@ _tailscale_serve_core() {
     return 0
 }
 
-# A worker is a host whose decree has report_host on, in the host project's list of what is on.
+# A worker is a host whose decree has report_host on.
 # Its EXIST_CONTROLLER is the controller's domain: it reports to https://model-gateway.<that>, through
 # the controller's Caddy. The controller is the host with Loki on and no EXIST_CONTROLLER.
 _is_worker() {
-    grep -qxF report_host "${SCRIPT_DIR}/.decree/plugins/.on" 2>/dev/null
+    [[ -f "${SCRIPT_DIR}/.decree/plugins/report_host.md" ]]
 }
 _tailscale_serve_steps() {
     echo "  ⚠  Tailscale can't serve Core over HTTPS yet. Do this once, then re-run ./existential.sh:"
@@ -401,32 +435,20 @@ _start_on_boot() {
 }
 
 
-# The host's plugins (the repo's own .decree: none, by default) at this checkout's
-# version, then whether a decree daemon is there to run them. Nothing starts one
-# for you: it has to start at boot, which is the host's to set up. The host project
-# is not part of Core, and is left alone until something is on in it
-# (./existential.sh plugin on <name>, which syncs it then, as off does).
+# The host's plugins (the repo's own .decree: none, by default), and whether a decree
+# daemon is there to run them. Nothing starts one for you unasked: it has to start at
+# boot, which is the host's to set up. Nothing here installs or changes a plugin:
+# ./existential.sh plugin on|off|update does, when you ask.
 _host_plugins() {
-    [[ -s "${SCRIPT_DIR}/.decree/plugins/.on" ]] || return 0
-    local want; want="$(sed -n 's/^ARG DECREE_TAG=v//p' "${SCRIPT_DIR}/services/automation/Dockerfile")"
-    # A daemon on another decree would lose what it runs (update, reporting) to a sync
-    # for this one: the project is left as it is until the host has this checkout's decree.
-    if command -v decree >/dev/null 2>&1 && [[ "$(decree --version 2>/dev/null)" != "decree ${want}" ]]; then
-        echo "  ⚠  The host's decree is $(decree --version 2>/dev/null | sed 's/^decree //'), and this checkout's is ${want}, so the host's plugins (.decree) are left as they are:"
-        _install_steps decree
-        echo "     then ./existential.sh, and restart the host's daemon:"
-        echo "     systemctl --user restart existential-host   (without the unit: tmux kill-session -t existential-host,"
-        echo "     then ./existential.sh run host-daemon install)"
-        return 0
-    fi
-    # No engine (_worker_without_engine): the same sync, with the host's own yq and decree.
-    if [[ -n "${DOCKER_CMD:-}" ]]; then run_adhoc env REPO_DIR=/repo bash /src/plugins.sh sync host
-    else REPO_DIR="$SCRIPT_DIR" bash "${SCRIPT_DIR}/src/plugins.sh" sync host; fi \
-        || echo "  ⚠  The host's plugin sync failed (above); ./existential.sh tries again."
-    local on
-    # decree's own plugins alone ask for no daemon (prune only prunes the runs one leaves).
-    on="$(cd "${SCRIPT_DIR}/.decree/machines" 2>/dev/null && ls -- */machine.yml 2>/dev/null | sed 's#/machine\.yml$##' | { grep -v '^decree_' || true; } | xargs)"
+    local on; on="$(bash "${SCRIPT_DIR}/src/lib/host-daemon.sh" machines | xargs)"
     [[ -n "$on" ]] || return 0
+    local want; want="$(sed -n 's/^ARG DECREE_TAG=v//p' "${SCRIPT_DIR}/services/automation/Dockerfile")"
+    if command -v decree >/dev/null 2>&1 && [[ "$(decree --version 2>/dev/null)" != "decree ${want}" ]]; then
+        echo "  ⚠  The host's decree is $(decree --version 2>/dev/null | sed 's/^decree //'), and this checkout's is ${want}:"
+        _install_steps decree
+        echo "     then restart the host's daemon: systemctl --user restart existential-host"
+        echo "     (without the unit: tmux kill-session -t existential-host, then ./existential.sh run host-daemon install)"
+    fi
     # Every step still to do, in one go, so one fix-and-retry covers them all.
     local todo=false a
     local tools="decree tmux"; [[ " ${on} " != *" report_host "* ]] || tools="${tools} alloy"
@@ -594,7 +616,7 @@ _worker_only() {
 # plugins run in a decree daemon on the host. The two steps that run in adhoc
 # elsewhere run here instead: .env.shared is written with every service off and
 # the controller asked (a later run with an engine appends the rest of its keys),
-# and _host_plugins syncs the host project (.decree) with the host's yq and decree.
+# and report_host is turned on in the host project (.decree) with the host's yq and decree.
 _worker_without_engine() {
     local f="${SCRIPT_DIR}/.env.shared" ctl=""
     # The answers first, kept at once, so a tool still to install never costs them.
@@ -611,11 +633,12 @@ _worker_without_engine() {
           echo "EXIST_HOST_ROLE=worker"
           echo "EXIST_CONTROLLER=${ctl}"; } > "$f"
         rm -f "${SCRIPT_DIR}/.env.role"
-        # report_host on in the host project; _build's _host_plugins installs it.
-        mkdir -p "${SCRIPT_DIR}/.decree/plugins"
-        grep -qxF report_host "${SCRIPT_DIR}/.decree/plugins/.on" 2>/dev/null || echo report_host >> "${SCRIPT_DIR}/.decree/plugins/.on"
     fi
     _worker_needs || return 1
+    # A worker reports: report_host, on in the host project with the host's yq and decree.
+    if grep -qx 'EXIST_HOST_ROLE=worker' "$f" && ! _is_worker; then
+        REPO_DIR="$SCRIPT_DIR" bash "${SCRIPT_DIR}/src/plugins.sh" on report_host || return 1
+    fi
     if grep -qE '^EXIST_IS_[A-Z0-9_]+=true' "$f" 2>/dev/null; then
         echo "  ✗ Services are on in .env.shared, and they need docker: https://docs.docker.com/engine/install/"
         echo "    Or, to make this host a worker only, set each EXIST_IS_*=true there to false."
@@ -1238,14 +1261,15 @@ Actions:
                          Turn single services on or off without opening
                          .env.shared, then the same.
   plugin [list|on|off] [name...]
-                         Turn decree plugins on or off; what each needs comes with
-                         it. Each decree project it runs in (automation, backup,
-                         host) is synced at once. What a plugin needs beyond
-                         plugins: https://existential.company/docs/flows
-  plugin sync [project] | export <name>
-                         sync installs a project's plugins at this checkout's
-                         version (a bare run does every project); export writes
-                         an installed plugin back to automation/plugins/.
+                         Turn decree plugins on or off: copied from the catalog
+                         (workspace.example/.decree/plugins/), with what each needs,
+                         into the workspace's .decree or the repo's, and installed.
+                         What a plugin needs beyond plugins:
+                         https://existential.company/docs/flows
+  plugin update [name...] | export <name>
+                         update shows how the catalog's copy differs from what is
+                         installed and replaces it when you say so (nothing else
+                         ever does); export writes an installed plugin back to it.
   reset                  Archive every rendered file to archive/<timestamp>/ so the
                          next run renders fresh. Asks first; never touches volumes.
   run                    List every action.
@@ -1282,6 +1306,7 @@ action="${1:-default}"
 [[ $# -gt 0 ]] && shift || true
 _migrate_automation_folder
 _migrate_workspace_folder
+_migrate_plugins
 
 case "$action" in
     default)
@@ -1316,9 +1341,9 @@ case "$action" in
         run_adhoc env REPO_DIR=/repo bash /src/reset.sh
         ;;
     plugin)
-        # Each project it is tagged for is synced at once, so there is nothing to build.
-        # A worker (no engine, or no services) uses the host's own yq and decree, as
-        # _host_plugins does. 3 is "nothing changed": a list.
+        # Each project it is tagged for is changed at once, so there is nothing to build.
+        # A worker (no engine, or no services) uses the host's own yq and decree.
+        # 3 is "nothing changed": a list.
         _rc=0
         if ! _worker_only && adhoc_find_runtime; then
             ensure_adhoc_built

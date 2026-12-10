@@ -96,7 +96,7 @@ scripts:
     # Each project's machines, and its plugins: what decree installed there from
     # plugins/ (the ones turned on and the ones they need).
     : > "${tmp}/machine"; : > "${tmp}/plugin"; : > "${tmp}/cron"
-    for p in automation:workspace/.decree automation-backup:volumes/automation_backup_data host:.decree; do
+    for p in automation:workspace/.decree host:.decree; do
         name="${p%%:*}" dir="${repo}/${p#*:}"
         [[ -d "$dir" ]] || continue
         for m in "$dir"/machines/*/machine.yml; do
@@ -273,7 +273,6 @@ x-exist-lib:
     loki.source.file "decree_events" {
     	targets = [
     		{ __path__ = sys.env("EXIST_REPO") + "/workspace/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "automation" },
-    		{ __path__ = sys.env("EXIST_REPO") + "/volumes/automation_backup_data/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "automation-backup" },
     		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "host" },
     	]
     	forward_to = [loki.process.decree_events.receiver]
@@ -314,7 +313,6 @@ x-exist-lib:
     loki.source.file "decree_script_output" {
     	targets = [
     		{ __path__ = sys.env("EXIST_REPO") + "/workspace/.decree/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "automation" },
-    		{ __path__ = sys.env("EXIST_REPO") + "/volumes/automation_backup_data/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "automation-backup" },
     		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "host" },
     	]
     	forward_to = [loki.process.decree_script_output.receiver]

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# test-plugins.sh — `./existential.sh plugin`: what is on is each decree project's
-# own .decree/plugins/.on, and the sync installs that and all it needs.
+# test-plugins.sh — `./existential.sh plugin`: a plugin is on in a project when its
+# file is in that project's .decree/plugins/, copied there from the catalog
+# (workspace.example/.decree/plugins/) when a person turns it on.
 #
-#   new       a project with no list starts with the defaults tagged for it
-#   on        in the list of each project it is tagged for, installed with all it
-#             needs, its cron and order files
-#   list      every plugin, what is on and what is on because something needs it
-#   off       out of the list; it, and each need nothing on needs, removed
-#   yours     a plugin file of yours stays, and gets the repo plugins it needs
+#   new       a new workspace project gets the defaults, once
+#   on        copied, with all it needs, into each project it is tagged for, and installed
+#   list      every plugin, and what is on
+#   off       its file and what it added gone; what it needed stays, and is named
+#   update    nothing changes an installed plugin but this, and it shows the diff
+#   yours     a plugin file of yours gets what decree does not install
 #   topics    every ntfy topic used is in the Topics table, and every one there is used
 #
 # Runs src/plugins.sh against a scratch repo: the shipped plugins and the real
@@ -31,107 +32,109 @@ is_file() { [[ -e "$1" ]] && echo yes || echo no; }
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 R="${TMP}/repo"
-mkdir -p "${R}/src/utils" "${R}/automation"
-cp -r "${REPO_DIR}/automation/plugins" "${REPO_DIR}/automation/lib" "${R}/automation/"
-mkdir -p "${R}/workspace.example/.decree"; cp "${REPO_DIR}/workspace.example/.decree/decree-go.yml" "${R}/workspace.example/.decree/"
-cp "${SRC_DIR}/plugins.sh" "${R}/src/"
+mkdir -p "${R}/src/utils" "${R}/workspace.example/.decree"
+cp -r "${REPO_DIR}/workspace.example/.decree/plugins" "${R}/workspace.example/.decree/"
+cp "${SRC_DIR}/plugins.sh" "${R}/src/"; cp "${SRC_DIR}/utils/plugin.sh" "${R}/src/utils/"
 D="${R}/workspace/.decree"
 mkdir -p "$D"; cp "${REPO_DIR}/workspace.example/.decree/decree-go.yml" "${D}/decree-go.yml"
+W="${R}/workspace"
 
 plug() { REPO_DIR="$R" bash "${R}/src/plugins.sh" "$@" 2>&1 </dev/null; }
-on_list() { xargs < "${1:-$D}/plugins/.on"; }
+installed() { (cd "${1:-$D}/plugins" && ls *.md 2>/dev/null | sed 's/\.md$//' | xargs); }
 
 echo ""; echo "=== new ==="
-plug sync automation >/dev/null
-assert_eq "a new project starts with the defaults" "note_watch reconcile service_health pi file_advise you_were_here" "$(on_list)"
+plug seed automation >/dev/null
+assert_eq "a new project gets the defaults, its kernel and what they need" \
+    "agent automation_propose decree_ai decree_order decree_prune decree_skill develop file_advise firecrawl fleet model note_watch notify pi reconcile rss service_health skill you_were_here" "$(installed)"
 assert_eq "...each installed" "yes" "$(is_file "${D}/machines/you_were_here/machine.yml")"
-assert_eq "...with what they need (reconcile needs develop)" "yes" "$(is_file "${D}/machines/develop/machine.yml")"
 assert_eq "...and their cron files (service_health's)" "yes" "$(is_file "${D}/machines/service_health/cron/health-checks.md")"
-assert_eq "the plugin system's own is there too (decree_prune)" "yes" "$(is_file "${D}/machines/decree_prune/machine.yml")"
 assert_has "file_advise's list names what is off" "$(cat "${D}/plugins.tsv")" "newsletter	off"
-W="${R}/workspace"
 assert_eq "a plugin's skill is written into the workspace (skill's existential)" "yes" "$(is_file "${W}/.claude/skills/existential/SKILL.md")"
 assert_eq "...and one a plugin needs carries too (fleet's gpu-leasing)" "yes" "$(is_file "${W}/.claude/skills/gpu-leasing/SKILL.md")"
 assert_has "...as the SKILL.md itself, frontmatter first" "$(head -2 "${W}/.claude/skills/gpu-leasing/SKILL.md")" "name: gpu-leasing"
+plug off service_health >/dev/null; plug seed automation >/dev/null
+assert_eq "the defaults come once: one turned off stays off" "no" "$(is_file "${D}/plugins/service_health.md")"
 
 echo ""; echo "=== on ==="
 out="$(plug on newsletter)"; rc=$?
 assert_eq "on succeeds" "0" "$rc"
-assert_has "it is in the project's list" "$(on_list)" "newsletter"
-assert_has "...and says so" "$out" "newsletter is on (automation)"
+assert_has "it is copied into the project" "$out" "+ .decree/plugins/newsletter.md"
+assert_has "...with what it needs, each named" "$(plug on router)" "+ .decree/plugins/agent_task.md"
+assert_has "...and each lib file it writes" "$(plug on transcribe)" "+ .decree/lib/whisperx-transcribe.ts"
 assert_eq "its machine is installed" "yes" "$(is_file "${D}/machines/newsletter/machine.yml")"
 assert_eq "...and its cron" "yes" "$(is_file "${D}/machines/newsletter/cron/newsletter.md")"
-assert_eq "...and what it needs (model, rss)" "yes" "$( [[ -f "${D}/lib/model.sh" && -f "${D}/lib/rss.ts" ]] && echo yes || echo no)"
 assert_eq "...and what is yours in its store, once" "yes" "$(is_file "${D}/store/newsletter/feeds.txt")"
-plug on router >/dev/null
-assert_eq "what a plugin needs comes with it (agent_task)" "yes" "$(is_file "${D}/machines/agent_task/machine.yml")"
 plug on immich_setup >/dev/null
 assert_eq "a plugin's order files come with it" "yes" "$(is_file "${D}/machines/immich_setup/order/28-immich-setup.md")"
 assert_eq "...and decree_order, which runs them" "yes" "$(is_file "${D}/machines/decree_order/machine.yml")"
 assert_eq "an unknown plugin fails" "1" "$(plug on nope >/dev/null; echo $?)"
 plug on pull_existential >/dev/null
-assert_eq "a host plugin goes in the host's list" "pull_existential" "$(on_list "${R}/.decree")"
-assert_eq "...is installed there, the repo's own .decree" "yes" "$(is_file "${R}/.decree/machines/pull_existential/machine.yml")"
+assert_eq "a host plugin is installed in the repo's own .decree" "yes" "$(is_file "${R}/.decree/machines/pull_existential/machine.yml")"
 assert_eq "...and not in the workspace" "no" "$(is_file "${D}/machines/pull_existential/machine.yml")"
 assert_eq "the host gets nothing tagged for the workspace" "no" "$(is_file "${R}/.decree/machines/notify/machine.yml")"
-assert_has "a plugin for automation-backup, which is off, says so" "$(plug on triage)" "automation-backup, which is off"
+out="$(plug on triage)"
+assert_has "a plugin for automation-backup, which is off, says so" "$out" "automation-backup runs it, and is off"
+assert_eq "...in the repo's .decree, with notify" "yes" "$(is_file "${R}/.decree/machines/notify/machine.yml")"
+assert_eq "...its state/ a link into the store, as the container mounts it" "yes" "$( [[ -L "${R}/.decree/machines/triage/state" ]] && echo yes || echo no)"
+assert_eq "...but a host plugin's is decree's own folder" "no" "$( [[ -L "${R}/.decree/machines/pull_existential/state" ]] && echo yes || echo no)"
 
 echo ""; echo "=== list ==="
 out="$(plug list)"; rc=$?
 assert_eq "list changes nothing (exit 3)" "3" "$rc"
-assert_has "a plugin you turned on is marked on" "$(grep ' newsletter ' <<<"$out")" "on"
-assert_has "one on because something needs it is marked +" "$(grep ' agent_task ' <<<"$out")" "+"
+assert_has "a plugin that is on is marked on" "$(grep ' newsletter ' <<<"$out")" "on"
 assert_lacks "one that is off is not" "$(grep ' check_versions ' <<<"$out" | cut -c1-6)" "on"
 
 echo ""; echo "=== off ==="
-plug off newsletter >/dev/null
-assert_lacks "off takes it out of the list" "$(on_list)" "newsletter"
-assert_eq "...and removes its machine and cron" "no" "$( [[ -e "${D}/machines/newsletter/machine.yml" || -e "${D}/machines/newsletter/cron/newsletter.md" ]] && echo yes || echo no)"
+out="$(plug off newsletter)"
+assert_eq "off removes its file, machine and cron" "no" "$( [[ -e "${D}/plugins/newsletter.md" || -e "${D}/machines/newsletter/machine.yml" || -e "${D}/machines/newsletter/cron/newsletter.md" ]] && echo yes || echo no)"
 assert_eq "...but not what is yours" "yes" "$(is_file "${D}/store/newsletter/feeds.txt")"
-plug off router >/dev/null; plug off immich_setup >/dev/null
-assert_eq "a need nothing on needs goes with it" "no" "$(is_file "${D}/machines/agent_task/machine.yml")"
-plug off service_health >/dev/null
-assert_eq "a default goes off the same way" "no" "$(is_file "${D}/machines/service_health/machine.yml")"
-assert_eq "...and stays off" "no" "$(plug sync automation >/dev/null; is_file "${D}/machines/service_health/machine.yml")"
-plug on look_back >/dev/null; out="$(plug off you_were_here)"
-assert_eq "one that something on needs stays (look_back needs you_were_here)" "yes" "$(is_file "${D}/machines/you_were_here/machine.yml")"
-assert_has "...and says why" "$out" "something on needs it"
+out="$(plug off router)"
+assert_has "...and names what it needed that nothing needs now, left on" "$out" "agent_task"
+assert_eq "...which stays" "yes" "$(is_file "${D}/plugins/agent_task.md")"
 plug off pull_existential >/dev/null
-assert_eq "a host plugin goes off in the host's project" "no" "$(is_file "${R}/.decree/machines/pull_existential/machine.yml")"
+assert_eq "a host plugin goes off in the repo's .decree" "no" "$(is_file "${R}/.decree/machines/pull_existential/machine.yml")"
+
+echo ""; echo "=== update ==="
+printf '\n# edited here\n' >> "${D}/plugins/reconcile.md"
+before="$(cksum < "${D}/plugins/reconcile.md")"
+plug seed automation >/dev/null; plug on newsletter >/dev/null
+assert_eq "nothing but update changes an installed plugin" "$before" "$(cksum < "${D}/plugins/reconcile.md")"
+out="$(plug update reconcile)"
+assert_has "update shows what the catalog's copy changes" "$out" "-# edited here"
+assert_eq "...and, asked by name, replaces it" "yes" "$(cmp -s "${D}/plugins/reconcile.md" "${R}/workspace.example/.decree/plugins/reconcile.md" && echo yes || echo no)"
 
 echo ""; echo "=== yours ==="
-printf -- '---\nname: mine\nneeds:\n  - transcribe\nmachine:\n  description: Mine.\n  initial: a\n  states:\n    a: {final: true}\n---\n# mine\n' > "${D}/plugins/mine.md"
-plug sync automation >/dev/null
-assert_eq "a plugin file of yours stays" "yes" "$(is_file "${D}/plugins/mine.md")"
-assert_eq "...and gets the repo plugin it needs (transcribe's lib)" "yes" "$(is_file "${D}/lib/whisperx-transcribe.ts")"
-assert_lacks "...and is not in file_advise's list of the repo's" "$(cut -f1 "${D}/plugins.tsv")" "mine"
-printf -- '---\nname: mine\nmachine:\n  description: Mine.\n  initial: a\n  states:\n    a: {final: true}\nx-exist-skills:\n  my-skill: |\n    ---\n    name: my-skill\n    description: Mine.\n    ---\n---\n# mine\n' > "${D}/plugins/mine.md"
-plug sync automation >/dev/null
-assert_eq "a skill in a plugin of yours is written too" "yes" "$(is_file "${W}/.claude/skills/my-skill/SKILL.md")"
-rm -f "${D}/plugins/mine.md"; plug sync automation >/dev/null
-assert_eq "...and goes with the plugin" "no" "$(is_file "${W}/.claude/skills/my-skill")"
-assert_eq "...leaving a skill no plugin wrote (recall)" "yes" "$(mkdir -p "${W}/.claude/skills/recall"; plug sync automation >/dev/null; is_file "${W}/.claude/skills/recall")"
-assert_eq "the host project never gets one: no .claude/ in the repo" "no" "$(is_file "${R}/.claude")"
+printf -- '---\nname: mine\nneeds:\n  - transcribe\nmachine:\n  description: Mine.\n  initial: a\n  states:\n    a: {final: true}\nx-exist-when: a note about mine\nx-exist-skills:\n  my-skill: |\n    ---\n    name: my-skill\n    description: Mine.\n    ---\n---\n# mine\n' > "${D}/plugins/mine.md"
+plug on mine >/dev/null
+assert_eq "plugin on gives yours the catalog plugins it needs (transcribe's lib)" "yes" "$(is_file "${D}/lib/whisperx-transcribe.ts")"
+assert_eq "...its skill" "yes" "$(is_file "${W}/.claude/skills/my-skill/SKILL.md")"
+assert_has "...its note trigger" "$(yq --front-matter=extract '.machine.states.watch.emits' "${D}/plugins/note_watch.md")" "mine"
+assert_lacks "...and is not in file_advise's list of the catalog's" "$(cut -f1 "${D}/plugins.tsv")" "mine"
+assert_lacks "note_watch's emits on put there are not something update offers" "$(plug update note_watch)" "differs"
+plug off mine >/dev/null
+assert_lacks "off takes its note trigger" "$(yq --front-matter=extract '.machine.states.watch.emits' "${D}/plugins/note_watch.md")" "mine"
+assert_eq "off takes the skill with it" "no" "$(is_file "${W}/.claude/skills/my-skill")"
+assert_eq "the host project never gets a skill: no .claude/ in the repo" "no" "$(is_file "${R}/.claude")"
 
 echo ""; echo "=== topics ==="
 # ntfy topics: the table on the ntfy docs page is the list, and every sender names one in it.
 topics=" $(awk '/^### Topics/{f=1} f && /^## /{exit} f' "${REPO_DIR}/site/docs/services/ntfy.md" | sed -n 's/^| `\([a-z-]*\)`.*/\1/p' | xargs) "
 used="$(cd "${REPO_DIR}" && {
-    grep -rhoE 'ntfy_topic=[a-z-]+' automation workspace.example | cut -d= -f2
-    grep -rhoE 'ntfy_topic: (\{type: string, default: )?[a-z-]+' automation workspace.example | grep -oE '[a-z-]+$'
-    grep -rhoE '^x-exist-topic: [a-z-]+' automation/plugins | cut -d' ' -f2
+    grep -rhoE 'ntfy_topic=[a-z-]+' services/automation workspace.example | cut -d= -f2
+    grep -rhoE 'ntfy_topic: (\{type: string, default: )?[a-z-]+' services/automation workspace.example | grep -oE '[a-z-]+$'
+    grep -rhoE '^x-exist-topic: [a-z-]+' workspace.example/.decree/plugins | cut -d' ' -f2
     grep -hoE 'NTFY_URL\}/[a-z-]+\?' hosting/grafana/provisioning/alerting/*.yaml | sed 's#.*/##; s/?//'
     echo decree; } | sort -u)"   # decree: notify's default, and attention-notify's
 for t in $used; do [[ "$topics" == *" ${t} "* ]] || _fail "ntfy topic ${t} is used and not in site/docs/services/ntfy.md's Topics table"; done
 for t in $topics; do grep -qxF "$t" <<<"$used" || _fail "ntfy topic ${t} is in the Topics table and nothing sends to it"; done
 _ok "every ntfy topic used is in the Topics table, and every one there is used"
-unnamed="$(cd "${REPO_DIR}" && grep -rnE -- '--machine notify' automation | grep -v -- '--machine notify --param ntfy_topic=' | grep -v '^automation/plugins/notify.md:')"
+unnamed="$(cd "${REPO_DIR}" && grep -rnE -- '--machine notify' services/automation workspace.example | grep -v -- '--machine notify --param ntfy_topic=' | grep -v '^workspace.example/.decree/plugins/notify.md:')"
 [[ -z "$unnamed" ]] || _fail "a notify call names no topic (--machine notify --param ntfy_topic=<topic>)" "$unnamed"
 _ok "every notify call names its topic"
 
 echo ""; echo "=== comfy types ==="
 # comfy's endpoints list the bindings each form fits (the Run page's lists): together, every one.
-comfy="${REPO_DIR}/automation/plugins/comfy.md"
+comfy="${REPO_DIR}/workspace.example/.decree/plugins/comfy.md"
 bindings="$(sed -n 's#^  comfy/workflows/\([a-z0-9-]*\)\.yml: |$#\1#p' "$comfy" | sort)"
 listed="$(sed -n 's/^    patterns: {type: "\([a-z0-9|-]*\)".*/\1/p' "$comfy" | tr '|' '\n' | sort)"
 [[ -n "$bindings" ]] || _fail "comfy.md has no workflow bindings where this test reads them"

@@ -18,7 +18,7 @@ code-server, Nextcloud and `automation-backup`.
 
 ## What `./existential.sh` does with yours
 
-It installs the repo's plugins (`automation/plugins/`, the ones on) into the same folder, at the
+It installs the repo's plugins (`workspace.example/.decree/plugins/`, the ones on) into the same folder, at the
 checkout's version on every run, and leaves alone any plugin file whose name is not one of the
 repo's. Give yours a name of its own: one the repo ships is refused.
 

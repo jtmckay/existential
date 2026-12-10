@@ -20,8 +20,7 @@ Each one is off until you turn it on, from the checkout:
 ./existential.sh plugin on pull_existential     # or report_host, boot_services, check_versions, update_ubuntu, lease_gpu
 ```
 
-That puts it in the host project's list, `.decree/plugins/.on`, and installs it into the
-checkout's `.decree`. It works on a host with neither docker nor podman, with the host's own
+That copies it into the checkout's `.decree/plugins/` and installs it there. It works on a host with neither docker nor podman, with the host's own
 tools; anything missing is offered for install, all of it at once. Then start the daemon,
 below. `./existential.sh plugin` shows every plugin, which are on, and the project that
 runs each.

@@ -238,34 +238,33 @@ on when any of them is. Each daemon is its own decree project:
 
 - **`automation`** mounts the workspace at `/workspace` and runs there; its `.decree` is
   the user's project, so cron files, inbox messages and handlers written there run on the
-  next tick. `services/automation/exist.initial.sh` writes its `plugins/` from the plugins
-  that are on and tagged `x-exist-project: automation`, the plugin system's among them, at the
-  checkout's version, and `decree install` installs them (`.claude/reference/decree.md`); it
-  copies `.gitignore`, `decree-go.yml` and `handlers.yml` only while they are absent, so
-  the user's edits win. `lib/` is `automation/lib/` (the shared part) plus each installed
-  plugin's `x-exist-lib`, copied in the same way;
+  next tick. `services/automation/exist.initial.sh` installs the defaults into a new project
+  once (`src/plugins.sh seed`), and never touches an installed plugin; everything else is
+  `./existential.sh plugin on|off|update` (`.claude/reference/decree.md`). `lib/` is each
+  installed plugin's `x-exist-lib`;
   `.env` (`services/automation/decree.env`) and `/secrets` (`services/automation/secrets/`) are mounted from the repo
   so nothing secret is ever written under `workspace/`. With `FILE_HANDLERS=1` the entrypoint
   writes the decree skill a `decree init` writes to `workspace/.claude/skills/decree/`
-  (the `existential` skill beside it is the `skill` plugin's `x-exist-skills`, written by the sync),
+  (the `existential` skill beside it is the `skill` plugin's `x-exist-skills`, written by `plugin on`),
   whenever the image's decree version or those notes change (stamped in `/data`). With
-  `FILE_HANDLERS=1` it keeps `automation/lib/file-handlers.ts` running (plain `node`, not
+  `FILE_HANDLERS=1` it keeps `services/automation/file-handlers.ts` running (plain `node`, not
   `tsx`: it never exits, and tsx holds a second node beside it), which watches `/workspace`
-  and emits the machines `handlers.yml` names. A new workspace is `workspace.example/`, copied in by `exist.initial.sh` once, when there is no
+  and emits the machines `handlers.yml` and the installed plugins' `x-exist-handlers` name; it
+  and `attention-notify.sh` are the image's, in `/usr/local/lib/exist/`. A new workspace is `workspace.example/`, copied in by `exist.initial.sh` once, when there is no
   `workspace/.decree`: `README.md`, `notes/my-first-note.md`, `AGENTS.md` (every agent stays in the
   workspace; how the daemon runs), `CLAUDE.md` (`@AGENTS.md`) and `.decree/`'s `.gitignore`,
   `handlers.yml` and `decree-go.yml`. From then on each is the person's.
   `workspace/notes/` is mounted read-only over `/workspace`, so nothing it runs, Claude in
   `auto` mode included, changes a note; machines write under `workspace/ai/`.
-- **`automation-backup`** mounts its project, the `automation_backup_data` volume, with the
-  `plugins/`, `machines/` and `lib/` its plugins install there mounted read-only over its
-  `.decree/`, so nothing a run does changes the code it runs; each machine's `state/` is a
-  link to its writable `store/`. Its cron files are its plugins' that are on, in their machines' folders.
+- **`automation-backup`** mounts the repo's own `.decree`, with its `plugins/`, `machines/` and
+  `lib/` read-only, so nothing a run does changes the code it runs; each backup machine's
+  `state/` is a link to its writable `store/`. It runs only the installed plugins tagged
+  `backup` (and `decree_prune`); the host's daemon, when there is one, runs the rest.
 
 | | `automation` | `automation-backup` |
 |---|---|---|
 | Runs | routing, notes, file handlers, agent_task, **every order file** | `volume_backup`, `db_backup`, `sqlite_backup`, `notify`, `prune`, **`triage`** (+ `notes_pull`, opt-in) |
-| Sees | `automation/lib` read-only, `/workspace` read-write but `notes/` read-only, `decree_data` | **`/repo` read-only**, `volumes/` read-write, `/workspace` read-write, `/secrets` read-only, `decree_data` |
+| Sees | `/workspace` read-write but `notes/` read-only, `decree_data` | **`/repo` read-only**, `volumes/` read-write, `/workspace` read-write, `/secrets` read-only, `decree_data` |
 | Credentials | enumerated, only the keys its scripts use | the **master `.env`** via `env_file` |
 | Model access | the role's OpenAI-compatible `/v1` URL (`lib/model.sh`), and pi on it with tools (`lib/pi.sh`) | none — nothing here reasons |
 
@@ -275,8 +274,8 @@ the same bulk read access backups need, and it is the *only* thing that ever wan
 mounted, so the mount followed it. Putting it in `automation` meant the container that runs
 agent_task held the master `.env`, `.env.shared` and
 `hosting/caddy/certs/internal-ca-key.pem` — the key that signs every `*.<domain>` cert. What a
-prompt injection can read is what that container can read, so it now reads the workspace and
-`automation/lib`, which holds no secrets.
+prompt injection can read is what that container can read, so it now reads the workspace,
+which holds no secrets.
 
 Triage still qualifies for this daemon on its own terms: it observes and reports. No reasoning,
 no routing, no AI call. It emits one `notify` message, and `notify` runs here too.
@@ -296,7 +295,7 @@ to its own volumes and creds, which was stricter — the trade was deliberate: t
 `decree/` subdir, a `cron.example/`, five gitignored runtime dirs and ~30 lines of hand-maintained
 volume and credential YAML **per service**, against a repo whose whole claim is that adding a
 service is adding a folder. Now a new service's backup is one line in a backup plugin's cron files
-(`automation/plugins/volume_backup.md`, `db_backup.md`, `sqlite_backup.md`), which list every
+(`workspace.example/.decree/plugins/volume_backup.md`, `db_backup.md`, `sqlite_backup.md`), which list every
 service they know and skip one that is off here, because `volumes/` is mounted wholesale and its
 dir appears there the moment `generate-compose.ts` creates it. **Do not add a new `*-decree` sidecar.**
 

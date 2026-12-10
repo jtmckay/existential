@@ -78,7 +78,7 @@ cmd_controller() {
         echo "⚠  Caddy's certificate is signed by this host's own CA: install hosting/caddy/certs/internal-ca.pem"
         echo "   on every worker first (docs: Controller and Workers), or use a certificate of your own."
     fi
-    if ! grep -qxF report_host "${REPO_DIR}/.decree/plugins/.on" 2>/dev/null; then
+    if ! [[ -f "${REPO_DIR}/.decree/plugins/report_host.md" ]]; then
         echo "Recommended, to report this host too and relay the others' notifications (runs on the host):"
         echo "  ./existential.sh plugin on report_host && ./existential.sh run host-daemon install"
     fi
@@ -129,7 +129,7 @@ cmd_status() {
     echo "  address     $(address)"
     if [[ -n "$secret" ]]; then echo "  secret      set, starts ${secret:0:6}"; else echo "  secret      NOT SET: leases off"; fi
     # The host daemon and its reports are a worker's (report_host), never set up for a controller.
-    grep -qxF report_host "${REPO_DIR}/.decree/plugins/.on" 2>/dev/null || { echo "  reports     none from this host (a worker's: plugin on report_host)"; return 0; }
+    [[ -f "${REPO_DIR}/.decree/plugins/report_host.md" ]] || { echo "  reports     none from this host (a worker's: plugin on report_host)"; return 0; }
     if tmux has-session -t "=existential-host" 2>/dev/null; then echo "  daemon      running"; else echo "  daemon      NOT RUNNING (./existential.sh run host-daemon install)"; fi
     runs="${REPO_DIR}/.decree/runs"
     for r in $(ls -t "$runs" 2>/dev/null | head -n 20); do

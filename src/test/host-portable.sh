@@ -73,12 +73,9 @@ assert_eq "...so Core listens on the network" "EXIST_CORE_BIND=0.0.0.0" "$(grep 
 assert_has "...and says where" "$out" ":42080"
 es '_core_bind 127.0.0.1' >/dev/null
 assert_eq "Tailscale serving it puts it back on loopback" "EXIST_CORE_BIND=127.0.0.1" "$(grep '^EXIST_CORE_BIND=' .env.shared)"
-# The host's decree project is not Core: untouched until something is on in it.
+# The host's decree project is not Core: nothing is said of it until something is on in it.
 rm -rf .decree/plugins
-assert_eq "with nothing on for the host, the host sync does not run" "" "$(es 'run_adhoc() { echo synced; }; _host_plugins')"
-mkdir -p .decree/plugins; : > .decree/plugins/.on
-assert_eq "...nor with an empty list" "" "$(es 'run_adhoc() { echo synced; }; _host_plugins')"
-rm -rf .decree/plugins
+assert_eq "with nothing on for the host, nothing is said of its daemon" "" "$(es '_host_plugins')"
 
 # The decree image: pulled when CI published this exact build context, else built.
 out="$(es 'stub() { echo "$*" >> .stub-docker; case "$1 $2" in "image inspect") return 1 ;; "pull -q") [[ "$3" == *":$(adhoc_context_hash)" ]] ;; esac; }; DOCKER_CMD=stub; ensure_adhoc_built; cat .stub-docker')"
@@ -101,10 +98,12 @@ assert_has "...with how to get it" "$out" "mikefarah/yq/releases/download/v"
 assert_has "...and the run stops" "$out" "rc=1"
 out="$(es '_SHELL_PATH=/usr/bin; _check_local_bin')"
 assert_has "a .local/bin off your PATH is named with the line that adds it" "$out" 'export PATH="$HOME/.local/bin:$PATH"'
-# The host plugin sync, as a worker with no engine runs it: on the host, not in adhoc.
+# plugin on, as a worker with no engine runs it: on the host, not in adhoc.
 if command -v yq >/dev/null 2>&1 && command -v decree >/dev/null 2>&1; then
     out="$(REPO_DIR="$R" "$BASH" src/plugins.sh on report_host 2>&1)"; rc=$?
-    assert_eq "the host's plugins sync without adhoc" "0" "$rc"
+    assert_eq "a host plugin turns on without adhoc" "0" "$rc"
+    [[ "$rc" == 0 ]] || printf '%s\n' "$out" | tail -5 | sed 's/^/        /'
+    assert_eq "...and the host daemon runs it" "report_host" "$(bash src/lib/host-daemon.sh machines)"
     assert_eq "...installing the worker's report_host" "yes" "$([[ -f "${R}/.decree/machines/report_host/machine.yml" ]] && echo yes || echo no)"
     # A worker with no services never needs the image, even where an engine is,
     # and even missing a tool (_worker_without_engine names it).
@@ -114,11 +113,11 @@ if command -v yq >/dev/null 2>&1 && command -v decree >/dev/null 2>&1; then
     mv .env.shared.keep .env.shared
     rm -rf "${R}/.decree/machines" "${R}/.decree/plugins" "${R}/.decree/lib"
 else
-    echo "  (no yq and decree here: the host sync is not run)"
+    echo "  (no yq and decree here: plugin on is not run)"
 fi
 
 echo ""; echo "=== Core's setup ==="
-# The plugin sync runs in adhoc (yq, decree), which a Mac host has no part in:
+# The workspace's defaults install in adhoc (yq, decree), which a Mac host has no part in:
 # a docker that writes down what it was asked stands in for it.
 mkdir -p "${R}/.stub"; printf '#!/bin/sh\n[ "$1" = compose ] && echo "$*" >> "%s/.stub/asked"\nexit 0\n' "$R" > "${R}/.stub/docker"
 cp "${R}/.stub/docker" "${R}/.stub/podman"   # adhoc takes podman when it is here
@@ -126,7 +125,7 @@ chmod +x "${R}/.stub/docker" "${R}/.stub/podman"; PATH="${R}/.stub:${PATH}"; exp
 out="$(EXIST_IS_SERVICES_AUTOMATION=true "$BASH" services/automation/exist.initial.sh 2>&1)"; rc=$?
 assert_eq "automation's exist.initial.sh runs" "0" "$rc"
 [[ "$rc" == 0 ]] || printf '%s\n' "$out" | tail -5 | sed 's/^/        /'
-assert_has "...and installs its plugins in adhoc" "$(cat "${R}/.stub/asked" 2>/dev/null)" "plugins.sh sync automation"
+assert_has "...and installs its plugins in adhoc" "$(cat "${R}/.stub/asked" 2>/dev/null)" "plugins.sh seed automation"
 assert_eq "...and a second run changes nothing" "" "$(EXIST_IS_SERVICES_AUTOMATION=true "$BASH" services/automation/exist.initial.sh 2>&1)"
 
 echo ""; echo "=== host plugins ==="
@@ -137,7 +136,7 @@ echo ""; echo "=== host plugins ==="
 H="${R}/.stub/host"; mkdir -p "${H}/rep" "${R}/.decree/machines/report_host"
 touch "${R}/.decree/machines/report_host/machine.yml"
 awk '/^  report\.sh: \|$/ { f = 1; next } f && /^  [^ ]/ { exit } f && /^[^ ]/ { exit } f { sub(/^    /, ""); print }' \
-    automation/plugins/report_host.md > "${H}/report.sh"
+    workspace.example/.decree/plugins/report_host.md > "${H}/report.sh"
 cp .env.shared .env.shared.keep; echo 'EXIST_CONTROLLER=ctl.example' >> .env.shared
 printf '#!/bin/sh\nfor a in "$@"; do case "$a" in @*) cp "${a#@}" "%s/body" ;; esac; done\nexit 0\n' "$H" > "${R}/.stub/curl"
 printf '#!/bin/sh\n[ "$1" = has-session ] && exit 1\necho "$*" >> "%s/tmux"\n' "$H" > "${R}/.stub/tmux"
@@ -150,14 +149,15 @@ assert_eq "report_host runs" "0" "$rc"
 assert_has "...and sends this host" "$(cat "${H}/body" 2>/dev/null)" '"kind":"disk"'
 assert_has "...and starts alloy" "$(cat "${H}/tmux" 2>/dev/null)" "reporting-alloy"
 
-# A host whose daemon runs another decree: a sync would take what that daemon runs.
+# A host whose daemon runs another decree is told to install this checkout's.
 printf '#!/bin/sh\necho "decree 0.5.0"\n' > "${R}/.stub/decree"; chmod +x "${R}/.stub/decree"
-: > "${R}/.stub/asked"
-mkdir -p "${R}/.decree/plugins"; echo report_host > "${R}/.decree/plugins/.on"
-out="$(es 'PATH="${R}/.stub:${PATH}"; DOCKER_CMD=docker; _host_plugins')"
-rm -f "${R}/.decree/plugins/.on"
-assert_has "a host on another decree, with a host plugin on, is told to install this one" "$out" "the host's plugins (.decree) are left as they are"
-assert_eq "...and its project is not synced" "" "$(grep 'sync host' "${R}/.stub/asked")"
+mkdir -p "${R}/.decree/plugins" "${R}/.decree/machines/report_host"
+printf -- '---\nname: report_host\nx-exist-project: host\n---\n' > "${R}/.decree/plugins/report_host.md"; touch "${R}/.decree/machines/report_host/machine.yml"
+printf -- '---\nname: triage\nx-exist-project:\n  - backup\n---\n' > "${R}/.decree/plugins/triage.md"; mkdir -p "${R}/.decree/machines/triage"; touch "${R}/.decree/machines/triage/machine.yml"
+assert_eq "the host daemon runs the host plugins, not automation-backup's (bash 3.2 awk)" "report_host" "$(bash src/lib/host-daemon.sh machines)"
+out="$(es 'PATH="${R}/.stub:${PATH}"; _host_plugins')"
+rm -rf "${R}/.decree/plugins" "${R}/.decree/machines"
+assert_has "a host on another decree, with a host plugin on, is told to install this one" "$out" "this checkout's is"
 rm -f "${R}/.stub/decree"
 
 # Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own

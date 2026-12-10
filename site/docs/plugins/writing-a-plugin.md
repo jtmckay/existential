@@ -10,7 +10,7 @@ An automation is three things:
 - **a machine**: a few lines of YAML naming the script and its settings
 - **a trigger**: what decides when it runs
 
-A plugin is all three in one file, `automation/plugins/<name>.md`, so it can be committed, turned
+A plugin is all three in one file, `workspace.example/.decree/plugins/<name>.md`, so it can be committed, turned
 on and kept current like every automation the stack ships. The engine is
 [decree](https://github.com/jtmckay/decree) 0.6, and a plugin is
 [decree's plugin file](https://github.com/jtmckay/decree/blob/main/docs/reference/plugins.md), with
@@ -73,13 +73,15 @@ told: `fleet`'s `gpu-leasing` is one.
 ## Turning it on
 
 ```bash
-./existential.sh plugin on <name>        # into its project's list (.decree/plugins/.on), installed now
+./existential.sh plugin on <name>        # copied into its project's .decree/plugins/, installed now
 ./existential.sh plugin off <name>       # removed, schedule and endpoints included
+./existential.sh plugin update <name>    # the catalog's newer copy, after you see the diff
 ```
 
-`plugin on` installs it, and every `./existential.sh` after installs the file's current
-version. Where it is installed is its `x-exist-project` key: `automation` (the default to write),
-`backup` for `automation-backup`, or `host` for the host's daemon.
+`plugin on` copies it in and installs it; after that, only `plugin update` ever replaces it.
+Where it goes is its `x-exist-project` key: `automation` (the default to write) for the
+workspace, `backup` for `automation-backup` or `host` for the host's daemon, both of which run
+the repo's own `.decree`.
 
 ## Changing it live, then committing
 
@@ -88,7 +90,7 @@ On the host, edit the installed copy in `workspace/.decree/machines/my_job/`
 writable in code-server, where `decree install <name>` reinstalls from the plugin file.
 
 ```bash
-./existential.sh plugin export my_job    # → automation/plugins/my_job.md
+./existential.sh plugin export my_job    # → workspace.example/.decree/plugins/my_job.md
 ```
 
 Commit and push. Every install that has it on gets the new version on its next pull.
@@ -113,7 +115,7 @@ To ask a model, add `model` to what it uses: source `.decree/lib/model.sh` and c
 :::warning[Which daemon?]
 - **`automation`** (`workspace/.decree`): anything that reasons, routes, calls a service API or
   runs one-time setup (an order file). It has the model endpoints, pi and Claude.
-- **`automation-backup`** (`volumes/automation_backup_data/`, off by default): anything that needs
+- **`automation-backup`** (the repo's own `.decree`, off by default): anything that needs
   all of `volumes/` or the master `.env` (backups, `triage`, `notes_pull`). Never an AI call.
 - A job that needs both is two machines.
 :::

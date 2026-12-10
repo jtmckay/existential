@@ -23,7 +23,7 @@ services:
     volumes:
       # SQLite budget files + sync server — db: true (NFS breaks WAL locking).
       # Backup: ./existential.sh plugin on volume_backup
-      # (automation/plugins/volume_backup.md lists it).
+      # (workspace.example/.decree/plugins/volume_backup.md lists it).
       - actual_budget_data:/data
     # No ACTUAL_BUDGET_PASSWORD here on purpose: the server has no env var for
     # its login password (checked packages/sync-server/src/load-config.js in the

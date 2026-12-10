@@ -119,4 +119,4 @@ x-exist-skills:
 decree's `decree_skill`, writing the decree skill into the workspace at each daemon start, so
 `claude` started in `/workspace` (code-server's terminal) knows how to write a machine. This
 project's own notes on it (a machine made here is one plugin file) are its `existential` skill,
-which the plugin sync writes beside it (`x-exist-skills`).
+which `./existential.sh plugin on` writes beside it (`x-exist-skills`).

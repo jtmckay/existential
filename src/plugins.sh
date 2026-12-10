@@ -3,180 +3,215 @@
 #
 #   ./existential.sh plugin [list]
 #   ./existential.sh plugin on|off <name>...
-#   ./existential.sh plugin sync [project] [name...]
+#   ./existential.sh plugin update [name...]
 #   ./existential.sh plugin export <name>
 #
-# automation/plugins/ is every plugin there is, and none of it is on. What is on
-# is each project's own .decree/plugins/.on: automation (workspace/.decree),
-# backup (volumes/automation_backup_data) or host (the repo's own .decree, run by a
-# daemon on the host), as the plugin's x-exist-project says. on/off edit that
-# list in each project the plugin is tagged for and sync it at once: what is on,
-# and all it needs, written into .decree/plugins/ and installed by `decree
-# install` (automation/lib/plugin.sh). What a plugin needs that is not a plugin
-# (a service, a model, a step only you can do) is on its docs page.
+# workspace.example/.decree/plugins/ is the catalog (src/utils/plugin.sh). on copies
+# a plugin, and all it needs, into the project its x-exist-project names: the
+# workspace's (workspace/.decree) or the repo's own .decree (backup and host), adds
+# what decree does not install (lib, endpoints, skills), runs `decree install`, and
+# prints every file it touched. off takes the same away. Nothing else here changes
+# an installed plugin: update shows what the catalog's copy would change, and
+# replaces it when you say so. export writes an installed one back to the catalog.
 #
-# A machine of your own is not here: write it as a plugin file in
-# workspace/.decree/plugins/<name>.md and `decree install <name>` there. The sync
-# leaves a plugin file whose name is not the repo's alone.
-#
-# export writes an installed plugin back to its file (`decree export`), from the
-# most privileged project that runs it (host, then backup, then automation):
-# nothing changed in the workspace is ever exported into what backup or the host
-# runs. existential.sh runs this inside adhoc, where yq and decree are; on a host
-# with neither docker nor podman, on the host, with the host's own.
+# A machine of your own is a plugin file in workspace/.decree/plugins/, installed with
+# `decree install <name>` there; `plugin on <name>` gives it what decree does not.
+# existential.sh runs this inside adhoc, where yq and decree are; on a host with
+# neither docker nor podman, on the host, with the host's own.
 set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-/repo}"
-PLUGINS="${REPO_DIR}/automation/plugins"
-WORKSPACE_DECREE="workspace/.decree"   # relative to REPO_DIR
-# shellcheck source=../automation/lib/plugin.sh
-. "${REPO_DIR}/automation/lib/plugin.sh"
+# shellcheck source=utils/plugin.sh
+. "${REPO_DIR}/src/utils/plugin.sh"
 
-# A project's .decree, from the repo root.
-project_dir() {
+# A project's root, the folder whose .decree/ it is: the workspace, or the repo (backup, host).
+root_of() {  # <project>
     case "$1" in
-        automation) echo "${REPO_DIR}/${WORKSPACE_DECREE}" ;;
-        backup)     echo "${REPO_DIR}/volumes/automation_backup_data" ;;
-        host)       echo "${REPO_DIR}/.decree" ;;
+        automation) echo "${REPO_DIR}/workspace" ;;
+        backup|host) echo "${REPO_DIR}" ;;
         *) echo "plugin: no project '$1' (automation, backup or host)" >&2; exit 2 ;;
     esac
 }
-
-# Enter the project: its root is the directory whose .decree/ it is.
-enter() {  # <project>
-    case "$1" in
-        automation) mkdir -p "$(project_dir automation)"; cd "$(dirname "$(project_dir automation)")" ;;
-        # The host's project is the repo's own .decree: what runs on the host
-        # itself, and the machines that develop this repo.
-        host)       mkdir -p "${REPO_DIR}/.decree"; cd "${REPO_DIR}" ;;
-        backup)     # volumes/automation_backup_data/ is itself the project, mounted as .decree.
-                    local root; root="$(mktemp -d)"
-                    ln -s "$(project_dir backup)" "${root}/.decree"
-                    cd "$root" ;;
-        *) project_dir "$1" ;;
-    esac
+# The projects a plugin goes to, one per folder: backup and host share the repo's.
+projects_of() {  # <file>
+    local t; t="$(plugin_tags "$1")"
+    if grep -qxF automation <<<"$t"; then echo automation; fi
+    if grep -qxF backup <<<"$t"; then echo backup; elif grep -qxF host <<<"$t"; then echo host; fi
+}
+tty_yes() {  # <question>: yes without a terminal (asked for by name), else ask
+    [[ -t 0 ]] || return 0
+    local a; read -r -p "$1 [y/N] " a; [[ "$a" =~ ^[Yy] ]]
 }
 
-# The projects a plugin's changes reach here: backup only while it is enabled
-# (its exist.initial.sh has made the project's folders).
-here() {  # <project>
-    [[ "$1" != backup || -d "$(project_dir backup)/plugins" ]]
-}
-tags() { plugin_tags "${PLUGINS}/$1.md"; }   # <name>
-# The most privileged project that runs it: where export reads it from.
-source_of() {  # <name>
-    local p
-    for p in host backup automation; do tags "$1" | grep -qxF "$p" && { echo "$p"; return 0; }; done
-    echo automation
-}
-
-# automation/lib/ is what more than one plugin uses, so every project gets all
-# of it, kept equal to the checkout: a file gone from the repo goes from lib/
-# too. A plugin's own lib files are not in it, so this never touches them.
-shared_lib() {
-    local list=".decree/lib/.shared" f
-    mkdir -p .decree/lib
-    if [[ -f "$list" ]]; then
-        while IFS= read -r f; do
-            [[ -n "$f" && ! -e "${REPO_DIR}/automation/lib/${f}" ]] && rm -f ".decree/lib/${f}"
-        done < "$list"
-    fi
-    cp -rp "${REPO_DIR}"/automation/lib/. .decree/lib/
-    (cd "${REPO_DIR}/automation/lib" && find . -type f | sed 's|^\./||' | sort) > "$list"
-}
-
-# The plugin system's own lib, and its endpoints the workspace lacks. Its
-# machines are plugins (PLUGIN_KERNEL), installed by the sync. host gets no
-# shared lib: ntfy is on the docker network, so a host plugin tells you through
-# the automation container.
-kernel() {  # <project>
-    local path
-    [[ "$1" != host ]] || return 0
-    shared_lib
-    [[ "$1" == automation && -f "$REST" ]] || return 0
-    for path in $(yq -r '.endpoints[] | select(.message.machine | test("^notify$")) | .path' "${REPO_DIR}/workspace.example/.decree/decree-go.yml"); do
-        p="$path" yq -e '.endpoints[] | select(.path == strenv(p))' "$REST" >/dev/null 2>&1 && continue
-        p="$path" r="${REPO_DIR}/workspace.example/.decree/decree-go.yml" yq -i '.endpoints += [load(strenv(r)).endpoints[] | select(.path == strenv(p))]' "$REST"
-    done
-}
-
-# For file_advise: every machine this project could run, installed or not, and what it does.
-catalog() {
-    local f n
-    for f in "$PLUGINS"/*.md; do
+# For file_advise: every machine the workspace could run, on or off, and what it does.
+catalog_tsv() {
+    local f n d
+    for f in "$CATALOG"/*.md; do
         n="$(basename "$f" .md)"
-        plugin_tags "$f" | grep -qxF automation || continue
+        plugin_for "$f" automation || continue
         d="$(yq --front-matter=extract -r '.machine.description // ""' "$f")"
         [[ -n "$d" ]] || continue
         printf '%s\t%s\t%s\n' "$n" "$([[ -f ".decree/plugins/${n}.md" ]] && echo on || echo off)" "$d"
     done > .decree/plugins.tsv
 }
 
-sync_project() {  # <project> [name...]
-    local p="$1" rc=0; shift
-    enter "$p"
-    kernel "$p"
-    plugin_sync "$PLUGINS" "$p" "$@" || rc=$?
-    [[ "$p" != automation ]] || catalog
-    return $rc
+check() {  # decree check, its failures said
+    local out
+    out="$(decree check --no-color 2>&1)" && return 0
+    echo "plugin: decree check fails:" >&2; grep -v '^warning' <<<"$out" | head -20 >&2; return 1
+}
+
+# What an older ./existential.sh kept beside the plugins: its list of what was on,
+# and the plugin system's own lib, now in the image. Plain files but the handlers.
+legacy() {
+    local f n
+    # The sync copied each plugin's handlers into handlers.yml; the watcher reads them
+    # from the plugin now, and a copy would outlive the plugin.
+    if [[ -f .decree/plugins/.on && -f .decree/handlers.yml ]]; then
+        for f in .decree/plugins/*.md; do
+            [[ -f "$f" ]] || continue; n="$(basename "$f" .md)"
+            yq --front-matter=extract '[.["x-exist-handlers"][]? | .match]' "$f" > "${TMPDIR:-/tmp}/exist-match.yml"
+            n="$n" yq -i 'del(.[] | select(.machine == strenv(n) and ([.match] - load("'"${TMPDIR:-/tmp}"'/exist-match.yml") | length) == 0))' .decree/handlers.yml
+        done
+    fi
+    if [[ -f .decree/lib/.shared ]]; then
+        while IFS= read -r f; do [[ -n "$f" ]] && rm -f ".decree/lib/${f}"; done < .decree/lib/.shared
+    fi
+    rm -f .decree/plugins/.on .decree/plugins/.yours .decree/lib/.shared .decree/lib/.plugins .decree/lib/.skills
 }
 
 cmd="${1:-list}"; shift || true
 case "$cmd" in
     list)
-        for f in "$PLUGINS"/*.md; do
+        for f in "$CATALOG"/*.md; do
             n="$(basename "$f" .md)"; mark="  "; where=""
-            for p in $(tags "$n"); do
-                d="$(project_dir "$p")"; where+="${where:+,}${p}"
-                if grep -qxF "$n" "${d}/plugins/.on" 2>/dev/null; then mark="on"
-                elif [[ "$mark" != on && -f "${d}/plugins/${n}.md" ]]; then mark=" +"; fi
+            for p in $(projects_of "$f"); do
+                where+="${where:+,}${p}"
+                [[ ! -f "$(root_of "$p")/.decree/plugins/${n}.md" ]] || mark="on"
             done
             printf '  %-3s %-26s %-18s %s\n' "$mark" "$n" "$where" \
                 "$(yq --front-matter=extract -r '.machine.description // (.extends | select(.) | "decree'"'"'s " + . + ", extended") // "lib, for the plugins that need it"' "$f" | cut -c1-80)"
         done
         echo ""
-        echo "on: you turned it on.  +: on because something on needs it."
         echo "Turn one on:  ./existential.sh plugin on <name>   (what it needs comes with it)"
         echo "What each does, and what it wants beyond a plugin: https://existential.company/docs/flows"
         exit 3 ;;
-    on|off)
-        [[ $# -gt 0 ]] || { echo "usage: plugin ${cmd} <name>..." >&2; exit 2; }
-        touched=" "
-        for n in "$@"; do
-            [[ -f "${PLUGINS}/${n}.md" ]] || { echo "plugin: no ${n} in automation/plugins/ (./existential.sh plugin list)" >&2; exit 1; }
-            for p in $(tags "$n"); do
-                if ! here "$p"; then echo "plugin: ${n} runs in automation-backup, which is off: ./existential.sh service on automation-backup"; continue; fi
-                ( enter "$p"; plugin_turn "$cmd" "$PLUGINS" "$p" "$n" )
-                touched+="${p} "
-            done
-        done
+    on)
+        [[ $# -gt 0 ]] || { echo "usage: plugin on <name>..." >&2; exit 2; }
         rc=0
-        for p in $touched; do ( sync_project "$p" ) || rc=1; done
         for n in "$@"; do
-            for p in $(tags "$n"); do
-                here "$p" || continue
-                d="$(project_dir "$p")"
-                if [[ "$cmd" == on ]]; then echo "  ✓ ${n} is on (${p})"
-                elif [[ -f "${d}/plugins/${n}.md" ]]; then echo "  ${n} is still installed (${p}): something on needs it"
-                else echo "  ${n} is off (${p})"; fi
+            if [[ -f "${CATALOG}/${n}.md" ]]; then src="${CATALOG}/${n}.md"
+            elif [[ -f "${REPO_DIR}/workspace/.decree/plugins/${n}.md" ]]; then src="${REPO_DIR}/workspace/.decree/plugins/${n}.md"
+            else echo "plugin: no ${n} in the catalog (./existential.sh plugin list) or in workspace/.decree/plugins/" >&2; exit 1; fi
+            for p in $(projects_of "$src"); do
+                ( cd "$(root_of "$p")"
+                  echo "${n} (${PWD}/.decree):"
+                  plugin_add "$p" "$n"
+                  if [[ "$src" != "$CATALOG"/* ]]; then   # yours: what decree does not install
+                      plugin_extras "$n" "$p"; plugin_when add "$n"
+                      w=""; [[ ! -f .decree/plugins/note_watch.md ]] || w=note_watch
+                      # shellcheck disable=SC2086  # one name or none
+                      decree install --no-color "$n" $w 2>&1 | grep -v '^installed ' || true
+                  fi
+                  [[ "$p" != automation ]] || catalog_tsv
+                  check ) || rc=1
+                case "$p" in
+                    backup) grep -qx 'EXIST_IS_SERVICES_AUTOMATION_BACKUP=true' "${REPO_DIR}/.env.shared" 2>/dev/null &&
+                                echo "  automation-backup runs it from its next start: docker restart automation-backup" ||
+                                echo "  automation-backup runs it, and is off: ./existential.sh service on automation-backup" ;;
+                    host) echo "  the host's decree daemon runs it: ./existential.sh run host-daemon install, if none runs" ;;
+                esac
             done
         done
-        [[ "$cmd" == off || "$touched" == " " ]] || echo "  docker compose up -d starts what is new; what it needs beyond a plugin: https://existential.company/docs/flows"
+        echo "  What it needs beyond a plugin: https://existential.company/docs/flows"
         exit $rc ;;
-    sync)
-        sync_project "${1:-automation}" "${@:2}" ;;
+    off)
+        [[ $# -gt 0 ]] || { echo "usage: plugin off <name>..." >&2; exit 2; }
+        rc=0
+        for n in "$@"; do
+            for p in automation host; do
+                d="$(root_of "$p")"
+                [[ -f "${d}/.decree/plugins/${n}.md" ]] || continue
+                ( cd "$d"
+                  echo "${n} (${PWD}/.decree):"
+                  needs="$(plugin_needs ".decree/plugins/${n}.md" | xargs)"
+                  plugin_unextras "$n"; plugin_when del "$n"
+                  rm -f ".decree/plugins/${n}.md"; echo "  - .decree/plugins/${n}.md"
+                  # Bare, it removes the machine of a plugin file that is gone.
+                  decree install --no-color 2>&1 | grep -v '^installed ' || true
+                  [[ "$p" != automation ]] || catalog_tsv
+                  left=""
+                  for m in $needs; do
+                      [[ -f ".decree/plugins/${m}.md" && "$m" != decree_* ]] || continue
+                      cat .decree/plugins/*.md | grep -qE "^  - ${m}\$|: ${m}\$|^extends: ${m}\$" || left+="${m} "
+                  done
+                  [[ -z "$left" ]] || echo "  still on, and nothing on needs it now: ${left}(plugin off them too, if you like)"
+                  check ) || rc=1
+            done
+        done
+        exit $rc ;;
+    update)
+        rc=0
+        for p in automation host; do
+            d="$(root_of "$p")"
+            [[ -d "${d}/.decree/plugins" ]] || continue
+            ( cd "$d"
+              changed=""
+              for f in .decree/plugins/*.md; do
+                  [[ -f "$f" ]] || continue
+                  n="$(basename "$f" .md)"
+                  [[ $# -eq 0 || " $* " == *" ${n} "* ]] || continue
+                  [[ -f "${CATALOG}/${n}.md" ]] || continue
+                  want="$(mktemp)"; cp "${CATALOG}/${n}.md" "$want"
+                  if [[ "$n" == note_watch ]]; then   # the emits on and off put there stay
+                      yq --front-matter=extract '.machine.states.watch.emits' "$f" > "${want}.e"
+                      e="${want}.e" yq --front-matter=process -i '.machine.states.watch.emits = load(strenv(e))' "$want"; rm -f "${want}.e"
+                  fi
+                  if cmp -s "$f" "$want"; then rm -f "$want"; continue; fi
+                  echo "${n} (${PWD}/.decree): the catalog's copy differs"
+                  diff -u "$f" "$want" | sed 1,2d || true
+                  if tty_yes "Replace ${f} with it? (the one there is archived)"; then
+                      plugin_unextras "$n"; mv "$want" "$f"; chmod 644 "$f"
+                      echo "  ~ ${f}"; plugin_extras "$n" "$p"
+                      changed+="${n} "
+                  else rm -f "$want"; fi
+              done
+              [[ -n "$changed" ]] || exit 0
+              # shellcheck disable=SC2086  # names
+              { decree install --no-color $changed 2>&1 | grep -v '^installed ' || true; plugin_add "$p" $changed; }
+              [[ "$p" != automation ]] || catalog_tsv
+              check ) || rc=1
+        done
+        exit $rc ;;
     export)
         [[ -n "${1:-}" ]] || { echo "usage: plugin export <name>" >&2; exit 2; }
-        n="$1"; p="$(source_of "$n")"; dst="${PLUGINS}/${n}.md"
-        enter "$p"
+        n="$1"; dst="${CATALOG}/${n}.md"
+        [[ -f "$dst" ]] || { echo "plugin: no ${n} in the catalog: a plugin of your own stays in workspace/.decree/plugins/" >&2; exit 1; }
+        # The most privileged project that runs it: nothing changed in the workspace
+        # is ever exported into what backup or the host runs.
+        p="$(projects_of "$dst" | grep -vx automation | head -1 || true)"; p="${p:-automation}"
+        cd "$(root_of "$p")"
+        [[ -f ".decree/plugins/${n}.md" ]] || { echo "plugin: ${n} is not on in ${PWD}/.decree" >&2; exit 1; }
         decree export --no-color "$n" >/dev/null
         out="$(mktemp)"; cp ".decree/plugins/${n}.md" "$out"
-        # None of the machines a note starts, which the sync adds to note_watch.
-        if [[ "$n" == note_watch ]]; then
+        if [[ "$n" == note_watch ]]; then   # none of the machines on put there
             yq --front-matter=extract '.machine.states.watch.emits' "$dst" > "${out}.e"
             e="${out}.e" yq --front-matter=process -i '.machine.states.watch.emits = load(strenv(e))' "$out"; rm -f "${out}.e"
         fi
         mv "$out" "$dst"; chmod 644 "$dst"
-        echo "Wrote ${dst#"${REPO_DIR}/"} from the ${p} project — commit it, and every install that has it on gets it on its next pull." ;;
-    *) echo "usage: plugin [list | on <name>... | off <name>... | sync [project] [name...] | export <name>]" >&2; exit 2 ;;
+        echo "Wrote ${dst#"${REPO_DIR}/"} from ${PWD}/.decree: commit it; each install gets it with plugin update." ;;
+    seed)
+        # ./existential.sh's own: a new workspace project gets its defaults, once;
+        # every run, file_advise's list of what the catalog has.
+        p="${1:-automation}"
+        cd "$(root_of "$p")"; mkdir -p .decree/plugins
+        legacy
+        [[ "$p" == automation ]] || exit 0
+        if ! ls .decree/plugins/*.md >/dev/null 2>&1 && ! ls -d .decree/machines/*/ >/dev/null 2>&1; then
+            echo "The workspace's plugins, the defaults:"
+            # shellcheck disable=SC2086  # names
+            plugin_add automation $PLUGIN_DEFAULTS
+        fi
+        catalog_tsv ;;
+    *) echo "usage: plugin [list | on <name>... | off <name>... | update [name...] | export <name>]" >&2; exit 2 ;;
 esac

@@ -22,7 +22,7 @@ scripts:
     # `${EXIST_BACKUP_RCLONE_REMOTE}/<tier>/<container>/`, prune anything older
     # than the tier's retention window.
     #
-    # Triggered by its own cron files, in volumes/automation_backup_data/machines/db_backup/cron/, whose params
+    # Triggered by its own cron files, in .decree/machines/db_backup/cron/ (the repo's own), whose params
     # (TIER, TARGETS) are this machine's data. Credential vars
     # come from automation-backup's environment, which is the master .env.
     #

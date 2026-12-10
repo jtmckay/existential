@@ -37,4 +37,4 @@ endpoints:
       params: {ntfy_topic: exist, ntfy_title: "{{title}}", ntfy_priority: "{{priority}}", ntfy_tags: bell}
 
   # Every other endpoint comes with the plugin whose machine it starts
-  # (automation/plugins/<name>.md), added here when that plugin is installed.
+  # (workspace.example/.decree/plugins/<name>.md), added here when that plugin is installed.

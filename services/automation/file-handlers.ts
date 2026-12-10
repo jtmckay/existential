@@ -1,11 +1,13 @@
 // file-handlers — a change to a file in the workspace starts the machine of every
-// handler in .decree/handlers.yml whose glob matches it, with `path` (relative to
-// the workspace) and `change` (created, modified or deleted) as its params.
+// handler whose glob matches it, with `path` (relative to the workspace) and
+// `change` (created, modified or deleted) as its params. A handler is an entry in
+// .decree/handlers.yml (yours) or in an installed plugin's x-exist-handlers
+// (.decree/plugins/<name>.md, for that machine): uninstalling it takes them away.
 //
 // Started by the `automation` container's entrypoint, which restarts it if it
 // dies. A handler fires once its file has been quiet for `quiet` seconds (30 by
 // default), so autosaves while you type make one run; a delete fires at once.
-// handlers.yml is re-read whenever it changes, no restart.
+// Both are re-read whenever one changes, no restart.
 //
 // Skipped, whatever a handler matches: anything inside a .git/, and every path a
 // .gitignore in the workspace ignores (git itself decides, as workspace_sync's
@@ -29,6 +31,7 @@ interface Handler {
 
 const root = process.env.FILE_HANDLERS_WORKSPACE || "/workspace";
 const handlersFile = join(root, ".decree", "handlers.yml");
+const pluginsDir = join(root, ".decree", "plugins");
 const log = (msg: string) => console.error(`[file-handlers] ${msg}`);
 
 // A glob as a regex over a workspace-relative path: `**/` is any number of
@@ -54,38 +57,54 @@ function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${re}$`);
 }
 
-// handlers.yml, re-parsed only when its mtime moves. A broken file is reported
-// once and means no handlers until it is fixed.
-let handlersMtime = -1;
+// handlers.yml and each plugin's x-exist-handlers, re-parsed only when one of
+// those files moves. A broken file is reported and adds no handlers until fixed;
+// a plugin's handler that handlers.yml also has is counted once.
+let handlersKey = "";
 let handlers: Handler[] = [];
+function mtime(f: string): number { try { return statSync(f).mtimeMs; } catch { return 0; } }
+function yq(args: string[], file: string): unknown {
+  const r = spawnSync("yq", [...args, file], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error((r.stderr || r.error?.message || "").trim());
+  return JSON.parse(r.stdout);
+}
 function currentHandlers(): Handler[] {
-  let mtime = 0;
-  try { mtime = statSync(handlersFile).mtimeMs; } catch { /* no file: no handlers */ }
-  if (mtime === handlersMtime) return handlers;
-  handlersMtime = mtime;
-  handlers = [];
-  if (!mtime) return handlers;
+  let plugins: string[] = [];
+  try { plugins = readdirSync(pluginsDir).filter((f) => f.endsWith(".md")).sort(); } catch { /* none */ }
+  const key = [mtime(handlersFile), ...plugins.map((f) => `${f}:${mtime(join(pluginsDir, f))}`)].join(" ");
+  if (key === handlersKey) return handlers;
+  handlersKey = key;
+  const entries: [string, Record<string, unknown>, string[]][] = [];
   try {
-    const r = spawnSync("yq", ["-o=json", handlersFile], { encoding: "utf8" });
-    if (r.status !== 0) throw new Error((r.stderr || r.error?.message || "").trim());
-    const doc = JSON.parse(r.stdout);
-    for (const h of (Array.isArray(doc) ? doc : []) as Record<string, unknown>[]) {
-      if (typeof h?.match !== "string" || typeof h?.machine !== "string") {
-        log(`handlers.yml: skipping an entry without match and machine: ${JSON.stringify(h)}`);
-        continue;
-      }
-      handlers.push({
-        match: globToRegExp(h.match),
-        glob: h.match,
-        machine: h.machine,
-        changes: Array.isArray(h.changes) ? h.changes : ["created", "modified", "deleted"],
-        quiet: typeof h.quiet === "number" ? h.quiet : 30,
-      });
+    if (mtime(handlersFile)) {
+      const doc = yq(["-o=json"], handlersFile);
+      for (const h of (Array.isArray(doc) ? doc : []) as Record<string, unknown>[]) entries.push(["handlers.yml", h, ["created", "modified", "deleted"]]);
     }
-    log(`handlers.yml: ${handlers.length} handler(s)`);
-  } catch (e) {
-    log(`handlers.yml does not parse, no handlers until it does: ${(e as Error).message}`);
+  } catch (e) { log(`handlers.yml does not parse, none of its handlers until it does: ${(e as Error).message}`); }
+  for (const f of plugins) {
+    try {
+      const p = yq(["--front-matter=extract", "-o=json", '{"name": .name, "handlers": (.["x-exist-handlers"] // [])}'], join(pluginsDir, f)) as { name: string; handlers: unknown };
+      for (const h of (Array.isArray(p.handlers) ? p.handlers : []) as Record<string, unknown>[]) entries.push([`plugins/${f}`, { ...h, machine: p.name }, ["created"]]);
+    } catch (e) { log(`plugins/${f} does not parse, none of its handlers until it does: ${(e as Error).message}`); }
   }
+  handlers = [];
+  const seen = new Set<string>();
+  for (const [from, h, changes] of entries) {
+    if (typeof h?.match !== "string" || typeof h?.machine !== "string") {
+      log(`${from}: skipping a handler without match and machine: ${JSON.stringify(h)}`);
+      continue;
+    }
+    if (seen.has(`${h.machine} ${h.match}`)) continue;
+    seen.add(`${h.machine} ${h.match}`);
+    handlers.push({
+      match: globToRegExp(h.match),
+      glob: h.match,
+      machine: h.machine,
+      changes: Array.isArray(h.changes) ? h.changes : changes as Change[],
+      quiet: typeof h.quiet === "number" ? h.quiet : 30,
+    });
+  }
+  log(`${handlers.length} handler(s)`);
   return handlers;
 }
 

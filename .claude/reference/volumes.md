@@ -88,7 +88,7 @@ The name's suffix is the thing a human reads before running `rm -rf`, so it is *
 | `_cache`  | regenerable — models, HF caches, scratch; refetched or rebuilt on next start | offers to delete |
 
 Name volumes `<service>_<purpose>_<suffix>`. What is backed up is not a volume property: it is
-a line in a backup plugin's cron files (`automation/plugins/volume_backup.md`, `db_backup.md`).
+a line in a backup plugin's cron files (`workspace.example/.decree/plugins/volume_backup.md`, `db_backup.md`).
 
 A `_backup` volume only exists once something mounts and writes it, and today nothing does:
 `db-backup` and `volume-backup` rclone straight to a remote (`EXIST_BACKUP_RCLONE_REMOTE`)

@@ -18,7 +18,7 @@ rule that can be checked is. This is the ground every other order builds on.
   before building; match existing patterns.
 - **Languages.** Code the repo owns is bash (preferred), TypeScript run with `tsx`, or Go for
   compiled services, never Python. Bash that runs on the host (`existential.sh`, what it
-  sources, `exist.initial.sh`, the host plugin sync) runs on bash 3.2 and BSD tools, so a Mac
+  sources, `exist.initial.sh`, `plugin on`) runs on bash 3.2 and BSD tools, so a Mac
   works. Configuration is YAML; `.env` files hold only secrets and host-specific values.
 - **Layout.** `src/` is host-run scripts: `src/lib/` utilities run by `./existential.sh run
   <name>`, `src/utils/` sourced only (`service-common.sh` is the one source of service

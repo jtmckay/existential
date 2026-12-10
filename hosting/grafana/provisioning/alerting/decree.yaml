@@ -1,14 +1,14 @@
 # Two alerts on decree runs, one on containers and one on hosts (at the end), each one ntfy notification:
-# - a run that ended in `failed`, in automation-backup or a host's own project.
+# - a run that ended in `failed`, in the repo's own .decree (the host's plugins and automation-backup's).
 #   The `automation` daemon reports its own failed and waiting runs, with the
-#   command that continues each (automation/lib/attention-notify.sh), so it is
+#   command that continues each (services/automation/attention-notify.sh), so it is
 #   left out here rather than sent twice.
 # - a backup machine that ran in the last 8 days but has not ended done in 48h:
 #   every backup runs nightly, so that is a stopped backup.
 #
 # decree 0.6 has no hooks: a run's record is its events.jsonl, which each host's
 # alloy ships to Loki as {job="decree", host, project, machine, type}
-# (automation/plugins/report_host.md). These alerts query that.
+# (workspace.example/.decree/plugins/report_host.md). These alerts query that.
 # ntfy has no Grafana integration, so the contact point is a plain webhook and
 # ntfy's own message templating (tpl=1) renders Grafana's JSON: t and m are the
 # URL-encoded templates {{.title}} and {{.message}}, which the webhook's own title

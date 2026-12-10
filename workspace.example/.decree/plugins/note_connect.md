@@ -59,7 +59,7 @@ scripts:
     # per note. Set CONNECT_BOOTSTRAP=true for one run to scan the backlog.
     #
     # The CONNECT_* knobs a message can set are the machine's data
-    # (automation/plugins/note_connect.md); the rest are container environment.
+    # (workspace.example/.decree/plugins/note_connect.md); the rest are container environment.
     #
     # By hand:
     #   docker exec automation decree emit --machine note_connect </dev/null

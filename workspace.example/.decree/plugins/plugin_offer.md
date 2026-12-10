@@ -23,8 +23,10 @@ scripts:
     # into .decree/plugins/ and `decree install <name>`.
     # A list of machines (catalog: true) is only sent to your phone.
     set -euo pipefail
-    # shellcheck source=../../lib/plugin.sh
-    source ".decree/lib/plugin.sh"
+    # What you are told about an offer: read it, then install it from the workspace.
+    offered() {
+        printf 'Read it first: its scripts would run with this stack'"'"'s credentials. To install it:\n  mv ai/proposed/%s.md .decree/plugins/ && decree install %s\nThen, on the server, ./existential.sh plugin on %s adds what decree does not install: its note trigger, endpoints and lib.\n' "$1" "$1" "$1"
+    }
     WS="${AUTOMATIONS_WORKSPACE:-/workspace}"
     from="${DECREE_DATA_FROM:-}"
     file="${DECREE_RUN_DIR}/offer.md"
@@ -39,14 +41,16 @@ scripts:
         echo "plugin_offer: sent ${from:-their} list of machines to your phone"; exit 0
     fi
     name="$(fm '.name // ""')"
-    [[ "$name" =~ ^[a-z][a-z0-9_]{2,40}$ ]] && plugin_is "$file" ||
+    # A plugin, not a spec: it carries a machine or cron files, or extends one.
+    [[ "$name" =~ ^[a-z][a-z0-9_]{2,40}$ ]] &&
+        [[ "$(fm '[.machine, .cron] | map(tag) | join(" ")')" == *'!!map'* || -n "$(fm '.extends // ""')" ]] ||
         { echo "plugin_offer: what ${DECREE_DATA_FROM:-it} sent is not a plugin file" >&2; exit 1; }
     out="${WS}/ai/proposed/${name}.md"
     mkdir -p "$(dirname "$out")"
     cp "$file" "${out}.tmp" && mv "${out}.tmp" "$out"
     echo "plugin_offer: wrote ai/proposed/${name}.md"
     if [[ -e ".decree/machines/${name}/machine.yml" ]]; then had=" It would replace the ${name} you have."; else had=""; fi
-    { printf '%s offers the machine %s.%s\n\n' "${DECREE_DATA_FROM:-Another stack}" "$name" "$had"; plugin_offered "$name"; } |
+    { printf '%s offers the machine %s.%s\n\n' "${DECREE_DATA_FROM:-Another stack}" "$name" "$had"; offered "$name"; } |
         "${DECREE:-decree}" emit --machine notify --param ntfy_topic=suggestions --param ntfy_title="A machine offered to you" --param ntfy_tags=package >/dev/null
 x-exist-endpoints:
   - path: /plugins/offer/{from}

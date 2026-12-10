@@ -75,7 +75,7 @@ NO_HTTPS="{\"BackendState\": \"Running\", \"Self\": {\"DNSName\": \"${TS_NAME}.\
 
 printf 'EXIST_IS_SERVICES_CODE_SERVER=true\nEXIST_IS_SERVICES_NTFY=true\nEXIST_IS_HOSTING_LOKI=true\nEXIST_TAILNET_NAME=\n' > "$WORK/.env.shared"
 # A controller: report_host on, no EXIST_CONTROLLER, Loki on (which tailscale never serves).
-mkdir -p "$WORK/.decree/plugins"; echo report_host > "$WORK/.decree/plugins/.on"
+mkdir -p "$WORK/.decree/plugins"; : > "$WORK/.decree/plugins/report_host.md"
 cp "$WORK/.env.shared" "$WORK/env.fresh"
 
 # _serve <path> — runs _tailscale_serve_core as existential.sh does (set -euo pipefail).
@@ -126,7 +126,7 @@ _has "EXIST_TAILNET_NAME is filled in" "$(cat "$WORK/.env.shared")" "EXIST_TAILN
 [[ ! -e "$WORK/sudo-ran" ]] && _ok "never runs sudo" || _fail "never runs sudo"
 
 # Not a worker, no web app enabled: nothing to say.
-printf 'EXIST_IS_SERVICES_AUTOMATION=true\n' > "$WORK/.env.shared"; rm -f "$WORK/.decree/plugins/.on"
+printf 'EXIST_IS_SERVICES_AUTOMATION=true\n' > "$WORK/.env.shared"; rm -f "$WORK/.decree/plugins/report_host.md"
 out="$(_serve "$WORK/nobin")"
 [[ "$out" == "rc=0" ]] && _ok "no Core web app enabled: silent" || _fail "no Core web app enabled: silent" "$out"
 

@@ -41,10 +41,24 @@ scripts:
     # A failed gate keeps its errors for the second attempt; the second failure ends
     # the run, which reaches your phone like any failed run.
     set -euo pipefail
+    # What you are told about an offer: read it, then install it from the workspace.
+    offered() {
+        printf 'Read it first: its scripts would run with this stack'"'"'s credentials. To install it:\n  mv ai/proposed/%s.md .decree/plugins/ && decree install %s\nThen, on the server, ./existential.sh plugin on %s adds what decree does not install: its note trigger, endpoints and lib.\n' "$1" "$1" "$1"
+    }
+    # decree check of one plugin file, in a scratch copy of this project with it
+    # installed; why not, on stderr. Nothing here changes.
+    try_install() {
+        local work out
+        work="$(mktemp -d)"; mkdir -p "${work}/.decree"
+        cp -r .decree/plugins "${work}/.decree/"
+        [[ ! -f .decree/decree-go.yml ]] || cp .decree/decree-go.yml "${work}/.decree/"
+        if ! out="$(cd "$work" && decree install --no-color >/dev/null && decree install --no-color "$1" 2>&1 && decree check --no-color 2>&1)"; then
+            grep -v '^warning' <<<"$out" | head -5 >&2; rm -rf "$work"; return 1
+        fi
+        rm -rf "$work"
+    }
     # shellcheck source=../../lib/model.sh
     source ".decree/lib/model.sh"
-    # shellcheck source=../../lib/plugin.sh
-    source ".decree/lib/plugin.sh"
     # shellcheck source=../../lib/firecrawl.sh
     source ".decree/lib/firecrawl.sh"
     # shellcheck source=../../lib/agent.sh
@@ -160,7 +174,7 @@ scripts:
         "$name" "${desc:-$name}" "$name" "${from:+ (asked for in ${from})}"; } > "$plugin"
 
     # ── decree check, in a scratch copy of this project with the plugin installed ──
-    if ! plugin_try "$plugin" 2> "${DECREE_RUN_DIR}/install.err"; then
+    if ! try_install "$plugin" 2> "${DECREE_RUN_DIR}/install.err"; then
         fails=("$(paste -sd ';' "${DECREE_RUN_DIR}/install.err" | cut -c1-600)")
         fail_gate
     fi
@@ -176,7 +190,7 @@ scripts:
     esac
     echo "develop: built ${name}, which would start ${starts}; offered in ai/proposed/${name}.md"
     { printf '%s is built and waits for you. It would start %s, and write its results to ai/automations/%s/.\n\n' "$name" "$starts" "$name"
-      plugin_offered "$name"; } |
+      offered "$name"; } |
         decree emit --machine notify --param ntfy_topic=decree --param ntfy_title="Automation ready to review" --param ntfy_tags=robot >/dev/null
 x-exist-lib:
   automations/run.sh: |

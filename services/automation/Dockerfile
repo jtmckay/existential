@@ -113,6 +113,8 @@ RUN printf 'PATH=/home/decree/.npm-global/bin:/opt/decree/node_modules/.bin:$PAT
 # services.md points at.
 COPY tmx.sh /etc/profile.d/tmx.sh
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+# What runs beside the daemon (entrypoint.sh), part of the image, not of a project.
+COPY file-handlers.ts attention-notify.sh /usr/local/lib/exist/
 RUN chmod +x /usr/local/bin/entrypoint.sh
 # A daemon service runs from the folder holding its .decree/ (no DECREE_DIR), or it
 # dies with "not inside a decree project": automation-backup from /work,

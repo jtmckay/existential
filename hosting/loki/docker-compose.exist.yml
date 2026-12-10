@@ -27,7 +27,7 @@ services:
       - ./loki-config.yaml:/etc/loki/local-config.yaml:ro
       # TSDB index (schema v13) + chunks — must be local; NFS locking is unreliable.
       # TODO: no backup yet — add its volume to volume_backup's cron files
-      # (automation/plugins/volume_backup.md; nothing else is needed).
+      # (workspace.example/.decree/plugins/volume_backup.md; nothing else is needed).
       - loki_data:/loki
     command: -config.file=/etc/loki/local-config.yaml
 
@@ -38,7 +38,7 @@ services:
     image: grafana/alloy:v1.22.0
     restart: unless-stopped
     # Tails every container's json-file log (each host ships its own decree
-    # runs: automation/plugins/report_host.md). ~42 MiB idle, ~65 MiB while
+    # runs: workspace.example/.decree/plugins/report_host.md). ~42 MiB idle, ~65 MiB while
     # backfilling a cold positions file.
     deploy:
       resources:

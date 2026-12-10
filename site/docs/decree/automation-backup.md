@@ -24,11 +24,12 @@ separate container from `automation`: nothing here puts what it reads in front o
 docker compose up -d
 ```
 
-Enabling it schedules only the pruning of its finished runs. Everything else it can do is a
-plugin you turn on: `triage`, `workspace_sync`, `notes_pull`, and the backups
-(`./existential.sh plugin on volume_backup db_backup sqlite_backup`, each listing every service
-it knows). Its decree project is the `automation_backup_data` volume: a plugin's crons land in
-`volumes/automation_backup_data/machines/<plugin>/cron/`, where
+Enabling it runs nothing yet. What it does is a plugin you turn on: `triage`,
+`workspace_sync`, `notes_pull`, and the backups (`./existential.sh plugin on volume_backup
+db_backup sqlite_backup`, each listing every service it knows). Its decree project is the
+repo's own `.decree`, beside the [host's daemon](../hosting/host-daemon.md), which leaves these
+plugins to it; it starts running one at its next start (`docker restart automation-backup`). A
+plugin's crons land in `.decree/machines/<plugin>/cron/`, where
 you can change a schedule, or delete a service's line.
 Restore with `./existential.sh run backup-restore`.
 

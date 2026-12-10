@@ -22,7 +22,7 @@ scripts:
     # to `${EXIST_BACKUP_RCLONE_REMOTE}/<tier>/volumes/<volume>/`, prune anything
     # older than the tier's retention window.
     #
-    # Triggered by its own cron files, in volumes/automation_backup_data/machines/volume_backup/cron/, whose params
+    # Triggered by its own cron files, in .decree/machines/volume_backup/cron/ (the repo's own), whose params
     # (TIER, VOLUMES) are this machine's data. To add or remove
     # a volume, edit the cron file's `VOLUMES:` block — nothing else: automation-backup
     # mounts the whole volumes/ dir, so every volume is already reachable.

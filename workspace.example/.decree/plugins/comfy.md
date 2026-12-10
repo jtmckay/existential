@@ -45,7 +45,7 @@ scripts:
     # Generates an image or video via ComfyUI. `type` names a workflow binding in
     # lib/comfy/workflows/ — run with an unknown type to list them. Adding a flow is
     # adding a .json and a .yml there, and declaring any new param in
-    # automation/plugins/comfy.md (decree rejects a param it does not know).
+    # workspace.example/.decree/plugins/comfy.md (decree rejects a param it does not know).
     #
     # The message body is the prompt. For a batch flow (one whose binding declares
     # `items`, e.g. image-qwen-angles) the body is instead a YAML list of
@@ -189,7 +189,7 @@ scripts:
 x-exist-lib:
   comfy/common.sh: |
     #!/usr/bin/env bash
-    # Shared helpers for the comfy plugin's script (automation/plugins/comfy.md).
+    # Shared helpers for the comfy plugin's script (workspace.example/.decree/plugins/comfy.md).
     # Sourced, never run directly.
 
     # Strip YAML frontmatter (--- delimited) and leading blank lines.

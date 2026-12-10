@@ -641,12 +641,12 @@ function main(): number {
     }
   }
 
-  // (15) Plugins: automation/plugins/<name>.md is a decree plugin, with a machine or
-  // lib others need, and existential's own keys are x-exist-*. Nothing in the repo is
-  // on: each project's .decree/plugins/.on is (lib/plugin.sh). What a plugin needs
+  // (15) Plugins: workspace.example/.decree/plugins/<name>.md is a decree plugin, with a machine or
+  // lib others need, and existential's own keys are x-exist-*. It is the catalog: a
+  // plugin is on where `plugin on` copied it (src/utils/plugin.sh). What a plugin needs
   // that is not a plugin (a service, a model, a step for a person) is on the Flows
   // page, whose `plugin on` lines must name every plugin a person turns on.
-  const pluginsDir = path.join(REPO_ROOT, 'automation/plugins');
+  const pluginsDir = path.join(REPO_ROOT, 'workspace.example/.decree/plugins');
   const fmList = (body: string, key: string): string[] => {
     const lines = body.split('\n');
     const start = lines.findIndex(l => new RegExp(`^${key}:\\s*$`).test(l));
@@ -668,14 +668,14 @@ function main(): number {
   }
   // services/automation's containers with a flag of their own (src/services.sh).
   serviceSlugs.add('automation-backup').add('automation-host-api');
-  // The plugin system's (PLUGIN_KERNEL) and what a new project starts with
-  // (PLUGIN_DEFAULTS), both in lib/plugin.sh.
-  const libFile = path.join(REPO_ROOT, 'automation/lib/plugin.sh');
+  // What every project has (plugin_kernel) and what a new workspace starts with
+  // (PLUGIN_DEFAULTS), both in src/utils/plugin.sh.
+  const libFile = path.join(REPO_ROOT, 'src/utils/plugin.sh');
   const libText = fs.existsSync(libFile) ? fs.readFileSync(libFile, 'utf8') : '';
   const shList = (name: string): string[] => (libText.match(new RegExp(`^${name}="([^"]*)"`, 'm'))?.[1] ?? '').trim().split(/\s+/).filter(Boolean);
-  const kernel = shList('PLUGIN_KERNEL');
+  const kernel = [...new Set([...(libText.match(/^plugin_kernel\(\) \{[\s\S]*?^\}/m)?.[0] ?? '').matchAll(/echo "([^"]*)"/g)].flatMap(m => m[1].split(/\s+/)))];
   const defaults = shList('PLUGIN_DEFAULTS');
-  // decree's official plugins are decree_*, which decree adds (lib/plugin.sh):
+  // decree's official plugins are decree_*, which decree adds (src/utils/plugin.sh):
   // a plugin here may need or extend one, and never takes the prefix.
   const official = (n: string) => n.startsWith('decree_');
   // Every plugin a plugin relies on: what it extends, and each need ({need: plugin}: both).
@@ -683,16 +683,16 @@ function main(): number {
     ...(fm.extends ? [String(fm.extends)] : []),
     ...((fm.needs as unknown[] | undefined) ?? []).flatMap(x => typeof x === 'string' ? [x] : Object.entries(x as object).flat().map(String)),
   ];
-  // The decree projects a plugin's `x-exist-project` may name: workspace/.decree,
-  // services/automation-backup and the repo's own .decree.
+  // The decree projects a plugin's `x-exist-project` may name: workspace/.decree, and
+  // the repo's own .decree, run by automation-backup (backup) or the host's daemon (host).
   const PROJECTS = ['automation', 'backup', 'host'];
   const projectsOf = (pl: {fm: Record<string, unknown>}) => ([] as string[]).concat((pl.fm['x-exist-project'] as string | string[] | undefined) ?? []);
   type Plugin = {where: string; raw: string; fm: Record<string, unknown>};
   const plugins = new Map<string, Plugin>();
-  if (fs.existsSync(path.join(pluginsDir, 'flows'))) errors.push('automation/plugins/flows/: a flow is a docs page now (site/docs/flows/), and lib is a plugin');
+  if (fs.existsSync(path.join(pluginsDir, 'flows'))) errors.push('workspace.example/.decree/plugins/flows/: a flow is a docs page now (site/docs/flows/), and lib is a plugin');
   for (const f of (fs.existsSync(pluginsDir) ? fs.readdirSync(pluginsDir) : []).filter(x => x.endsWith('.md'))) {
     const n = f.replace(/\.md$/, '');
-    const where = `automation/plugins/${f}`;
+    const where = `workspace.example/.decree/plugins/${f}`;
     const m = fs.readFileSync(path.join(pluginsDir, f), 'utf8').match(/^---\n([\s\S]*?)\n---/);
     if (!m) { errors.push(`${where}: no frontmatter fence`); continue; }
     const fm = (yaml.load(m[1]) as Record<string, unknown> | null) ?? {};
@@ -751,8 +751,9 @@ function main(): number {
       }
     }
   }
-  for (const [list, names] of [['PLUGIN_KERNEL', kernel], ['PLUGIN_DEFAULTS', defaults]] as const) {
-    for (const n of names) if (!plugins.has(n) && !official(n)) errors.push(`automation/lib/plugin.sh: ${list} names ${n}, which is no plugin`);
+  if (libText && !kernel.length) errors.push('src/utils/plugin.sh: no plugin_kernel() names a plugin');
+  for (const [list, names] of [['plugin_kernel', kernel], ['PLUGIN_DEFAULTS', defaults]] as const) {
+    for (const n of names) if (!plugins.has(n) && !official(n)) errors.push(`src/utils/plugin.sh: ${list} names ${n}, which is no plugin`);
   }
   // Every `plugin on|off` and `service on|off` the docs and README tell a person to
   // run names what there is (a made-up one is written `<name>`); and every plugin a
@@ -767,7 +768,7 @@ function main(): number {
     const text = fs.readFileSync(f, 'utf8');
     const rel = path.relative(REPO_ROOT, f);
     for (const n of onLines(text, 'plugin')) {
-      if (!plugins.has(n)) errors.push(`${rel}: \`plugin on ${n}\` — no plugin ${n} in automation/plugins/`);
+      if (!plugins.has(n)) errors.push(`${rel}: \`plugin on ${n}\` — no plugin ${n} in workspace.example/.decree/plugins/`);
       if (f.startsWith(docsDir)) turnedOn.add(n);
     }
     for (const s of onLines(text, 'service')) if (!serviceSlugs.has(s)) errors.push(`${rel}: \`service on ${s}\` — no service folder ${s}`);

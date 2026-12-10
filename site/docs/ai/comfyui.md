@@ -73,7 +73,7 @@ The `/prompt` body is a workflow exported from the ComfyUI UI as JSON, wrapped i
 Turn it on with `./existential.sh service on comfyui` and `./existential.sh plugin on comfy`.
 ComfyUI ships with no models: each workflow names the files it needs and where they go.
 
-The scripts are the comfy plugin's (`automation/plugins/comfy.md`). They call ComfyUI's HTTP API using `curl`. The pattern is: POST a workflow, poll `/history` until the job finishes, then retrieve the output filename.
+The scripts are the comfy plugin's (`workspace.example/.decree/plugins/comfy.md`). They call ComfyUI's HTTP API using `curl`. The pattern is: POST a workflow, poll `/history` until the job finishes, then retrieve the output filename.
 
 ### The machine that ships
 
@@ -94,7 +94,7 @@ workflow in `comfy/workflows/`, which the comfy [plugin](../plugins/index.md) in
 Each workflow JSON carries the HuggingFace URL for every model it loads, so the download list is the file itself. The shipped graphs have their prompts blanked to `prompt text` — you always supply your own, so there is nothing to inherit.
 
 There is a ready-made message per workflow under `examples:` in the comfyui flow,
-`automation/plugins/comfy.md` (`x-exist-examples`). Copy one into a file and edit it:
+`workspace.example/.decree/plugins/comfy.md` (`x-exist-examples`). Copy one into a file and edit it:
 
 ```bash
 # the comfy-image-text example, saved as comfy-image-text.md
@@ -259,7 +259,7 @@ plugin export comfy` to keep them in the plugin. No shell is written:
 3. Write `workflows/<type>.yml` beside it, naming each parameter you want to control and the node
    and input it writes to. Copy the closest existing binding — `video-ltx-text.yml` for a plain
    flow, `image-qwen-angles.yml` for a batch one. A parameter no existing binding uses also
-   needs a line in the comfy plugin's `chart.data:` (`automation/plugins/comfy.md`), or decree rejects messages that
+   needs a line in the comfy plugin's `chart.data:` (`workspace.example/.decree/plugins/comfy.md`), or decree rejects messages that
    set it.
 4. `./existential.sh test unit` — `test-comfy-workflows.sh` checks every binding against its
    graph.

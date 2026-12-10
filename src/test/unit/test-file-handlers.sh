@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-file-handlers.sh — automation/lib/file-handlers.ts starts a handler's
+# test-file-handlers.sh — services/automation/file-handlers.ts starts a handler's
 # machine once a matching workspace file has been quiet, with `path` and
 # `change`; a delete fires at once; .gitignore'd paths, .git/ and files no
 # handler matches start nothing; an edit to handlers.yml applies without a restart.
@@ -12,7 +12,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 [[ -f "${REPO_DIR}/.env.exist.shared" ]] || REPO_DIR="/repo"
-WATCHER="${REPO_DIR}/automation/lib/file-handlers.ts"
+WATCHER="${REPO_DIR}/services/automation/file-handlers.ts"
 
 PASS=0; FAIL=0; FAIL_NAMES=()
 _ok()   { printf '  PASS  %s\n' "$1"; PASS=$((PASS + 1)); }
@@ -119,8 +119,17 @@ echo b2 > "$WS/notes/b.md"
 sleep 2
 check "a second change to a known file is change=modified" "[[ \$(runs notes/b.md modified) == 1 ]]"
 
+# An installed plugin's x-exist-handlers are handlers too, for its machine, while it is there.
+mkdir -p "$WS/.decree/plugins" "$WS/plugged"
+printf -- '---\nname: on_file\nx-exist-handlers:\n  - match: "plugged/*.txt"\n    quiet: 1\n---\n' > "$WS/.decree/plugins/on_file.md"
+sleep 1; echo a > "$WS/plugged/a.txt"; sleep 3
+check "an installed plugin's handler starts its machine" "[[ \$(runs plugged/a.txt created) == 1 ]]"
+rm "$WS/.decree/plugins/on_file.md"
+sleep 1; echo b > "$WS/plugged/b.txt"; sleep 3
+check "...and stops when the plugin is gone" "[[ \$(runs plugged/b.txt) == 0 ]]"
+
 # Claude in the workspace is told how to write one (the skill plugin's existential skill, beside decree's).
-NOTES="${REPO_DIR}/automation/plugins/skill.md"
+NOTES="${REPO_DIR}/workspace.example/.decree/plugins/skill.md"
 check "the skill notes describe handlers.yml" "grep -qF 'handlers.yml' '$NOTES' && grep -qF 'keeps a folder out of every handler' '$NOTES'"
 check "the notes are a skill of their own" "grep -qx '  existential: |' '$NOTES'"
 check "the automation container starts the watcher" "grep -qx '      - FILE_HANDLERS=1' '${REPO_DIR}/services/automation/docker-compose.exist.yml'"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-attention-notify.sh — automation/lib/attention-notify.sh sends one ntfy
+# test-attention-notify.sh — services/automation/attention-notify.sh sends one ntfy
 # message per run that needs you (failed, or waiting on a person with no timeout), naming the
 # machine and the command that continues it; a later pass sends nothing new; a
 # failed `notify` run is never reported, so a broken ntfy cannot loop; a
@@ -12,7 +12,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 [[ -f "${REPO_DIR}/.env.exist.shared" ]] || REPO_DIR="/repo"
-NOTIFIER="${REPO_DIR}/automation/lib/attention-notify.sh"
+NOTIFIER="${REPO_DIR}/services/automation/attention-notify.sh"
 
 PASS=0; FAIL=0; FAIL_NAMES=()
 _ok()   { printf '  PASS  %s\n' "$1"; PASS=$((PASS + 1)); }
@@ -27,8 +27,8 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 P="${TMP}/project"
 mkdir -p "$P"/.decree/machines/{boom,ask,poll}/scripts "$TMP/bin"
-# notify, as the stack installs it (lib/plugin.sh).
-( source "${REPO_DIR}/automation/lib/plugin.sh"; plugin_unpack notify "$P" ) >/dev/null
+# notify, as the stack installs it (src/utils/plugin.sh).
+( source "${REPO_DIR}/src/utils/plugin.sh"; plugin_unpack notify "$P" ) >/dev/null
 cat > "$P/.decree/machines/boom/machine.yml" << 'EOF'
 name: boom
 description: Exits 1.
@@ -127,7 +127,7 @@ check "a failed notify run is never reported" "[[ \$(ls '$P/.decree/runs' | wc -
 
 # On in a fresh install: the automation container starts it, nothing to configure.
 check "the automation container starts it" "grep -qx '      - ATTENTION_NOTIFY=1' '${REPO_DIR}/services/automation/docker-compose.exist.yml'"
-check "the entrypoint runs it beside the daemon" "grep -qF 'bash .decree/lib/attention-notify.sh' '${REPO_DIR}/services/automation/entrypoint.sh'"
+check "the entrypoint runs it beside the daemon" "grep -qF 'bash /usr/local/lib/exist/attention-notify.sh' '${REPO_DIR}/services/automation/entrypoint.sh'"
 
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
 

@@ -10,7 +10,7 @@ What runs your automations, and how to write one. What they do for a person:
 [Over HTTP](./http.md) is the contract for reaching the stack from outside.
 :::
 
-Every machine the stack ships is a plugin: one file in `automation/plugins/<name>.md` holding
+Every machine the stack ships is a plugin: one file in `workspace.example/.decree/plugins/<name>.md` holding
 the machine, its scripts, the API endpoints that start it and, if it has one, its schedule.
 It is a [decree plugin file](https://github.com/jtmckay/decree/blob/main/docs/reference/plugins.md),
 which `decree install` installs, with this stack's own keys beside decree's, each `x-exist-…`.
@@ -65,23 +65,27 @@ never edited in place; a plugin that extends one keeps your changes through ever
 
 ## Which ones you have
 
-Every plugin is in that one folder, and its `x-exist-project` says which decree project runs it:
+Every plugin the repo ships is in one folder, the catalog, `workspace.example/.decree/plugins/`,
+and its `x-exist-project` says where it is copied when you turn it on:
 
-| `x-exist-project` | Where it is installed | What it runs |
-|---|---|---|
-| `automation` | `workspace/.decree` | everything that reasons, routes or calls a service |
-| `backup` | `volumes/automation_backup_data/` | backups, triage, workspace sync |
-| `host` | the repo's own `.decree` | what runs on the host itself, in [the host daemon](../hosting/host-daemon.md): [updates](../hosting/updates.md) |
+| `x-exist-project` | Where it is copied | What runs it | What it runs |
+|---|---|---|---|
+| `automation` | `workspace/.decree` | the `automation` container | everything that reasons, routes or calls a service |
+| `backup` | the repo's own `.decree` | [automation-backup](../decree/automation-backup.md) | backups, triage, workspace sync |
+| `host` | the repo's own `.decree` | [the host daemon](../hosting/host-daemon.md) | what runs on the host itself: [updates](../hosting/updates.md) |
 
-None of them is on until you say so. What is on is each project's own list,
-`.decree/plugins/.on`: the plugins you turned on there. Each project's `.decree/plugins/` gets
-those, and whatever they need, at this checkout's version on every `./existential.sh`, and
-`decree install` installs them; a repo plugin nothing on needs any more is removed. A project
-never gets a plugin that is not tagged for it, and nothing the `automation` daemon runs, or a
-model it calls, can write `backup`'s or the host's list. The installed copies (`plugins/`,
-`machines/`, `lib/` in each project) are never committed; the plugin's file in the repo is the
-one place it lives. A new install's `automation` list starts with `note_watch`, `reconcile`,
-`service_health`, `pi`, `file_advise` and `you_were_here`.
+None of them is on until you say so: `./existential.sh plugin on <name>` copies it, and
+whatever it needs, into its project's `.decree/plugins/`, `decree install`s it, and prints each
+file it wrote. A plugin is on because its file is there; `plugin off` takes it away. A new
+workspace starts with `note_watch`, `reconcile`, `service_health`, `pi`, `file_advise` and
+`you_were_here`.
+
+**Nothing changes a plugin you have unless you ask.** `./existential.sh` and `git pull` never
+do, so a schedule or a script you edited stays yours. When the repo has a newer copy,
+`./existential.sh plugin update` shows each difference and replaces the plugin only when you
+say yes (decree keeps the old one in `.decree/archive/`). A project never gets a plugin that is
+not tagged for it, and nothing the `automation` daemon runs, or a model it calls, can write the
+repo's `.decree`. The installed copies are never committed.
 
 A plugin with no machine is lib other plugins need: code they use (`model`, `pi`, `agent`,
 `firecrawl`, `rss`, `fleet`). Every
@@ -117,7 +121,7 @@ code-server) until it works, then write it back (`decree export`) and commit. A 
 runs is exported from there, never from the workspace:
 
 ```bash
-./existential.sh plugin export newsletter   # → automation/plugins/newsletter.md
+./existential.sh plugin export newsletter   # → workspace.example/.decree/plugins/newsletter.md
 ```
 
 Every install that has it on gets the new version on its next pull. A copy someone edited in

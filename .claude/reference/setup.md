@@ -77,16 +77,16 @@ worker's run ends with `_worker_summary`: controller, alloy, daemon, boot, last 
 Core as it ships, `admin` and a generated password. `_report_login` prints the login once and
 `_report_model` says every run that there is no model until `EXIST_MODEL_URL` is set. Later,
 `run fleet controller` and `run fleet join <controller>` do either by hand. With every
-`EXIST_IS_*` false, `_build` stops at "nothing is on yet". A worker is any host whose host project has `report_host` on
-(`.decree/plugins/.on`, `_is_worker`), and the controller is the worker with no `EXIST_CONTROLLER` (`_is_controller`).
+`EXIST_IS_*` false, `_build` stops at "nothing is on yet". A worker is any host whose repo `.decree` has `report_host` on
+(`.decree/plugins/report_host.md`, `_is_worker`), and the controller is the worker with no `EXIST_CONTROLLER` (`_is_controller`).
 A host with neither docker nor podman (`adhoc_find_runtime` fails), and
 one that is already a worker with no service on (`_worker_only`) all skip adhoc altogether, on
 the bare run and `plugin` alike (a tool missing is named, never a reason to build):
 `_worker_without_engine` checks decree, yq, curl and tmux (`_worker_needs`, each missing one
 printed with `_install_steps`), writes `.env.shared` as every `EXIST_IS_*=false` plus
-`EXIST_CONTROLLER` (a later run with an engine appends the rest of the keys, rendered), puts
-`report_host` in the host project's list, and runs `_build`, whose `_host_plugins` runs `src/plugins.sh sync host` on the
-host when `DOCKER_CMD` is unset. So that sync, and the plugin library it sources, is host code:
+`EXIST_CONTROLLER` (a later run with an engine appends the rest of the keys, rendered), runs
+`src/plugins.sh on report_host` on the host while `EXIST_HOST_ROLE=worker` and it is not on,
+and runs `_build`. So `plugin`, and the plugin library it sources, is host code:
 bash 3.2 and BSD tools, covered by `test host` when yq and decree are installed. **Everything between hosts and the controller is HTTPS through the controller's Caddy**, on
 any network: `EXIST_CONTROLLER` is the controller's domain (its `EXIST_DOMAIN`, never an
 address, which `report_host`, `fleet join` and `_worker_summary` refuse), and every address is
@@ -98,7 +98,7 @@ and passes only Loki's push, query_range, labels and buildinfo (`/ready` open), 
 fleet secret (a header from a file or stdin, never argv), since offers in that Loki decide where
 hosts send calls and the secret. Loki has no login and stays on loopback (`LOKI_BIND`
 `127.0.0.1`), where the controller's own `report_host` and `peers` reach it. A plugin with
-`x-exist-project: host` (`report_host`, `pull_existential`) is on in the host project's own list and installed into the repo's `.decree`; `_host_plugins` leaves that project alone until its list names something. `EXIST_EMAIL` is asked by `_ask_if_needed` before the first enabled service that uses it
+`x-exist-project: host` (`report_host`, `pull_existential`) is copied into the repo's `.decree` when turned on; `_host_plugins` says nothing of the host's daemon until one is there. `EXIST_EMAIL` is asked by `_ask_if_needed` before the first enabled service that uses it
 renders; Core uses none.
 
 Core reserves no GPU, so the hardware questions wait. After rendering, a bare run or `service`
@@ -116,14 +116,14 @@ takes a model name instead of a number (`custom:<tag>`) — see `.claude/referen
 
 ## Plugins
 
-Nothing in `automation/plugins/` is on. What a decree project has on is its own
-`.decree/plugins/.on` (the workspace's, `volumes/automation_backup_data/plugins/.on`, the repo's
-`.decree/plugins/.on`), seeded with `PLUGIN_DEFAULTS` the first time (`plugin_seed`).
-`./existential.sh plugin on|off <name>` (`src/plugins.sh`) edits the list of each project the
-plugin's `x-exist-project` names, skipping backup while automation-backup is off, and syncs each
-at once (`plugin_sync`, `automation/lib/plugin.sh`): what is listed and all it needs is written
-into `.decree/plugins/`, a repo plugin nothing listed needs is removed, and `decree install`
-installs it. `plugin` runs in adhoc, or on the host with the host's yq and decree where there
+Nothing in the catalog (`workspace.example/.decree/plugins/`) is on. A plugin is on in a
+project when its file is in that project's `.decree/plugins/` (the workspace's, or the repo's
+own, which `backup` and `host` share); a new workspace gets `PLUGIN_DEFAULTS` once (`plugin
+seed`). `./existential.sh plugin on|off <name>` (`src/plugins.sh`, `src/utils/plugin.sh`)
+copies it and all it needs into, or takes it out of, each project its `x-exist-project` names,
+and `decree install`s; `plugin update` is the only thing that ever replaces an installed one.
+No `./existential.sh` run changes a plugin (one-time `_migrate_plugins` aside, which moved the
+old backup project into the repo's `.decree` and restarts the host's daemon on its new unit). `plugin` runs in adhoc, or on the host with the host's yq and decree where there
 is no engine or the host is a worker only. It exits 3 for "nothing changed" (`list`).
 `service [list|on|off]` (`src/services.sh`) turns one service's `EXIST_IS_*` flag on or off,
 skips one the GPU answer forbids (`vendor_forbids_service`), and rebuilds; it exits 3 the same way.

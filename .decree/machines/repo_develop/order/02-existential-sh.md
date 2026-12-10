@@ -11,8 +11,8 @@ number of times, never need sudo, and leave the stack starting with the computer
 ## Outcome
 
 - **The bare run** renders every enabled service, runs each `exist.initial.sh`, generates the
-  compose file and `.env`, installs each decree project's plugins at this checkout's version,
-  and pulls and builds every enabled image (the decree image when its build context changed)
+  compose file and `.env`, installs a new workspace's default plugins once (and never changes
+  an installed plugin), and pulls and builds every enabled image (the decree image when its build context changed)
   without touching running containers. `git pull && ./existential.sh` is the upgrade.
 - **Actions**, each with one path: `service [list|on|off]` (a picker, or by name; sets the
   flag and rebuilds through the same sequence as the bare run), `plugin

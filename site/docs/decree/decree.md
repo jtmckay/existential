@@ -40,8 +40,8 @@ echo | docker exec -i automation decree emit --machine <name>   # run one by han
 ```
 
 Every machine and chain an install has is drawn in `workspace/.decree/system.md`, and each
-machine in its own `machines/<name>/graph.md` (and the same in `volumes/automation_backup_data/`),
-redrawn whenever `./existential.sh` installs a change. Which machines those
+machine in its own `machines/<name>/graph.md` (and the same in the repo's own `.decree/`),
+redrawn whenever a plugin is installed. Which machines those
 are is up to you: see [Plugins](../plugins/index.md).
 
 ## Claude for machines

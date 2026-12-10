@@ -18,7 +18,7 @@
 //
 // Everything else takes the fleet secret as its key. It reads nothing of the host's, and
 // nothing the workspace can change: the fleet lib is the repo's own plugin file
-// (automation/plugins/fleet.md, read-only), and the offers are this host's Loki.
+// (workspace.example/.decree/plugins/fleet.md, read-only), and the offers are this host's Loki.
 import http from 'node:http';
 import https from 'node:https';
 import { readFileSync } from 'node:fs';

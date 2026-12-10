@@ -10,7 +10,7 @@
 # @types/js-yaml and the runtime deps the sources import.
 #
 # WHY THE SYMLINK: the deps live at /opt/decree/node_modules, which is not on
-# the resolution path for a file at /repo/automation/lib/x.ts — node walks up
+# the resolution path for a file at /repo/services/automation/x.ts — node walks up
 # from the importing file, checking /repo/**/node_modules and then /node_modules.
 # The container runs unprivileged (adhoc.sh passes --user), so it cannot write /
 # ; the link goes at /repo/node_modules instead, which IS on that path. It is
@@ -43,8 +43,8 @@ _tsc_in_container() {
         # Plugins' TypeScript, where the stack installs it, under an include root
         # and out of a dot-folder (tsc's globs skip those).
         rm -rf ${_PLUGINS_TS}; mkdir -p ${_PLUGINS_TS}
-        ( . automation/lib/plugin.sh
-          plugin_unpack \$(cd automation/plugins && ls *.md | sed 's/\\.md\$//') ${_PLUGINS_TS} ) >/dev/null
+        ( REPO_DIR=/repo; . src/utils/plugin.sh
+          plugin_unpack \$(cd workspace.example/.decree/plugins && ls *.md | sed 's/\\.md\$//') ${_PLUGINS_TS} ) >/dev/null
         mv ${_PLUGINS_TS}/.decree ${_PLUGINS_TS}/decree
         /opt/decree/node_modules/.bin/tsc --noEmit -p tsconfig.json 2>&1 || true
         rm -rf ${_PLUGINS_TS}
@@ -64,7 +64,7 @@ if ! adhoc_find_runtime; then
 fi
 
 _canary_src='src/typecheck-canary.ts'
-_PLUGINS_TS=automation/typecheck-plugins
+_PLUGINS_TS=src/typecheck-plugins
 # Refuse to clobber a real node_modules: if one exists and is a directory, this
 # is a developer machine that ran npm install and resolution already works.
 _made_link=false
@@ -100,7 +100,7 @@ OURS="$(printf '%s\n' "$OUT" \
 _count="$(git -C "$REPO" ls-files '*.ts' 2>/dev/null \
     | grep -E '^(src|automation|ai)/' | wc -l)"
 
-_count=$(( _count + $(cat "${REPO}"/automation/plugins/*.md | grep -cE '^  [A-Za-z0-9_./-]+\.ts: [|]') ))
+_count=$(( _count + $(cat "${REPO}"/workspace.example/.decree/plugins/*.md | grep -cE '^  [A-Za-z0-9_./-]+\.ts: [|]') ))
 if [ -z "$OURS" ]; then
     echo "  PASS  typecheck-ts (${_count} files with the plugins', tsc --noEmit, strict)"
 else

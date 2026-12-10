@@ -60,17 +60,11 @@
 **/dashy-conf.yml
 
 # Decree
-# automation/ is what the repo ships into workspace/.decree (the `automation`
-# daemon's project); automation-backup's project is volumes/automation_backup_data/.
 services/automation/decree.env
-automation/store/
 services/automation/secrets/*
-automation/data/*
-automation/emails/
-automation/inbox/*
-automation/processed.md
-# A decree 0.4 leftover exist.initial.sh cannot always remove: the old outbox/ mount point.
-automation/outbox/
+# What an install kept in the old top-level automation/ (store, inbox, outbox...),
+# from before December 2026: delete with _migrate_plugins.
+/automation/
 # What an install had in the old folders until its first ./existential.sh after the
 # pull moves it (_migrate_automation_folder): delete with that.
 services/automation-backup/
@@ -98,10 +92,6 @@ hosting/fleet-api/
 # Playwright MCP scratch output (screenshots, traces)
 **/.playwright-mcp/
 node_modules/
-/automation/playwright/test-results/
-/automation/playwright/playwright-report/
-/automation/playwright/blob-report/
-/automation/playwright/playwright/.cache/
 
 # Portainer
 **/portainer/portainer_password*
@@ -137,4 +127,4 @@ Thumbs.db
 # e2e evidence — one directory per run, copied out of the clone before teardown
 /e2e-out/
 
-automation/typecheck-plugins/
+src/typecheck-plugins/

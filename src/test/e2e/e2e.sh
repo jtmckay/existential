@@ -139,7 +139,7 @@ E2E_DAEMONS="automation automation-backup"
 _daemon_dir() {
     case "$1" in
         automation)        echo "$2/workspace/.decree" ;;
-        automation-backup) echo "$2/volumes/automation_backup_data" ;;
+        automation-backup) echo "$2/.decree" ;;
     esac
 }
 
@@ -183,11 +183,11 @@ applicable_checks() {
 #
 # The check itself is dropped in later, by drop_checks, once the stack is up —
 # it is a message, not an order file. It is COPIED from checks/ rather than
-# shipped in automation/plugins/, which is what a user's install installs: test code has
+# shipped in workspace.example/.decree/plugins/, which is what a user's install installs: test code has
 # no business in the product tree.
 stage_checks() {
     local work="$1" md m st project="$1/workspace/.decree"
-    [ -d "$work/automation/plugins" ] || { log "  (no decree in this unit — no checks to stage)"; return 0; }
+    [ -d "$work/workspace.example/.decree/plugins" ] || { log "  (no decree in this unit — no checks to stage)"; return 0; }
     mkdir -p "$project/machines"
 
     while IFS= read -r md; do
@@ -425,7 +425,7 @@ run_unit() {
     #     does on a schedule is triage's job on the real stack, continuously —
     #     which is exactly why e2e stopped running a per-service tier at all.
     rm -f "$(_daemon_dir automation "$WORK")/machines/"*/cron/*.md \
-          "$WORK/volumes/automation_backup_data/machines/"*/cron/*.md
+          "$WORK/.decree/machines/"*/cron/*.md
 
     # 7. $WORK is passed as the host-side repo root so the generated bind-mount
     #    paths resolve on the host, not inside adhoc.

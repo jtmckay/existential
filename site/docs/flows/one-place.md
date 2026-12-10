@@ -53,7 +53,7 @@ Then list your feeds, one RSS or Atom URL per line, in
   through a sync.
 - **Kept somewhere else:** `./existential.sh plugin on notes_pull` pulls it in every 15 minutes
   over SSH. It runs in [automation-backup](../decree/automation-backup.md): set `NOTES_PULL_SOURCE`
-  (`user@nas:/path/to/vault/`) in `volumes/automation_backup_data/machines/notes_pull/cron/notes-pull.md`
+  (`user@nas:/path/to/vault/`) in `.decree/machines/notes_pull/cron/notes-pull.md`
   and put an SSH key at `services/automation/secrets/notes-pull/id_ed25519`. Until then each run fails and
   says so.
 

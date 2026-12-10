@@ -150,7 +150,7 @@ order:
     actual Collabora container. And sets `wopi_callback_url` to `http://nextcloud`, so
     Collabora fetches files over the `exist` network, where that allowlist lets
     it in, rather than through the public URL. See
-    automation/plugins/nextcloud_richdocuments.md for the exact upstream
+    workspace.example/.decree/plugins/nextcloud_richdocuments.md for the exact upstream
     behaviour this was verified against.
 
     COLLABORA_URL and the Nextcloud admin credentials come from the decree

@@ -42,8 +42,8 @@ assert_lacks() { if [[ "$2" != *"$3"* ]]; then _ok "$1"; else _fail "$1" "found:
 section() { awk -v h="## $2" '$0 == h {f=1; next} f && /^## /{exit} f' "$1"; }
 
 TMP="$(mktemp -d)"
-# The plugin under test, unpacked as the stack installs it (lib/plugin.sh).
-( source "${REPO_DIR}/automation/lib/plugin.sh"; plugin_unpack look_back "${TMP}/unpacked" ) >/dev/null
+# The plugin under test, unpacked as the stack installs it (src/utils/plugin.sh).
+( source "${REPO_DIR}/src/utils/plugin.sh"; plugin_unpack look_back "${TMP}/unpacked" ) >/dev/null
 STUB_PID=""
 trap '[ -n "$STUB_PID" ] && kill "$STUB_PID" 2>/dev/null; rm -rf "$TMP"' EXIT
 
@@ -224,8 +224,8 @@ assert_eq "no day note was rewritten" "$SUMS" "$(cd "$A" && find . -name '20*-*-
 assert_eq "a bad date fails the run" "1" "$(run_lb 2026-10-02T09:00:00Z from=2026-13-01)"
 
 # ── wiring ────────────────────────────────────────────────────────────────────
-# look_back's crons, as it ships them (automation/plugins/look_back.md).
-cron() { k="$1" yq --front-matter=extract -r '.cron[strenv(k)]' "${REPO_DIR}/automation/plugins/look_back.md" | awk -v k="$2:" '$1 == k {print $2; exit}'; }
+# look_back's crons, as it ships them (workspace.example/.decree/plugins/look_back.md).
+cron() { k="$1" yq --front-matter=extract -r '.cron[strenv(k)]' "${REPO_DIR}/workspace.example/.decree/plugins/look_back.md" | awk -v k="$2:" '$1 == k {print $2; exit}'; }
 assert_eq "the weekly cron runs this machine" "look_back" "$(cron look-back-weekly.md machine)"
 assert_eq "...for the week" "week" "$(cron look-back-weekly.md period)"
 assert_eq "the monthly cron runs this machine" "look_back" "$(cron look-back-monthly.md machine)"

@@ -21,8 +21,8 @@ file_present "first note present" /repo/workspace/notes/my-first-note.md
 file_present "decree skill for claude present" /repo/workspace/.claude/skills/decree/SKILL.md
 
 if [[ "${EXIST_IS_SERVICES_AUTOMATION_BACKUP:-false}" == true ]]; then
-    file_present "automation-backup inbox present" /repo/volumes/automation_backup_data/inbox
-    file_present "automation-backup plugins installed" /repo/volumes/automation_backup_data/machines/notify/machine.yml
+    # Its project is the repo's own .decree; nothing in it runs until a backup plugin is on.
+    file_present "automation-backup inbox present" /repo/.decree/inbox
 fi
 
 # ── 2. The automation API (automation-api) ─────────────────────────────────

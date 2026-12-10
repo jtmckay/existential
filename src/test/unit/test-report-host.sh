@@ -36,7 +36,7 @@ mkdir -p "${W}/machines/notify" "${W}/machines/look_back" "${W}/runs/r1" "${W}/r
 touch "${W}/machines/notify/machine.yml" "${W}/machines/look_back/machine.yml"
 printf '{"type":"transition","machine":"notify"}\n{"type":"run_finished","machine":"notify","state":"done","duration_ms":12}\n' > "${W}/runs/r1/events.jsonl"
 printf '{"type":"transition","machine":"look_back"}\n' > "${W}/runs/r2/events.jsonl"
-( source "${REPO_DIR}/automation/lib/plugin.sh"
+( source "${REPO_DIR}/src/utils/plugin.sh"
   plugin_unpack report_host "${I}" ) >/dev/null
 printf 'EXIST_CONTROLLER=ctl.example\nEXIST_FLEET_SECRET=s3cret\n' > "${I}/.env.shared"
 
@@ -79,7 +79,7 @@ cat > "${TMP}/bin/podman" <<'STUB'
 exit 0
 STUB
 cp "${TMP}/bin/podman" "${TMP}/bin/docker"; chmod +x "${TMP}/bin/podman" "${TMP}/bin/docker"
-# What plugin sync wrote: one plugin in the automation project (the host's own is unpacked above).
+# What plugin on wrote: one plugin in the automation project (the host's own is unpacked above).
 mkdir -p "${W}/plugins"
 touch "${W}/plugins/look_back.md"
 # An active cron, as a plugin installs it.

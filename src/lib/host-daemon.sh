@@ -4,6 +4,8 @@
 #                                                or a LaunchAgent (macOS), plus linger on Linux
 #   ./existential.sh run host-daemon status      is it running, does it start at boot, what it last did
 #   ./existential.sh run host-daemon uninstall   stop starting it at boot (the running daemon stays)
+#   bash src/lib/host-daemon.sh run              the daemon itself, what the tmux session runs
+#   bash src/lib/host-daemon.sh machines         the plugins it runs (not decree's, not backup's)
 # The daemon is a tmux session, existential-host (tmux attach -t existential-host to watch it);
 # what starts it at boot only starts that session, and leaves one that already runs alone.
 # Runs on the host, a Mac included: bash 3.2, BSD tools. Running install twice changes nothing.
@@ -37,9 +39,43 @@ needs() {
     return "$miss"
 }
 
+# A plugin automation-backup runs, from the same project: tagged backup. A plain awk
+# over the installed plugin's frontmatter: a host may have no yq.
+backup_tagged() {  # <plugin file>
+    awk 'NR > 1 && /^---$/ {exit} /^x-exist-project:/ {t=1; if (/backup/) b=1; next} t && /^  - / {if (/backup/) b=1; next} {t=0} END {exit !b}' "$1"
+}
+
+# The installed machines this daemon runs, decree's own included (machines lists them).
+host_machines() {
+    local f n
+    for f in "${REPO_DIR}"/.decree/plugins/*.md; do
+        [ -f "$f" ] || continue
+        n="$(basename "$f" .md)"
+        [ -f "${REPO_DIR}/.decree/machines/${n}/machine.yml" ] && ! backup_tagged "$f" && echo "$n"
+    done
+    return 0
+}
+
+# The daemon. automation-backup runs the plugins tagged backup in this same project
+# (and decree's prune, while it is on), so this one runs everything but those.
+cmd_run() {
+    cd "$REPO_DIR"
+    local skip="" f n
+    for f in .decree/plugins/*.md; do
+        [ -f "$f" ] || continue
+        n="$(basename "$f" .md)"
+        [ -f ".decree/machines/${n}/machine.yml" ] && backup_tagged "$f" && skip="${skip:+${skip},}${n}"
+    done
+    if grep -qx 'EXIST_IS_SERVICES_AUTOMATION_BACKUP=true' .env.shared 2>/dev/null && [ -f .decree/machines/decree_prune/machine.yml ]; then
+        skip="${skip:+${skip},}decree_prune"
+    fi
+    if [ -n "$skip" ]; then exec decree daemon --exclude-machine "$skip"; fi
+    exec decree daemon
+}
+
 start_now() {
     if running; then ok "running now (tmux attach -t ${SESSION})"; return 0; fi
-    tmux new -d -s "$SESSION" -c "$REPO_DIR" "exec decree daemon"
+    tmux new -d -s "$SESSION" -c "$REPO_DIR" "exec bash src/lib/host-daemon.sh run"
     ok "started now (tmux attach -t ${SESSION})"
 }
 
@@ -61,7 +97,7 @@ RemainAfterExit=yes
 KillMode=process
 WorkingDirectory=${REPO_DIR}
 Environment=PATH=$(path_line)
-ExecStart=/bin/sh -c '${tmux_bin} has-session -t =${SESSION} 2>/dev/null || exec ${tmux_bin} new -d -s ${SESSION} "exec decree daemon"'
+ExecStart=/bin/sh -c '${tmux_bin} has-session -t =${SESSION} 2>/dev/null || exec ${tmux_bin} new -d -s ${SESSION} "exec bash src/lib/host-daemon.sh run"'
 ExecStop=${tmux_bin} kill-session -t ${SESSION}
 
 [Install]
@@ -100,7 +136,7 @@ install_launchd() {
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>$(path_line)</string></dict>
   <key>ProgramArguments</key><array>
     <string>/bin/sh</string><string>-c</string>
-    <string>tmux has-session -t =${SESSION} 2&gt;/dev/null || tmux new -d -s ${SESSION} "exec decree daemon"</string>
+    <string>tmux has-session -t =${SESSION} 2&gt;/dev/null || tmux new -d -s ${SESSION} "exec bash src/lib/host-daemon.sh run"</string>
   </array>
   <key>RunAtLoad</key><true/>
 </dict></plist>
@@ -119,7 +155,7 @@ cmd_install() {
         install_launchd
     else
         note "no systemd user session or launchd here: it runs now, and you start it at boot yourself"
-        echo "     with: cd ${REPO_DIR} && tmux new -d -s ${SESSION} \"exec decree daemon\""
+        echo "     with: cd ${REPO_DIR} && tmux new -d -s ${SESSION} \"exec bash src/lib/host-daemon.sh run\""
     fi
     start_now
 }
@@ -156,5 +192,7 @@ case "${1:-status}" in
     install)   cmd_install ;;
     status)    cmd_status ;;
     uninstall) cmd_uninstall ;;
+    run)       cmd_run ;;
+    machines)  host_machines | grep -v '^decree_' || true ;;
     *) echo "usage: ./existential.sh run host-daemon [install|status|uninstall]" >&2; exit 2 ;;
 esac

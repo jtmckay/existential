@@ -8,127 +8,126 @@ only what existential adds on top. Every daemon runs decree **0.6.3**, pinned in
 read too. The two APIs, automation-api and automation-host-api, are decree-go 0.6.3, which
 queues through the daemon's socket, so a daemon it fronts runs 0.6.3 or newer.
 
-## One place, three projects
+## The catalog, two projects
 
-**Every machine, script, lib file, cron file and order file the repo ships is in
-`automation/plugins/`**, and nowhere else. Each is a decree plugin file. A plugin's
-`x-exist-project` says which decree project runs it (one name or a block list). None of it is
-on: what is on is each project's own list, `.decree/plugins/.on`. A project's
-`.decree/plugins/` is written from these by the sync, and `decree install` installs them into `.decree/machines/<name>/`. Neither is committed,
-the repo's own `.decree` included (but for its order files and their record, below).
+**Every machine, script, lib file, cron file and order file the repo ships is in the
+catalog, `workspace.example/.decree/plugins/`**, and nowhere else. Each is a decree plugin
+file. None of it is on: a plugin is on where `plugin on` copied it, a project's
+`.decree/plugins/`, which `decree install` installs into `.decree/machines/<name>/`. Neither is
+committed, the repo's own `.decree` included (but for its order files and their record,
+below). The seed (`exist.initial.sh`) copies `workspace.example/` into a new workspace but
+the catalog: only the defaults are copied in, by `plugin on`.
 
 | `x-exist-project` | `automation` | `backup` | `host` |
 |---|---|---|---|
-| project (`.decree`) | `workspace/.decree` | `volumes/automation_backup_data/`, mounted as `/work/.decree` | the repo's own `.decree`, run by a decree daemon on the host |
-| runs | everything that reasons, routes, or calls a service API | backups, `triage`, `notes_pull`, `workspace_sync`: bulk mounts and master credentials, no AI | `pull_existential`, `report_host`, `boot_services`, `check_versions`, `update_ubuntu`, `lease_gpu`, and the machines that develop this repo (`repo_develop`, `repo_qa`) |
-| always has | the plugin system: `notify`, `skill`, `decree_prune` | `notify`, `decree_prune` | `decree_prune`, once anything is on |
-| crons | each plugin's own (`cron:`), installed with it; yours are a plugin of cron files in `.decree/plugins/` | the same: `triage`'s, `workspace_sync`'s, `notes_pull`'s, and each backup plugin's nightly and weekly, listing every service it knows | each plugin's own |
+| copied into | `workspace/.decree` | the repo's own `.decree` | the repo's own `.decree` |
+| run by | the `automation` container | `automation-backup` (`DECREE_TAG=backup`: its entrypoint runs `decree daemon --machine` with the installed plugins tagged `backup` and `decree_prune`) | the host's daemon (`src/lib/host-daemon.sh run`: `--exclude-machine` those) |
+| runs | everything that reasons, routes, or calls a service API | backups, `triage`, `notes_pull`, `workspace_sync`: bulk mounts and master credentials, no AI | `pull_existential`, `report_host`, `boot_services`, `check_versions`, `update_ubuntu`, `lease_gpu`, and the machines that develop this repo (`repo_develop`) |
+| kernel (`plugin_kernel`) | `notify`, `skill`, `decree_prune` | `notify`, `decree_prune` | `decree_prune` |
 | order files | each plugin's own (`order:`), run by decree's `decree_order` plugin | none | **the repo's**, tracked in `.decree/machines/repo_develop/order/` with `state/order.git.txt`; a host plugin carries none (validate conventions) |
 
-Each project has its own `inbox/`, `runs/` and `store/`. The seeded `.gitignore` keeps
-`workspace/.decree`'s run state (runs, store, inbox, attention, logs) from syncing; everything
-else there syncs, and `decree install` draws each machine's `graph.md`. A machine more than one
-project runs (`notify`) is one file, tagged for each.
+Two daemons on one project share its inbox, each claiming only its own machines; the first
+to start serves `daemon.sock`, which `automation-host-api` queues through, and if it stops the
+API answers 503 until one restarts (a decree gap: a second daemon cannot take the socket
+over). `automation-backup` waits a minute for the host's daemon to start first while host
+plugins are installed, since that is the one that stays up. A machine more than one project
+runs (`notify`) is one catalog file, copied into each.
 
 **The tag is the wall.** `automation` hands what it reads to a model, so what it can read
 or write is what a prompt injection can. Three things keep it from `backup` and the host:
 
-- **`/repo` is mounted only into `automation-backup`**, read-only. `automation` mounts the
-  workspace, `services/automation/decree.env` and `/secrets`, and nothing else of the repo: not
-  `automation/plugins/`, nor `backup`'s or the host's list of what is on.
-- **A project gets only what is tagged for it** (`plugin_wanted`), and what a plugin
+- **`/repo` is mounted only into `automation-backup`**, read-only, with the repo's `.decree`
+  writable but its `machines/`, `plugins/` and `lib/` read-only. `automation` mounts the
+  workspace, `services/automation/decree.env` and `/secrets`, and nothing else of the repo.
+- **A project gets only what is tagged for it** (`plugin_closure`), and what a plugin
   `needs:` must carry each of its own tags (validate conventions), so turning something on
-  never pulls an automation-only plugin into another project.
-- **`plugin export` reads from the most privileged project that runs the plugin** (host,
-  then backup, then automation: `source_of`). An edit in the workspace can only ever be
-  exported into a plugin that only `automation` runs.
+  never pulls an automation-only plugin into the repo's `.decree`.
+- **`plugin export` reads from the most privileged project that runs the plugin** (the
+  repo's `.decree` before the workspace). An edit in the workspace can only ever be exported
+  into a plugin that only `automation` runs.
 
 ## Plugins
 
-**A plugin is a file**: `automation/plugins/<name>.md`, decree's plugin file (`name`, `extends`,
+**A plugin is a file**: `workspace.example/.decree/plugins/<name>.md`, decree's plugin file (`name`, `extends`,
 `needs`, `machine`, `scripts`, `cron`, `state`, `order`) with existential's keys beside them, each
 `x-exist-<key>`, which decree ignores and `decree export` keeps (`project`, `lib`, `handlers`,
-`when`, `endpoints`; `automation/lib/plugin.sh` says what each is). Validate
+`when`, `endpoints`, `skills`; `src/utils/plugin.sh` says what each is). Validate
 conventions fails any other key. With no `machine` (and no `extends`) it is lib others need
 (`model`, `agent`, `pi` with `departments/`, `firecrawl`, `rss`, `fleet`, `repo`). A `decree_*` name in `needs:` or `extends:` is
-one of decree's official plugins, which the sync adds with `decree install <name>`. There are no
+one of decree's official plugins, which `plugin on` adds with `decree install <name>`. There are no
 flow files: a flow is a section of a Guide page in `site/docs/flows/`, the `service on` and
 `plugin on` lines for one job, and a plugin a person turns on (a machine nothing needs) must have
 its `plugin on` line on some docs page (validate conventions).
 
-- **What is on is each project's own list**, `.decree/plugins/.on` (never committed): the
-  plugins a person turned on there. A project with none starts with `PLUGIN_DEFAULTS` tagged for
-  it (`plugin_seed`): `note_watch`, `reconcile`, `service_health`, `pi`, `file_advise` and
-  `you_were_here`, all `automation`'s. **Opt-in is the rule**: everything else, in every
-  project, is off until a person turns it on. `decree_prune` is in the kernel, so every project
-  prunes its runs; **the host's project is not Core**, and `_host_plugins` syncs it only while
-  its list names something (`plugin off` syncs it at once, so the last one off is removed). A
-  project has exactly what its list names, the kernel, and everything those `needs:`.
-- **`./existential.sh plugin on|off <name>...`** (`src/plugins.sh`) edits the list of each
-  project the plugin is tagged for (backup only while automation-backup is on) and syncs each
-  at once. `plugin` (exit 3) lists every plugin: `on`, `+` for one something on needs, or off.
-  The services a flow uses are `./existential.sh service on`, a separate step.
+- **`./existential.sh plugin on <name>...`** (`src/plugins.sh`) copies it, its project's
+  kernel and all they `needs:` from the catalog into each project it is tagged for, where the
+  project lacks them (`plugin_add`); adds what decree does not install (`plugin_extras`: its
+  `x-exist-lib` to `.decree/lib/`, its endpoints to `.decree/decree-go.yml`, in the workspace
+  its skills, and `note_watch`'s `emits` for one with `x-exist-when`); runs `decree install`
+  on what it added; queues one `decree_order` run when an order file has not run; and prints
+  every file it touched. A plugin file of yours in `workspace/.decree/plugins/` turns on the
+  same way. **Opt-in is the rule**: a new workspace gets `PLUGIN_DEFAULTS` once (`plugin
+  seed`, from `exist.initial.sh`, when the project has no plugin and no machine): `note_watch`,
+  `reconcile`, `service_health`, `pi`, `file_advise` and `you_were_here`. Everything else, in
+  every project, is off until a person turns it on.
+- **`plugin off <name>`** takes away its file, what it added, and (by a bare `decree install`)
+  its machine; its `state/` and the store stay. What it needed stays on, named if nothing else
+  needs it now.
+- **Nothing changes an installed plugin unasked.** `./existential.sh` never does: a person's
+  edit to an installed plugin, or a `git pull` that changes the catalog, leaves it as it is.
+  **`plugin update [name...]`** shows `diff -u` against the catalog's copy (with `note_watch`'s
+  emits as on put them) and replaces it when told (no terminal: when named), decree archiving
+  the installed copy in `.decree/archive/<name>/`; then it installs what the new copy needs.
+- **`plugin` (exit 3)** lists the catalog, `on` where it is copied. The services a flow uses
+  are `./existential.sh service on`, a separate step.
 - **A plugin turns on its own automations**: validate conventions fails one whose cron or
   order file runs a machine it does not need.
-- **`plugin_sync`** writes the project's `.decree/plugins/`: each wanted plugin's file, as the
-  checkout has it, and removes each whose name is a repo plugin's and that nothing wants.
-  Then `decree install` installs all of it: a changed plugin again, an installed copy edited in
-  place archived first in `.decree/archive/<name>/`, a removed plugin's copy gone (its
-  `state/` and `order/` stay). Cron files are installed with a plugin once and are then the
-  project's (decree's rule). After that, what decree does not install (`plugin_extras`): each
-  plugin's `x-exist-lib`, handlers and endpoints, the ones it added last time taken out first.
-  Then the order files: one that has not run queues one `decree_order` run. It never touches a machine folder no plugin names. It runs in
-  adhoc (yq, decree) from each project's `exist.initial.sh` and from `_host_plugins` in
-  `existential.sh`; on a worker with no engine, on the host. `./existential.sh plugin` is
-  the CLI (`list`, `on`, `off`, `sync`, `export`).
 - **`plugin export <name>`** is `decree export` in the source project, with `note_watch`'s
-  emits as the repo has them: change it live,
-  export, commit, and every install that has it on gets it on its next pull.
+  emits as the catalog has them: change it live, export, commit, and each install gets it with
+  `plugin update`.
 - **`lib/` is ours, not decree's.** decree 0.6 has no `.decree/lib/` and no `$DECREE_LIB`; it
-  lets a project keep a folder of its own, and this one does. `automation/lib/` holds only the
-  plugin system's own (`automations/`) and the daemon's (`file-handlers.ts`,
-  `attention-notify.sh`), copied into each project every run
-  (`.decree/lib/.shared`). Everything else there is some plugin's `x-exist-lib`
-  (`.decree/lib/.plugins`); the gate fails two plugins shipping one path. A script reaches it
-  as `.decree/lib/<path>` (a script runs in the project root); a lib file reaches another
-  beside it by its own path. code-server reads `model.sh`, `pi.sh` and `capture/` from
-  `/workspace/.decree/lib/`.
+  lets a project keep a folder of its own, and this one does: each plugin's `x-exist-lib`, the
+  gate failing two plugins shipping one path. A script reaches it as `.decree/lib/<path>` (a
+  script runs in the project root); a lib file reaches another beside it by its own path.
+  code-server reads `model.sh`, `pi.sh` and `capture/` from `/workspace/.decree/lib/`. What runs
+  beside the daemon is the image's (`/usr/local/lib/exist/`: `file-handlers.ts`,
+  `attention-notify.sh`), from `services/automation/`.
 - **A skill ships with the plugin it explains.** A plugin's `x-exist-skills`
   (`{<name>: <SKILL.md>}`) are written, in the workspace project only, to
-  `workspace/.claude/skills/<name>/` (listed in `.decree/lib/.skills`, cleared like its lib),
-  where Claude Code and opencode both read them (`fleet`'s `gpu-leasing`, `skill`'s
-  `existential`). The stack's own docs are qmd's `existential` collection (`site/docs`, mounted
-  read-only, searched only when a query names it), and the automation API (decree-go) serves
-  MCP at `/mcp`, which code-server hands both CLIs as `decree` (Claude asks before each call).
+  `workspace/.claude/skills/<name>/`, where Claude Code and opencode both read them (`fleet`'s
+  `gpu-leasing`, `skill`'s `existential`). The stack's own docs are qmd's `existential`
+  collection (`site/docs`, mounted read-only, searched only when a query names it), and the
+  automation API (decree-go) serves MCP at `/mcp`, which code-server hands both CLIs as
+  `decree` (Claude asks before each call).
 - **Yours is in the store.** Data a person edits (the newsletter's `feeds.txt` and `taste.md`,
   pi's departments) is a plugin's `state:`, written once, never overwritten, removed or
-  exported. In `automation` and `backup` each machine's `state/` is a link to
-  `.decree/store/<name>/` (`plugin_state_links`), so a machine's data lives apart from its
-  code: the store is where a person and every container write it. On the host,
-  `state/` is a folder. Code a person tunes is still code: changed in its plugin file. The project's own config ships as examples copied once:
-  `automation/handlers.example.yml` and `decree-go.example.yml`.
+  exported. In the workspace, and for the `backup` plugins in the repo's `.decree`, each
+  machine's `state/` is a link to `.decree/store/<name>/` (`plugin_state_links`), so a
+  container that mounts `machines/` read-only still writes it. A host plugin's `state/` is a
+  folder (`repo_develop`'s is committed). Code a person tunes is still code: changed in its
+  plugin file. The workspace's config is seeded once from `workspace.example/.decree/`
+  (`handlers.yml`, `decree-go.yml`).
 - **Triggers are plugin keys.** `cron:` (a cron file, `machines/<name>/cron/`),
-  `x-exist-handlers` (entries in `.decree/handlers.yml` for its machine) and `x-exist-when`
-  (the kind of note that starts it: `note_watch` reads it from `.decree/plugins/`, and the
-  sync adds the machine to `note_watch`'s `emits`). There is no `.decree/cron/`: a schedule
-  of yours is a plugin with only `cron:` (`plugin_is` takes one as a plugin, not a spec),
-  such as the `gmail_transactions` that `exist.gmail-transactions-cron.sh` offers. A sync
-  installs a plugin's cron files once, so an edited copy is kept; `decree install --cron <name>`
-  installs them again. The sync names any file left in `.decree/cron/`.
-- **The plugin system is `notify`, decree's `decree_prune`, and in `automation` `skill`** (`PLUGIN_KERNEL`): files in
-  `automation/plugins/` like the rest, but in every project they are tagged for whatever is on,
-  and rewritten by every sync. `skill` extends `decree_skill` to write the decree
-  skill to `/workspace/.claude/skills/decree` (not `/work`, the project root) at each daemon
-  start; the entrypoint writes this project's `existential` skill beside it. Trading plugins with another stack
-  (`plugin_share`, `plugin_offer`, `plugin_request`, with their API endpoints) is off until
-  asked for; `plugin_share` sends the plugin file a machine
-  was installed from. There is no machine that installs a plugin.
+  `x-exist-handlers` (read from the installed plugin by the file watcher, beside
+  `.decree/handlers.yml`, which is the person's) and `x-exist-when` (the kind of note that
+  starts it: `note_watch` reads it from `.decree/plugins/`, and `plugin on` adds the machine to
+  `note_watch`'s `emits`). There is no `.decree/cron/`: a schedule of yours is a plugin with
+  only `cron:`, such as the `gmail_transactions` that `exist.gmail-transactions-cron.sh`
+  offers. decree installs a plugin's cron files once, so an edited copy is kept; `decree
+  install --cron <name>` installs them again.
+- **The kernel is `notify`, decree's `decree_prune`, and in `automation` `skill`**
+  (`plugin_kernel`), copied in with the first plugin turned on in a project. `skill` extends
+  `decree_skill` to write the decree skill to `/workspace/.claude/skills/decree` (not `/work`,
+  the project root) at each daemon start; the entrypoint writes this project's `existential`
+  skill beside it. Trading plugins with another stack (`plugin_share`, `plugin_offer`,
+  `plugin_request`, with their API endpoints) is off until asked for; `plugin_share` sends
+  the plugin file a machine was installed from. There is no machine that installs a plugin.
 - **decree's official plugins are `decree_*`, used as they are or extended, never forked.**
   decree installs each from the binary, and `check` fails an edited one: a change to one is a
   plugin here that `extends:` it under its own name and holds only the files it changes,
-  installed over the base (which is installed too, idle). The sync installs only its own
-  plugins, by name, so decree adds each official one they need and removes it when nothing
-  needs it any more (decree A15); `decree_order` must never outlive the `repo` plugin on a
+  installed over the base (which is installed too, idle). `plugin on` installs its plugins by
+  name, so decree adds each official one they need, and `plugin off`'s bare install removes it
+  when nothing needs it any more; `decree_order` must never outlive the `repo` plugin on a
   host, or it would run the repo's order files at boot.
   Used: `decree_order` (order files), `decree_ai` (`agent.sh`'s `ai`), `decree_prune`
   (the kernel's); extended: `decree_lease` (on a GPU box's host, `lease_gpu`: its `resources`
@@ -142,17 +141,14 @@ its `plugin on` line on some docs page (validate conventions).
   feeds are scripts in decree 0.6, and here they are data a person edits in the store).
 - **Your own plugins** (`site/docs/plugins/offer-and-accept.md`): `workspace/.decree` is
   writable in every container that mounts it, so a plugin file in `.decree/plugins/` and `decree
-  install <name>` there is a machine. `plugin_sync` removes only a file whose name is a
-  repo plugin's, so a file of yours survives every `./existential.sh`, and the repo plugins it
-  `needs:` are installed with it; the sync gives it what decree does not install (its `x-exist-handlers`, `-when`, `-lib`,
-  `-endpoints`), and `.decree/plugins/.yours` lists them so a deleted one's handlers go.
+  install <name>` there is a machine; `./existential.sh plugin on <name>` gives it the catalog
+  plugins it needs and what decree does not install. Nothing here removes or rewrites it.
   `workspace_sync` still filters `plugins/`, `machines/` and `lib/` out both ways. What the stack
   builds on its own is an **offer** in `workspace/ai/proposed/<name>.md`: `develop` builds one
   from an accepted spec (`notes/automations/<name>.md`, handed over by `reconcile`), installs it
-  into a scratch copy of the project to pass `decree check` (`plugin_try`), and writes it;
-  `plugin_offer` writes one another stack sent. Each tells the person through `plugin_offered`
-  (`lib/plugin.sh`) where to read it and the `mv` + `decree install` that installs it. No
-  machine installs. backup and the host install only the repo's plugins.
+  into a scratch copy of the project to pass `decree check` (`try_install`), and writes it;
+  `plugin_offer` writes one another stack sent. Each tells the person where to read it and the
+  `mv` + `decree install` that installs it. No machine installs.
 - **The repo's own `.decree` is the host project.** Its `repo_develop` (`decree_develop`
   with the gate `.githooks/pre-push`, `conventions.md` from CLAUDE.md's rules and the
   declarative order files, and the `requirements` its precheck checks) is a host plugin like
@@ -216,13 +212,13 @@ its `plugin on` line on some docs page (validate conventions).
   message or a handler there starts a machine that is already installed, with the params it
   declares; an agent in code-server can add a plugin of its own (your own plugins,
   above). Keep secrets out of `workspace/` all the same.
-- **File handlers:** `automation/lib/file-handlers.ts`, kept running by the `automation`
+- **File handlers:** `services/automation/file-handlers.ts`, kept running by the `automation`
   entrypoint, watches all of `/workspace` and emits `--param path= --param change=` for every
   entry in `workspace/.decree/handlers.yml` whose glob matches, after the file is `quiet`
   seconds unchanged (30 by default; a delete fires at once). `.git/` and anything `git
   check-ignore` ignores never fires, the same rule as `workspace_sync`; nothing else is
   filtered. A handler's machine must declare `path` and `change`, or `decree emit` refuses it
-  and the watcher logs that. Claude learns this from the `existential` skill (`automation/plugins/skill.md`).
+  and the watcher logs that. Claude learns this from the `existential` skill (`workspace.example/.decree/plugins/skill.md`).
   It is the only file trigger. Tested by
   `src/test/unit/test-file-handlers.sh`.
 - **Telemetry is the event log.** Each host's alloy, which the `report_host` plugin keeps
@@ -230,7 +226,7 @@ its `plugin on` line on some docs page (validate conventions).
   labelled `host` and `project`; Grafana counts runs from those lines. A failed run in
   `automation-backup` or `host`, or a backup with no `done` run in 48h, alerts through Grafana (`hosting/grafana/provisioning/alerting/decree.yaml`) to ntfy.
   There are no hooks. decree's `decree_prune` (in every project's kernel) deletes runs older than 30 days.
-- **A run that needs you pages you:** `automation/lib/attention-notify.sh`, looped by the
+- **A run that needs you pages you:** `services/automation/attention-notify.sh`, looped by the
   `automation` entrypoint (`ATTENTION_NOTIFY=1`), turns each new file in
   `workspace/.decree/attention/` (failed, interrupted, waiting on a person, a hold) into one
   `notify` run, keyed per run, status and state in `/data/attention-notified`. It is not a
@@ -253,7 +249,7 @@ meaning this host. `report_host` pushes them as `kind="offer"`, with `localhost`
 (`./existential.sh run peers`) reads each host's latest back from the controller's Loki.
 The controller's model gateway serves the fleet lib as a plain decree plugin
 (`GET https://model-gateway.<domain>/plugins/fleet_gpu.md`, built from the repo's
-`automation/plugins/fleet.md` it mounts read-only; nothing of the host's `.decree` is read), so a decree project of your own
+`workspace.example/.decree/plugins/fleet.md` it mounts read-only; nothing of the host's `.decree` is read), so a decree project of your own
 installs it with `curl ... | decree install -`.
 The controller only answers the question; traffic goes host to host.
 The **fleet** lib (`plugins/fleet.md`, `fleet_use`/`fleet_done`) is how the stack leases a GPU

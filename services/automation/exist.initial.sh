@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# automation — pre-startup init: each decree project's runtime dirs and its plugins
-# (automation's, and automation-backup's while EXIST_IS_SERVICES_AUTOMATION_BACKUP=true),
-# and the host API's config while EXIST_IS_SERVICES_AUTOMATION_HOST_API=true.
+# automation — pre-startup init: the workspace project (seeded once, its defaults
+# installed once), the repo's .decree's folders while automation-backup is on, and
+# the host API's config while EXIST_IS_SERVICES_AUTOMATION_HOST_API=true.
 #
 # Runs on the host (and in adhoc — it is a plain file copy inside the repo).
 # Called every `./existential.sh` for an enabled decree; idempotent.
@@ -12,21 +12,13 @@ REPO="${SCRIPT_DIR}/../.."
 
 mkdir -p "${SCRIPT_DIR}/secrets"
 
-# ── automation-backup's project ──────────────────────────────────────────────
+# ── automation-backup ────────────────────────────────────────────────────────
 #
-# Off by default: backups are not Core. Nothing is scheduled until a plugin is on
-# (./existential.sh plugin on triage, volume_backup, db_backup, ...); pruning
-# finished runs is the one every project has. Its machines are plugins
-# (x-exist-project: backup), installed at this checkout's version every run.
+# Off by default: backups are not Core. It runs the backup plugins in the repo's own
+# .decree (./existential.sh plugin on triage, volume_backup, db_backup, ...), which a
+# container needs to exist, owned by us, before compose mounts it.
 if [[ "${EXIST_IS_SERVICES_AUTOMATION_BACKUP:-false}" == true ]]; then
-    mkdir -p "${REPO}"/volumes/automation_backup_data/{inbox,runs,store,lib,machines,plugins}
-    if [[ -n "${IN_CONTAINER:-}" ]]; then
-        REPO_DIR="$REPO" bash "${REPO}/src/plugins.sh" sync backup ||
-            echo "[automation-backup] ⚠ the plugin sync failed (above); ./existential.sh plugin sync backup tries again."
-    else
-        ( . "${REPO}/src/utils/adhoc.sh"; run_adhoc env REPO_DIR=/repo bash /src/plugins.sh sync backup ) ||
-            echo "[automation-backup] ⚠ the plugin sync failed (above); ./existential.sh plugin sync backup tries again."
-    fi
+    mkdir -p "${REPO}"/.decree/{inbox,runs,store,lib,machines,plugins}
 fi
 
 # ── The host API's config ────────────────────────────────────────────────────
@@ -58,7 +50,8 @@ PROJECT="${WORKSPACE_DIR}/.decree"
 # there is no workspace/.decree. From then on every file is yours: an edit or a
 # delete stays, and nothing here writes one again.
 if [[ ! -d "$PROJECT" ]]; then
-    ( cd "${REPO}/workspace.example" && find . -type f ) | while IFS= read -r _f; do
+    # Not the catalog: a plugin is copied in when it is turned on (src/plugins.sh).
+    ( cd "${REPO}/workspace.example" && find . -type f ! -path './.decree/plugins/*' ) | while IFS= read -r _f; do
         [[ -e "${WORKSPACE_DIR}/${_f}" ]] && continue
         mkdir -p "$(dirname "${WORKSPACE_DIR}/${_f}")"
         cp -p "${REPO}/workspace.example/${_f}" "${WORKSPACE_DIR}/${_f}"
@@ -74,16 +67,16 @@ mkdir -p "${PROJECT}"/{inbox,runs,store,machines,plugins,lib}
 # never lands in the synced workspace. A file mount needs its source to exist.
 touch "${SCRIPT_DIR}/decree.env" "${PROJECT}/.env"
 
-# The plugin system, then the plugins this project has on (src/plugins.sh), each
-# at the version in this checkout: its .decree/plugins/.on (the defaults, the first
-# time) and all they need, their cron and order files included.
-# In adhoc, where yq and decree are; a failure is said and the stack still comes up.
+# The defaults, installed once into a new project, and file_advise's list of what
+# the catalog has (src/plugins.sh seed). Nothing installed is ever changed here: a
+# newer plugin is `./existential.sh plugin update`, when you ask. In adhoc, where yq
+# and decree are; a failure is said and the stack still comes up.
 if [[ -n "${IN_CONTAINER:-}" ]]; then
-    REPO_DIR="$REPO" bash "${REPO}/src/plugins.sh" sync automation ||
-        echo "[automation] ⚠ the plugin sync failed (above); ./existential.sh plugin sync tries again."
+    REPO_DIR="$REPO" bash "${REPO}/src/plugins.sh" seed automation ||
+        echo "[automation] ⚠ installing the workspace's plugins failed (above); ./existential.sh tries again."
 else
     # A subshell: with no container runtime adhoc.sh exits, and this must not.
-    # shellcheck source=../src/utils/adhoc.sh
-    ( . "${REPO}/src/utils/adhoc.sh"; run_adhoc env REPO_DIR=/repo bash /src/plugins.sh sync automation ) ||
-        echo "[automation] ⚠ the plugin sync failed (above); ./existential.sh plugin sync tries again."
+    # shellcheck source=../../src/utils/adhoc.sh
+    ( . "${REPO}/src/utils/adhoc.sh"; run_adhoc env REPO_DIR=/repo bash /src/plugins.sh seed automation ) ||
+        echo "[automation] ⚠ installing the workspace's plugins failed (above); ./existential.sh tries again."
 fi

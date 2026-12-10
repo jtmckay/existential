@@ -37,7 +37,7 @@ printf '.decree/\ndocker-compose.yml\n' > "${U}/.gitignore"
 I="${TMP}/install"; git clone -q "${TMP}/upstream.git" "$I"
 
 # The plugin, unpacked into the install's host project as the stack installs it.
-( source "${REPO_DIR}/automation/lib/plugin.sh"
+( source "${REPO_DIR}/src/utils/plugin.sh"
   plugin_unpack pull_existential "${I}" ) >/dev/null
 UPDATE="${I}/.decree/machines/pull_existential/scripts/pull.sh"
 
@@ -87,8 +87,8 @@ assert_eq "...is not told twice" "no" "$([[ -e "${TMP}/docker" ]] && echo yes ||
 
 echo ""; echo "=== update_ubuntu ==="
 # Its root half is compared with the installed copy, so a wrong path means "set it up again" every week.
-U="${REPO_DIR}/automation/plugins/update_ubuntu.md"
-assert_eq "update_ubuntu reads its root half where the sync writes it" \
+U="${REPO_DIR}/workspace.example/.decree/plugins/update_ubuntu.md"
+assert_eq "update_ubuntu reads its root half where plugin on writes it" \
     ".decree/lib/$(yq --front-matter=extract -r '.["x-exist-lib"] | keys | .[] | select(test("upgrade.sh$"))' "$U")" \
     "$(yq --front-matter=extract -r '.scripts["upgrade.sh"]' "$U" | sed -n 's/^lib="\(.*\)"$/\1/p')/upgrade.sh"
 

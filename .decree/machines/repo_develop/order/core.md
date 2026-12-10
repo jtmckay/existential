@@ -59,7 +59,7 @@ is a chance to stall, and for this audience a stall on day one is often the end.
   where they are kept
 - **Given** a first run that answers a, then Enter twice
   **Then** `EXIST_USERNAME=admin`, the generated password is kept, Loki, Grafana and the model
-  gateway are off, `.decree/plugins/.on` does not name `report_host`, and no
+  gateway are off, `.decree/plugins/` has no `report_host`, and no
   `existential-host.service` was written
 - **Given** a first run that answers b and a controller's domain
   **Then** every `EXIST_IS_*` is false, `EXIST_CONTROLLER` is that domain, and `report_host`

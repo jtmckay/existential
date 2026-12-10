@@ -129,16 +129,16 @@ printf 'alpha\nbeta\n' > "$insync/x.txt"
 expect_pass "drift: passes when rendered matches template" tsx "$DRIFT" "$insync"
 
 # ── Plugins ───────────────────────────────────────────────────────────────────
-# A plugin is automation/plugins/<name>.md. One a person turns on (a machine
+# A plugin is workspace.example/.decree/plugins/<name>.md. One a person turns on (a machine
 # nothing needs) has its `plugin on` line on a docs page, and every `plugin on`
 # and `service on` the docs give names what there is.
 
 pfix() {   # pfix <frontmatter lines> [flows page line]: one service folder, its page, and one plugin, foo
     local d; d="$(mkfix)"
-    mkdir -p "$d/ai/foo" "$d/site/docs/ai" "$d/site/docs/flows" "$d/automation/plugins"
+    mkdir -p "$d/ai/foo" "$d/site/docs/ai" "$d/site/docs/flows" "$d/workspace.example/.decree/plugins"
     printf 'services:\n  foo:\n    container_name: foo\n    restart: unless-stopped\n' > "$d/ai/foo/docker-compose.exist.yml"
     printf -- '---\nservice: ai/foo\n---\n\n# Foo\n' > "$d/site/docs/ai/foo.md"
-    printf -- '---\nname: foo\nx-exist-project: automation\nmachine:\n  initial: go\n%s\n---\n' "$1" > "$d/automation/plugins/foo.md"
+    printf -- '---\nname: foo\nx-exist-project: automation\nmachine:\n  initial: go\n%s\n---\n' "$1" > "$d/workspace.example/.decree/plugins/foo.md"
     printf '# Flows\n\n%s\n' "${2-./existential.sh service on foo && ./existential.sh plugin on foo}" > "$d/site/docs/flows/index.md"
     echo "$d"
 }
@@ -149,8 +149,8 @@ expect_fail "conventions: rejects docs turning on a service with no folder" tsx 
 expect_fail "conventions: rejects a plugin needing one that does not exist" tsx "$CONV" "$(pfix $'needs:\n  - bar')"
 expect_fail "conventions: rejects a plugin whose cron runs a machine it does not need" tsx "$CONV" \
     "$(pfix $'cron:\n  foo-daily.md: |\n    ---\n    machine: bar\n    ---')"
-flowsdir="$(pfix '')"; mkdir -p "$flowsdir/automation/plugins/flows"
-expect_fail "conventions: rejects automation/plugins/flows/ (a flow is a docs page)" tsx "$CONV" "$flowsdir"
+flowsdir="$(pfix '')"; mkdir -p "$flowsdir/workspace.example/.decree/plugins/flows"
+expect_fail "conventions: rejects workspace.example/.decree/plugins/flows/ (a flow is a docs page)" tsx "$CONV" "$flowsdir"
 
 # ── Docs: a page per service, links that land, Core's list ───────────────────
 # docfix <dir>: one service folder (ai/foo), its page, a one-service Core, and a

@@ -17,7 +17,7 @@
 #             failed gate offers nothing and keeps its errors for the next attempt
 #   claude    signed in, develop builds with Claude and may use agent
 #   accepted  the offer, moved into .decree/plugins/ and installed (decree
-#             installs it, the sync wires its trigger): script, note_watch, handler, cron;
+#             installs it, plugin on wires its trigger): script, note_watch, handler, cron;
 #             and decree exports it with its trigger
 #   trigger   a later note the model matches starts it, and only an installed one
 #   edit      a changed spec is offered again; remove: deleting it removes nothing
@@ -100,12 +100,12 @@ reset_emits() { rm -f "${TMP}"/emits/*; }
 
 # ── The workspace, which is also the decree project root ─────────────────────
 # The plugins under test, installed with the real decree as the stack installs
-# them (lib/plugin.sh); their scripts then run there with the stub
+# them (src/utils/plugin.sh); their scripts then run there with the stub
 # decree first on PATH.
 command -v decree >/dev/null || { echo "automations: needs decree (run it through ./existential.sh test unit)"; exit 1; }
 W="${TMP}/ws"
 mkdir -p "$W/notes/ideas" "$W/notes/automations"
-( source "${REPO_DIR}/automation/lib/plugin.sh"
+( source "${REPO_DIR}/src/utils/plugin.sh"
   plugin_unpack notify note_watch automation_propose reconcile develop plugin_share plugin_offer plugin_request "$W" ) >/dev/null
 
 run() {  # run <script> [VAR=value...]: one decree run of a shipped script, in the workspace
@@ -178,7 +178,7 @@ assert_has "...with the spec as written" "$(cat "${TMP}"/emits/* 2>/dev/null)" "
 assert_has "you are told it is being built, and that nothing runs yet" "$(cat "${TMP}"/emits/* 2>/dev/null)" "Nothing runs until you install it."
 assert_eq "...and nothing is filed or installed" "no" "$([[ -e "$W/.decree/migrations" && -n "$(ls "$W/.decree/migrations" 2>/dev/null)" ]] && echo yes || echo no)"
 reset_emits
-cp "${REPO_DIR}/automation/plugins/newsletter.md" "$W/notes/automations/newsletter.md"
+cp "${REPO_DIR}/workspace.example/.decree/plugins/newsletter.md" "$W/notes/automations/newsletter.md"
 assert_eq "a plugin file moved there reconciles" "0" "$(run "$(plugin_script reconcile)" DECREE_DATA_PATH=notes/automations/newsletter.md DECREE_DATA_CHANGE=created)"
 assert_has "...and installs nothing: you are told how" "$(cat "${TMP}"/emits/* 2>/dev/null)" "Move it into .decree/plugins/ and run: decree install newsletter"
 assert_lacks "...and develop is not asked" "$(emits)" "--machine develop"
@@ -290,19 +290,20 @@ rm -f "${TMP}/run/gate.err"
 
 echo ""; echo "=== accepted ==="
 # Installed in the workspace: the offer moved into .decree/plugins/ and `decree
-# install`ed; the sync (the host's next ./existential.sh) wires its trigger.
-printf '%s\n' note_watch automation_propose reconcile develop plugin_share plugin_offer plugin_request > "$W/.decree/plugins/.on"
-host_install() {  # <name>: mv + decree install, then the sync
+# install`ed, then `./existential.sh plugin on <name>` on the host, which wires its
+# note trigger (src/plugins.sh, as on does for a plugin of yours).
+host_install() {  # <name>
     mv "$(offer "$1")" "$W/.decree/plugins/$1.md"
-    ( cd "$W" && decree install --no-color "$1" && bash -c 'source "$1"; plugin_sync "$2" automation' _ \
-        "${REPO_DIR}/automation/lib/plugin.sh" "${REPO_DIR}/automation/plugins" ) > "${TMP}/last.log" 2>&1; echo $?
+    ( cd "$W" && decree install --no-color "$1" && bash -c 'REPO_DIR="$1"; source "$1/src/utils/plugin.sh"
+        plugin_add automation "$2" && plugin_extras "$2" automation && plugin_when add "$2" &&
+        decree install --no-color "$2" note_watch' _ "$REPO_DIR" "$1" ) > "${TMP}/last.log" 2>&1; echo $?
 }
 assert_eq "the offer installs" "0" "$(host_install $NAME)"
 assert_eq "...its script in machines/<name>/scripts/, executable" "yes" "$([[ -x "$W/.decree/machines/${NAME}/scripts/${NAME}.sh" ]] && echo yes || echo no)"
 assert_eq "...from its plugin file, which keeps its note trigger" "a new business idea" "$(yq --front-matter=extract -r '.["x-exist-when"]' "$W/.decree/plugins/${NAME}.md")"
 assert_has "...and note_watch may start it" "$(yq -r '.states.watch.emits | join(" ")' "$W/.decree/machines/note_watch/machine.yml")" "$NAME"
 assert_eq "a file trigger installs" "0" "$(host_install pdf_filer)"
-assert_eq "...as a file handler for its machine" "inbox/*.pdf" "$(yq -r '.[] | select(.machine == "pdf_filer") | .match' "$W/.decree/handlers.yml")"
+assert_eq "...as a file handler in its plugin, where the watcher reads it" "inbox/*.pdf" "$(yq --front-matter=extract -r '.["x-exist-handlers"][0].match' "$W/.decree/plugins/pdf_filer.md")"
 assert_eq "a cron trigger installs" "0" "$(host_install weekly_thing)"
 assert_has "...as a cron file" "$(cat "$W/.decree/machines/weekly_thing/cron/weekly_thing.md" 2>/dev/null)" 'cron: "0 8 * * MON"'
 ( cd "$W" && decree export --no-color pdf_filer ) >/dev/null 2>&1
@@ -350,7 +351,7 @@ echo ""; echo "=== share ==="
 # was installed from, and one offered by another stack waits in ai/proposed/ like any offer.
 reset_emits
 PLUGIN=newsletter
-( source "${REPO_DIR}/automation/lib/plugin.sh"; plugin_unpack "$PLUGIN" "$W" ) >/dev/null
+( source "${REPO_DIR}/src/utils/plugin.sh"; plugin_unpack "$PLUGIN" "$W" ) >/dev/null
 script_of() { echo "$W/.decree/machines/$1/scripts/$2.sh"; }
 rm -f "${TMP}/posted"
 assert_eq "an installed plugin is sent" "0" "$(run "$(script_of plugin_share send)" DECREE_DATA_CLIENT=garage-box DECREE_DATA_MACHINE="$PLUGIN" \
@@ -399,106 +400,6 @@ assert_eq "...or for its list" "0" "$(run "$REQ" DECREE_DATA_FROM=garage-box PLU
 assert_eq "...at the share endpoint without a machine" "/cb/plugins/share/home" "$(head -1 "${TMP}/posted" 2>/dev/null)"
 assert_eq "without PLUGIN_SHARE_NAME it fails" "1" "$(run "$REQ" DECREE_DATA_FROM=garage-box PLUGIN_PEER_GARAGE_BOX="${STUB}/cb")"
 assert_has "...saying what to set" "$(cat "${TMP}/last.log")" "set PLUGIN_SHARE_NAME"
-
-echo ""; echo "=== sync ==="
-# The repo's plugins dir is the one source: a project's plugins/ is what is on
-# and what that needs, and decree installs it; a changed file is installed
-# again, and decree archives a copy edited in place first; one no longer wanted
-# goes, its cron and lib with it, but not what is yours; a plugin brings what it
-# needs and its order files; decree 0.5's copies go.
-PD="${TMP}/plugins"; mkdir -p "$PD"
-mkplugin() {  # <name> <needs list> [script body]
-    cat > "${PD}/$1.md" <<EOF
----
-name: $1
-x-exist-project: automation
-needs: $2
-machine:
-  description: $1, for the test.
-  initial: go
-  states:
-    go: { invoke: go, transitions: { done: done } }
-    done: { final: true }
-    failed: { final: true }
-scripts:
-  go.sh: |
-    #!/usr/bin/env bash
-    ${3:-echo $1}
----
-# $1
-EOF
-}
-mkplugin alpha '[beta]' 'echo | decree emit --machine beta'
-mkplugin beta '[]'
-mkplugin gamma '[]'
-mkplugin delta '[]'
-mkplugin hostonly '[]'; yq --front-matter=process -i '.["x-exist-project"] = "host"' "${PD}/hostonly.md"
-# A cron of its own, a helper in lib, and a file that is yours once written.
-yq --front-matter=process -i '.cron["gamma_hourly.md"] = "---\nmachine: gamma\ncron: \"0 * * * *\"\n---\n" | .["x-exist-lib"]["gamma/helper.sh"] = "echo helped\n" | .state["conf.txt"] = "shipped\n"' "${PD}/gamma.md"
-S="${TMP}/sp"; mkdir -p "$S/.decree"
-turn_on() { mkdir -p "$S/.decree/plugins"; printf '%s\n' "$@" > "$S/.decree/plugins/.on"; }   # what is on in the project
-psync() {  # psync [name...]: one plugin_sync of the automation project; its output in $TMP/sync.log
-    ( cd "$S" && bash -c 'source "$1"; shift; plugin_sync "$@"' \
-        _ "${REPO_DIR}/automation/lib/plugin.sh" "$PD" automation "$@" ) > "${TMP}/sync.log" 2>&1
-    echo $?
-}
-installed() { (cd "$S/.decree/machines" 2>/dev/null && ls -d -- */machine.yml 2>/dev/null | sed 's#/machine\.yml$##' | sort | paste -sd' '); }
-copies() { (cd "$S/.decree" && find machines -type f | sort | xargs cksum); }
-turn_on alpha
-assert_eq "a sync runs" "0" "$(psync)"
-assert_eq "...installs what is on and what that needs, and nothing else but decree_prune" "alpha beta decree_prune" "$(installed)"
-assert_eq "...each as written" "echo beta" "$(tail -1 "$S/.decree/machines/beta/scripts/go.sh")"
-assert_eq "...from its file in plugins/, which decree installs" "yes" "$(cmp -s "${PD}/beta.md" "$S/.decree/plugins/beta.md" && echo yes || echo no)"
-before="$(copies)"
-assert_eq "...and an unchanged one again changes nothing" "$before" "$(psync >/dev/null; copies)"
-turn_on alpha gamma
-psync >/dev/null
-assert_eq "one turned on is installed" "alpha beta decree_prune gamma" "$(installed)"
-assert_eq "...with its cron" "gamma" "$(yq --front-matter=extract -r .machine "$S/.decree/machines/gamma/cron/gamma_hourly.md" 2>/dev/null)"
-assert_eq "...and its lib, where its scripts reach it" "echo helped" "$(cat "$S/.decree/lib/gamma/helper.sh" 2>/dev/null)"
-assert_eq "what is yours (state:) is written to its store, once" "shipped" "$(cat "$S/.decree/store/gamma/conf.txt" 2>/dev/null)"
-assert_eq "...which is the machine's state/" "shipped" "$(cat "$S/.decree/machines/gamma/state/conf.txt" 2>/dev/null)"
-echo mine > "$S/.decree/store/gamma/conf.txt"
-yq --front-matter=process -i '.state["conf.txt"] = "shipped two\n"' "${PD}/gamma.md"
-psync >/dev/null
-assert_eq "...and never overwritten" "mine" "$(cat "$S/.decree/store/gamma/conf.txt")"
-assert_eq "a name given that is tagged for another project is not installed" "alpha beta decree_prune gamma" "$(psync hostonly >/dev/null; installed)"
-# An order file: delta's, which runs delta once, and needs decree_order to.
-yq --front-matter=process -i '.needs = ["decree_order"] | .order["delta-setup.md"] = "---\nmachine: delta\n---\n"' "${PD}/delta.md"
-assert_eq "a plugin brings what it needs, decree's decree_order among them" "alpha beta decree_order decree_prune delta gamma" "$(psync delta >/dev/null; installed)"
-assert_eq "...and its order file is in" "delta" "$(yq --front-matter=extract -r .machine "$S/.decree/machines/delta/order/delta-setup.md" 2>/dev/null)"
-assert_has "...and queued to run now, not at the next start" "$(cat "${TMP}/sync.log")" "order files are queued to run"
-psync >/dev/null
-assert_eq "...and removed when nothing wants them" "alpha beta decree_prune gamma" "$(installed)"
-# One that extends decree's: its base, and what decree adds for that, come and go with it.
-printf -- '---\nname: zeta\nextends: decree_develop\nx-exist-project: automation\nscripts:\n  gate.sh: |\n    echo pass > "$DECREE_EVENT_FILE"\n---\n' > "${PD}/zeta.md"
-turn_on alpha gamma zeta
-assert_eq "one that extends decree's installs with its base and that base's needs" "alpha beta decree_develop decree_infra decree_order decree_prune gamma zeta" "$(psync >/dev/null; installed)"
-assert_eq "...its own file over the base's" 'echo pass > "$DECREE_EVENT_FILE"' "$(tail -1 "$S/.decree/machines/zeta/scripts/gate.sh" 2>/dev/null)"
-turn_on alpha gamma
-assert_eq "...and all of it goes with it, decree_order included" "alpha beta decree_prune gamma" "$(psync >/dev/null; installed)"
-rm -f "${PD}/zeta.md"
-mkplugin beta '[]' 'echo beta two'
-psync >/dev/null
-assert_eq "a changed plugin is installed again" "echo beta two" "$(tail -1 "$S/.decree/machines/beta/scripts/go.sh")"
-assert_eq "...without keeping a copy nobody edited" "" "$(ls "$S/.decree/archive/beta" 2>/dev/null)"
-echo 'echo mine' >> "$S/.decree/machines/beta/scripts/go.sh"
-mkplugin beta '[]' 'echo beta three'
-psync >/dev/null
-assert_eq "an edited copy is replaced" "echo beta three" "$(tail -1 "$S/.decree/machines/beta/scripts/go.sh")"
-assert_has "...and decree archives it first" "$(cat "$S"/.decree/archive/beta/*.md 2>/dev/null)" "echo mine"
-turn_on alpha
-psync >/dev/null
-assert_eq "one turned off again is removed" "alpha beta decree_prune" "$(installed)"
-assert_eq "...its cron and lib with it" "no" "$([[ -e "$S/.decree/machines/gamma/cron/gamma_hourly.md" || -e "$S/.decree/lib/gamma/helper.sh" ]] && echo yes || echo no)"
-assert_eq "...but not what is yours" "mine" "$(cat "$S/.decree/store/gamma/conf.txt" 2>/dev/null)"
-mkdir -p "$S/.decree/machines/mine"
-printf 'name: mine\ndescription: Mine.\ninitial: done\nstates:\n  done: { final: true }\n  failed: { final: true }\n' > "$S/.decree/machines/mine/machine.yml"
-psync >/dev/null
-assert_eq "a machine of yours is never touched" "yes" "$([[ -e "$S/.decree/machines/mine/machine.yml" ]] && echo yes || echo no)"
-( cd "$S" && decree export --no-color alpha ) >/dev/null 2>&1
-assert_eq "decree export keeps existential's keys" "automation" "$(yq --front-matter=extract -r '.["x-exist-project"]' "$S/.decree/plugins/alpha.md")"
-
 
 # Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own
 # FAIL→exit path is proven (run-all.sh selfcheck).

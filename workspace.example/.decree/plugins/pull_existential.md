@@ -26,7 +26,7 @@ scripts:
     cd "$repo"
     # shellcheck source=/dev/null
     . src/utils/adhoc.sh
-    # No engine is a worker: it pulls and re-syncs its host plugins, nothing more.
+    # No engine is a worker: it pulls, nothing more.
     adhoc_find_runtime || DOCKER_CMD=""
     tell() {  # <title> <body>: to your phone, through the stack's own notify
         [[ -n "$DOCKER_CMD" ]] || return 0

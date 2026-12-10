@@ -54,4 +54,4 @@ each host. Setup never makes this happen on its own: a fleet is chosen, one comm
 - **Given** `./existential.sh test model-gateway`
   **Then** it exits 0
 - **Given** a first run answered with Enter
-  **Then** Loki, Grafana and the model gateway are off and `.decree/plugins/.on` has no `report_host`
+  **Then** Loki, Grafana and the model gateway are off and `.decree/plugins/` has no `report_host`

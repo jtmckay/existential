@@ -13,7 +13,7 @@ queues through the daemon's socket, and decree runs it. The host has one too, th
 ## Endpoints
 
 The endpoints are `workspace/.decree/decree-go.yml`, copied once from
-`automation/decree-go.example.yml`. Each [plugin](../plugins/index.md) you have on adds its own
+`workspace.example/.decree/decree-go.yml`. Each [plugin](../plugins/index.md) you have on adds its own
 (`endpoints:`) and takes them away when it goes off. Edits are picked up without a restart, and
 `GET /openapi.json` lists them all, and the [Run page](#the-run-page)
 (`https://automation.<domain>/`) turns that list into a form for each. Among them:

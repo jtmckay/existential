@@ -28,11 +28,11 @@ are dumped (`pg_dump`, `mysqldump`, `mongodump`), volumes tarred and SQLite copi
    host is already backed up elsewhere, set it to `/volumes/local_backup` in `.env.shared` and
    `.env` instead: the copies stay in the repo's gitignored `volumes/local_backup/`.
 2. Turn the backups on: `./existential.sh plugin on volume_backup db_backup sqlite_backup`.
-   Each installs a nightly and a weekly cron (volume_backup a monthly too) in `volumes/automation_backup_data/machines/<plugin>/cron/`
+   Each installs a nightly and a weekly cron (volume_backup a monthly too) in `.decree/machines/<plugin>/cron/`
    that lists every service it knows; one that is off here is skipped. Delete a line to stop
    backing one up.
 3. Prove it before you need it: copy the active crons into
-   `volumes/automation_backup_data/inbox/` to run them once now, check
+   `.decree/inbox/` to run them once now, check
    `docker exec automation-backup decree status`, and look for the files on the remote.
 4. Restore: `./existential.sh run backup-restore`.
 

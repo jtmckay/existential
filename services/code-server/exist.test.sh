@@ -30,7 +30,7 @@ probe_service "code-server auth gate" code-server 8080 / 302
 # (sourced to configure opencode and pi; pi is on by default) and the capture hook
 # and plugin, which the capture plugin installs. A missing one only makes the
 # entrypoint warn, so check them on disk, once capture is on.
-if ! grep -qxF capture /repo/workspace/.decree/plugins/.on 2>/dev/null; then
+if [[ ! -f /repo/workspace/.decree/plugins/capture.md ]]; then
     skip "code-server agents" "capture is off (./existential.sh plugin on capture)"
 else
     for _src in model.sh pi.sh capture/capture.sh capture/opencode.ts; do

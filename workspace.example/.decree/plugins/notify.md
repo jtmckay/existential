@@ -67,7 +67,7 @@ scripts:
     # No ntfy on this host: NTFY_URL is the controller's Loki (generate-compose sets
     # it; on your own network its gateway, which takes the fleet secret), the message
     # goes there as {job="exist", kind="notify"}, and the
-    # controller's notify-relay publishes it to its ntfy (automation/plugins/report_host.md).
+    # controller's notify-relay publishes it to its ntfy (workspace.example/.decree/plugins/report_host.md).
     if [[ "$ntfy_url" == */loki/api/v1/push ]]; then
         line="$(jq -nc --arg topic "$ntfy_topic" --arg title "$ntfy_title" --arg priority "$ntfy_priority" \
             --arg tags "$ntfy_tags" --arg click "$ntfy_click" --arg body "$body" '{topic: $topic, title: $title, priority: $priority, tags: $tags, click: $click, body: $body}')"
