@@ -68,7 +68,7 @@ What only you can do, once: in Mealie, *your profile → API Tokens → Generate
 automation`.
 
 Then ask for a recipe, or plan any stretch of days by hand, on the
-[Run page](../hosting/grafana.md) (`https://grafana.<domain>/run`, linked from every dashboard).
+[Run page](../decree/automation-webhook.md#the-run-page) (`https://automation-webhook.<domain>/`, linked from every dashboard).
 
 What a week should look like is yours to write, in
 `workspace/.decree/store/meal_plan/taste.md`. Both arrive on the `meals` topic.

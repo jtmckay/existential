@@ -36,7 +36,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro,Z
       - ./error.html:/var/www/html/error.html:ro,Z
       - ./run.html:/var/www/html/run.html:ro,Z
-      # The Run page shows each machine's description from its plugin file.
+      # The Run page (automation-webhook.<domain>) shows each machine's description from its plugin file.
       - ../../automation/plugins:/srv/plugins:ro,z
       # Internal CA root + ACME state — plain files, but worth keeping.
       # TODO: no backup yet — add its volume to volume_backup's cron files

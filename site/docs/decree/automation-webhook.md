@@ -22,8 +22,8 @@ Then `./existential.sh && docker compose up -d` from the repo root.
 The endpoints are `workspace/.decree/decree-go.yml`, copied once from
 `automation/decree-go.exist.yml`. Each [plugin](../plugins/index.md) you have on adds its own
 (`endpoints:`) and takes them away when it goes off. Edits are picked up without a restart, and
-`GET /openapi.json` lists them all, and [Grafana](../hosting/grafana.md)'s Run page
-(`https://grafana.<domain>/run`) turns that list into a form for each. Among them:
+`GET /openapi.json` lists them all, and the [Run page](#the-run-page)
+(`https://automation-webhook.<domain>/`) turns that list into a form for each. Among them:
 
 | Endpoint | Runs |
 |---|---|
@@ -43,6 +43,18 @@ curl -X POST https://automation-webhook.<domain>/notify/backup \
 
 Containers reach it at `http://automation-webhook:8801`; a browser or phone needs the
 [Caddy](../hosting/caddy.md) add-on for `https://automation-webhook.<domain>`.
+
+## The Run page
+
+`https://automation-webhook.<domain>/` (`hosting/caddy/run.html`, which Caddy serves there, and
+where every [Grafana](../hosting/grafana.md) dashboard's Run link goes) is a form for each
+machine the webhook can start: finding a recipe, planning meals, a look back. It is built from
+`/openapi.json`, so a plugin's endpoints appear there when it is on: one form per machine, under
+the machine's own description (the top of its plugin file, which Caddy serves read-only at
+`/about/`), with a field per path parameter (a list when its pattern is words, `a|b|c`, split in
+two when each is `<group>-<rest>`, like comfy's `image-…` and `video-…`), and it runs the
+endpoint whose parameters are the fields filled in. It asks for `AUTOMATION_WEBHOOK_SECRET` once
+and keeps it in the browser.
 
 ## For AI agents (MCP)
 

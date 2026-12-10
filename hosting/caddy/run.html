@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
-  The Run page, at grafana.<domain>/run (Caddy serves it, and /run/api/* is automation-webhook).
+  The Run page, at automation-webhook.<domain>/ (Caddy serves it beside the webhook's API).
   A form for every machine automation-webhook can start, built from its /openapi.json, under what
-  the machine does (its description, from the top of its plugin file, /run/about/). A machine's
+  the machine does (its description, from the top of its plugin file, /about/). A machine's
   endpoints are one form: a field per path parameter they take (a list when its pattern is
   words, a|b|c, split in two when every word is <group>-<rest>; a date when it is a date), a
   text box when one takes a body, and the endpoint run is the one whose parameters are the
@@ -51,12 +51,15 @@
 </style></head><body>
 <main>
   <header><h1>Run</h1></header>
-  <nav aria-label="Grafana dashboards"><a href="/d/hosts/hosts">Hosts</a><a href="/d/decree-overview/decree-overview">Decree Overview</a><a href="/d/notifications/notifications">Notifications</a><a href="/gpu?orgId=0">GPUs</a></nav>
+  <nav aria-label="Grafana dashboards"></nav>
   <div id="app"></div>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
-const API = '/run/api';
+// Grafana, at grafana.<domain> beside this page's automation-webhook.<domain>.
+const GRAFANA = location.origin.replace(/\/\/automation-webhook\./, '//grafana.');
+document.querySelector('nav').innerHTML = [['Hosts', '/d/hosts/hosts'], ['Decree Overview', '/d/decree-overview/decree-overview'],
+  ['Notifications', '/d/notifications/notifications'], ['GPUs', '/gpu']].map(([t, p]) => '<a href="' + GRAFANA + p + '">' + t + '</a>').join('');
 const app = document.getElementById('app');
 const key = () => localStorage.getItem('runKey') || '';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -117,7 +120,7 @@ function card(m) {
     + (body.length ? '<label>Message' + (body.length === eps.length && body.every(v => v.body === 'required') ? '' : ' (optional)')
         + '<textarea name="body">' + esc(vals[m].body || '') + '</textarea></label>' : '')
     + '<button class="primary">Run</button></form>'
-    + (d ? '<p class="done">Queued at ' + esc(d.at) + ' · <a href="/d/decree-run-detail/decree-run-detail?var-run_id=' + encodeURIComponent(d.id) + '">see the run</a></p>' : '')
+    + (d ? '<p class="done">Queued at ' + esc(d.at) + ' · <a href="' + GRAFANA + '/d/decree-run-detail/decree-run-detail?var-run_id=' + encodeURIComponent(d.id) + '">see the run</a></p>' : '')
     + '</section>';
 }
 
@@ -138,7 +141,7 @@ function render() {
 // Every POST endpoint, by the machine it starts.
 async function load() {
   try {
-    const r = await fetch(API + '/openapi.json', { cache: 'no-store' });
+    const r = await fetch('/openapi.json', { cache: 'no-store' });
     const spec = await r.json();
     const all = {};
     for (const [path, ops] of Object.entries(spec.paths || {})) {
@@ -149,7 +152,7 @@ async function load() {
     }
     machines = all; error = '';
     // What each does: its machine's description, near the top of its plugin file (only the top is read).
-    await Promise.all(Object.keys(all).map(m => fetch(API.replace(/api$/, 'about/') + m + '.md', { headers: { range: 'bytes=0-4095' } })
+    await Promise.all(Object.keys(all).map(m => fetch('/about/' + m + '.md', { headers: { range: 'bytes=0-4095' } })
       .then(r => r.ok ? r.text() : '').then(t => { const d = /^machine:\n(?:.*\n)*?  description: (.+)$/m.exec(t); if (d) about[m] = d[1].replace(/^(["'])(.*)\1$/, '$2'); }, () => {})));
   } catch (e) {
     error = 'automation-webhook did not answer. It is an add-on: ./existential.sh service on automation-webhook, then docker compose up -d.';
@@ -195,7 +198,7 @@ app.addEventListener('submit', async ev => {
   const go = f.querySelector('.primary');
   go.disabled = true; go.innerHTML = '<span class="spin"></span>';
   try {
-    const r = await fetch(API + path, { method: 'POST', body: ep.body ? v.body || '' : undefined,
+    const r = await fetch(path, { method: 'POST', body: ep.body ? v.body || '' : undefined,
       headers: { authorization: 'Bearer ' + key(), 'content-type': 'text/plain; charset=utf-8', 'idempotency-key': crypto.randomUUID() },
       signal: AbortSignal.timeout(20000) });
     const j = await r.json().catch(() => ({}));

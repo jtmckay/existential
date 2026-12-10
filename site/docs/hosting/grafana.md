@@ -1,6 +1,6 @@
 ---
 service: hosting/grafana
-sidebar_position: 11
+sideThe Run link goes to [automation-webhook](../decree/automation-webhook.md#the-run-page)'s Run page, `https://automation-webhook.<domain>/` (Caddy redirects `/run` there).ar_position: 11
 ---
 
 # Grafana
