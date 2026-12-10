@@ -49,7 +49,7 @@ machine both have stays where it has always run:
 | | `automation` | `automation-backup` |
 |---|---|---|
 | owns | everything that reasons, routes, or calls a service API | `triage`, the backups, `notes_pull` |
-| has | service credentials, read-write `/secrets`, the inbox the webhook writes to | `/repo` read-only, `/volumes`, the master `.env` |
+| has | service credentials, read-write `/secrets`, the inbox the API writes to | `/repo` read-only, `/volumes`, the master `.env` |
 
 A check with a sibling machine is staged into `automation`. Each daemon has its
 own `inbox/` and `runs/`, and `e2e.sh` drains and grades both.
@@ -77,7 +77,7 @@ on the host and leave the answer in `/secrets`.
 ## The sibling `.stage.sh`
 
 Setup a running container cannot do to itself — anything mounted read-only or
-read once at boot, like `lib/` or the webhook's route table — goes in
+read once at boot, like `lib/` or the API's route table — goes in
 `<name>.stage.sh`, which `e2e.sh` runs on the host before the stack comes up. It
 gets `$WORK` (the clone) and nothing else.
 
@@ -90,7 +90,7 @@ check-specific belongs in `e2e.sh`.
 ## What a check may assume, and what it must not
 
 decree runs **one message at a time** *per daemon*, and a check IS that message.
-Any work a check triggers — a webhook firing, a router matching, a processor
+Any work a check triggers — an API call, a router matching, a processor
 running — is queued *behind* it and cannot start until it returns. A check can
 prove work was **enqueued**; it can never wait for it to finish.
 

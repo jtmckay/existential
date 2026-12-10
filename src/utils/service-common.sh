@@ -39,10 +39,15 @@ _enable_var_for() {
     printf 'EXIST_IS_%s_%s\n' "$cat" "$slug" | tr 'a-z-' 'A-Z_'   # tr, not ${x^^}: bash 3.2 on a Mac
 }
 
+# On when its flag is, or the flag of one of its containers that has its own
+# (<flag>_<CONTAINER>: services/automation's automation-host-api, on a GPU box that
+# runs nothing else of it).
 service_is_enabled() {
     _load_env_shared
-    local var; var="$(_enable_var_for "$1")"
-    [[ "${!var:-false}" == "true" ]]
+    local var v; var="$(_enable_var_for "$1")"
+    [[ "${!var:-false}" == "true" ]] && return 0
+    for v in $(compgen -v "${var}_"); do [[ "${!v}" == "true" ]] && return 0; done
+    return 1
 }
 
 _find_service_dirs() {

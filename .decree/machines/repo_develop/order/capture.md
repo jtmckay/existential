@@ -22,7 +22,7 @@ transcript, belong in the same place. Capture is the Input pillar made literal.
 - Before anything is written, obvious secrets are redacted: API keys and tokens of common
   shapes, `password=`/`token=` style assignments, and private key blocks. A redacted span
   is replaced by a marker that names the kind.
-- `POST /capture` on automation-webhook (the plugin's endpoint) appends the posted text with a source name, so a phone
+- `POST /capture` on the automation API (the plugin's endpoint) appends the posted text with a source name, so a phone
   shortcut or any other tool can add to the stream.
 - A prompt typed into an AI tool (one with a session id) is also appended to that session's
   Markdown file in `workspace/ai/conversations/`, one per session per day, so search finds it
@@ -47,7 +47,7 @@ transcript, belong in the same place. Capture is the Input pillar made literal.
 - **Given** two prompts in one Claude Code session and one in another
   **When** they are captured
   **Then** the two share a session id and the third has a different one
-- **Given** `POST /capture` with the webhook's token and `{"source":"phone","text":"buy filters"}`
+- **Given** `POST /capture` with the API's token and `{"source":"phone","text":"buy filters"}`
   **When** it is sent
   **Then** a line with that source and text is appended
 - **Given** two prompts in one Claude Code session

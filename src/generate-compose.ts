@@ -62,7 +62,9 @@ function findEnabledServices(repoRoot: string, env: Record<string, string>): str
       const composePath = path.join(topPath, sub.name, 'docker-compose.yml');
       if (fs.existsSync(composePath)) {
         const rel = `${top.name}/${sub.name}`;
-        if ((env[serviceEnvKey(rel)] ?? 'false').toLowerCase() === 'true') {
+        // Its flag, or the flag of one of its containers that has its own (see merge).
+        const key = serviceEnvKey(rel);
+        if (Object.entries(env).some(([k, v]) => (k === key || k.startsWith(key + '_')) && v.toLowerCase() === 'true')) {
           enabled.push(rel);
         }
       }
@@ -202,7 +204,7 @@ function ensureBindSource(rel: string, ctx: VolumeContext): void {
   if (hasTemplateFor(abs)) return;
 
   // `.env` is dot-leading like `.venv`, but it is always a file
-  // (automation/.env → .decree/.env). A directory there fails `up` outright, so
+  // (services/automation/.env → .decree/.env). A directory there fails `up` outright, so
   // get in first with the empty file the service's exist.initial.sh would make.
   if (/^\.env(\.|$)/.test(path.basename(abs))) {
     mkdirOwned(path.dirname(abs));
@@ -575,6 +577,10 @@ function merge(
     const ctx: VolumeContext = { servicePrefix: relPath, volumeSpec, hostRepoRoot, nfsAddress, env, nfsPaths, repoRoot, gpuVendor, rootlessPodman };
 
     for (const [name, svc] of Object.entries((config['services'] ?? {}) as Record<string, Record<string, unknown>>)) {
+      // A container with a flag of its own follows it (services/automation's automation-backup:
+      // EXIST_IS_SERVICES_AUTOMATION_BACKUP); every other follows its folder's.
+      const own = serviceEnvKey(`${path.dirname(relPath)}/${name}`);
+      if (((own in env ? env[own] : env[serviceEnvKey(relPath)]) ?? 'false').toLowerCase() !== 'true') continue;
       services[name] = { logging: LOG_CAP, ...adjustServicePaths(svc ?? {}, ctx) };
     }
     for (const [name, net] of Object.entries((config['networks'] ?? {}) as Record<string, unknown>)) {

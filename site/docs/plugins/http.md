@@ -14,12 +14,11 @@ won't change. Everything else (container names, services, machine internals, vol
 
 ## 1. Send something in
 
-`automation-webhook` ([decree-go](https://github.com/jtmckay/decree-go)) turns an
-HTTP POST into work. Add-on: `EXIST_IS_SERVICES_AUTOMATION_WEBHOOK=true`. See
-[Automation Webhook](../decree/automation-webhook.md).
+The [automation API](../decree/api.md) ([decree-go](https://github.com/jtmckay/decree-go),
+in the `automation` container) turns an HTTP POST into work.
 
 ```bash
-curl -X POST https://automation-webhook.$EXIST_DOMAIN/notify/Backup_done \
+curl -X POST https://automation.$EXIST_DOMAIN/notify/Backup_done \
   -H "Authorization: Bearer $SECRET" \
   --data-binary 'disk 3 is full'
 ```
@@ -88,7 +87,7 @@ disk 3 is full
   fails and says which.
 - **The body is the message content**, passed to the machine as-is.
 
-Messages come from a webhook, a cron schedule, another machine, or a file changing in the
+Messages come from the API, a cron schedule, another machine, or a file changing in the
 workspace ([File Handlers](./file-handlers.md)).
 
 ## 3. Where the data lives
@@ -109,8 +108,8 @@ disk.
 
 ## 4. Read the result
 
-Every run writes to `volumes/workspace_data/.decree/runs/<id>/` (`services/automation-backup/runs/<id>/` for the
-backup daemon's), with the `id` the webhook returned.
+Every run writes to `volumes/workspace_data/.decree/runs/<id>/` (`volumes/automation_backup_data/runs/<id>/` for the
+backup daemon's), with the `id` the API returned.
 
 - `message.md`: the message, with the run's `state` in its frontmatter. `done` and `failed` are
   final.

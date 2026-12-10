@@ -1,150 +1,201 @@
 services:
+  # decree's daemon for your workspace project (workspace/.decree): everything that
+  # reasons, routes or reaches a service API, and the file handlers.
   automation:
     container_name: automation
-    image: existential/decree:local  # shared image, built by existential-adhoc
+    image: existential/decree:local  # built from this folder by existential-adhoc
     working_dir: /workspace
     pull_policy: never
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
-    # The decree image is debian-based and ships setuid binaries (su, mount,
-    # passwd). Its /etc/passwd is world-writable so entrypoint.sh can add an
-    # entry for the runtime uid — see decree/Dockerfile. Without this, those
-    # two facts combine into container root, which is uid 0 against every
-    # bind mount. This neuters every setuid binary regardless of /etc/passwd.
+    # The image ships setuid binaries and a world-writable /etc/passwd (entrypoint.sh
+    # adds the runtime uid); together they would be root. This neuters every setuid binary.
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
-    # The automation daemon (~45 MiB idle, but it runs tsx in-process) and the
-    # file-handlers watcher (~80 MiB), plus a Claude Code call while a machine
-    # runs one (a node process of a few hundred MiB).
+    # The daemon (~45 MiB), the file-handlers watcher (~80 MiB), and a Claude Code
+    # call while a machine runs one (a few hundred MiB).
     deploy:
       resources:
         limits:
           memory: 1G
     networks:
       - exist
-    # Nothing here may start DECREE_: decree strips every inherited DECREE_*
-    # variable before it runs a script.
+    # Enumerated, not env_file: this container hands prompts to agents, so it gets
+    # exactly the keys its plugins read and nothing else.
     environment:
-      # Crons fire on this host's clock, not UTC (EXIST_TZ, set by ./existential.sh).
       - TZ=${EXIST_TZ:-}
-      # notify names this host in the title of every host notification.
       - EXIST_HOST_NAME=${EXIST_HOST_NAME:-}
-      # whisperx-transcribe.ts reads it: 0 means no GPU, so it asks for CPU.
       - EXIST_VRAM_GB=${EXIST_VRAM_GB:-}
-      # whisperx-transcribe.ts must send device/compute_type on every request —
-      # whisperx's async endpoints default to cuda/float16 regardless of the
-      # service's own env — so it needs the same vendor answer generate-compose uses.
       - EXIST_GPU_VENDOR=${EXIST_GPU_VENDOR:-}
-      - NTFY_URL=${EXIST_NTFY_URL}
-      # you_were_here links its push to code-server on this name.
       - EXIST_TAILNET_NAME=${EXIST_TAILNET_NAME:-}
-      # agent_task links its push to code-server.<domain> when there is no tailnet name.
       - EXIST_DOMAIN=${EXIST_DOMAIN:-}
-      # ntfy denies every publish by default, so notify.sh needs a credential.
-      # These are created by ntfy's own entrypoint — nothing to run by hand.
+      - NTFY_URL=${EXIST_NTFY_URL}
       - NTFY_USER=${EXIST_NTFY_USER:-}
       - NTFY_PASSWORD=${EXIST_NTFY_PASSWORD:-}
-      # lib/firecrawl.sh reaches http://firecrawl:3002 when this is true: over
-      # the bridge firecrawl takes no key (caddy gates only the LAN side).
       - EXIST_IS_AI_FIRECRAWL=${EXIST_IS_AI_FIRECRAWL:-false}
-      # The MCP servers pi_configure hands pi (lib/pi.sh), each only
-      # while its add-on is on.
       - EXIST_IS_AI_MCP=${EXIST_IS_AI_MCP:-false}
       - EXIST_IS_AI_QMD=${EXIST_IS_AI_QMD:-false}
-      # Start handlers.yml's machines when workspace files change (entrypoint.sh).
+      - EXIST_IS_AI_OLLAMA=${EXIST_IS_AI_OLLAMA:-false}
+      # The file handlers and one ntfy message per run that fails or waits (entrypoint.sh).
       - FILE_HANDLERS=1
-      # One ntfy message per run that fails or waits on you (entrypoint.sh).
       - ATTENTION_NOTIFY=1
       - IN_CONTAINER=1
-      # The image's HOME (/home/decree) is the container's throwaway layer, so
-      # anything written there is lost on recreate. /data is the decree_data
-      # volume: the writable path this container already has that survives a restart.
+      # The image's HOME is the throwaway layer; /data (decree_data) survives a recreate.
       - HOME=/data
-      # Claude Code for machines (lib/agent.sh) shares code-server's login: sign in
-      # once, in code-server's terminal, and both are.
+      # Claude Code shares code-server's login: sign in once, there.
       - CLAUDE_CONFIG_DIR=/claude
-      # `auto`: Claude acts on its own. It still cannot change your notes, which
-      # are mounted read-only below.
       - CLAUDE_PERMISSION_MODE=${AUTOMATION_CLAUDE_PERMISSION_MODE:-auto}
       - ANTHROPIC_API_KEY=${AUTOMATION_ANTHROPIC_API_KEY:-}
       - CLAUDE_CODE_OAUTH_TOKEN=${AUTOMATION_CLAUDE_CODE_OAUTH_TOKEN:-}
-      #- GMAIL_INITIAL_SYNC_DAYS=7
-      #- GMAIL_LABEL_FILTER=INBOX
-      # ── Service migrations and service crons ────────────────────────────
-      # These used to live in per-service *-decree sidecars. They reach their
-      # service over the exist bridge, so they only ever needed credentials,
-      # never a volume — which is why they collapse into this daemon and the
-      # backups (which do need volumes) went to decree-backup instead.
-      # Enumerated rather than env_file: this container reasons and reaches
-      # service APIs, so it gets exactly the keys it uses.
-      #
-      # nextcloud-richdocuments talks to Nextcloud's own OCS/provisioning API as
-      # admin (no docker socket here, so `occ` is not reachable — see the
-      # routine for the exact endpoints, verified against nextcloud:34.0.3).
       - NEXTCLOUD_ADMIN_USER=${NEXTCLOUD_ADMIN_USER:-}
       - NEXTCLOUD_ADMIN_PASSWORD=${NEXTCLOUD_ADMIN_PASSWORD:-}
       - COLLABORA_URL=https://${COLLABORA_DOMAIN:-collabora.$EXIST_DOMAIN}
-      # immich_setup creates Immich's admin through its own API.
       - IMMICH_ADMIN_EMAIL=${IMMICH_ADMIN_EMAIL:-}
       - IMMICH_ADMIN_NAME=${IMMICH_ADMIN_NAME:-}
       - IMMICH_ADMIN_PASSWORD=${IMMICH_ADMIN_PASSWORD:-}
-      # recipe_find and meal_plan reach Mealie as you (lib/mealie.sh), and link to it.
       - MEALIE_API_TOKEN=${MEALIE_API_TOKEN:-}
       - MEALIE_BASE_URL=${MEALIE_BASE_URL:-https://mealie.$EXIST_DOMAIN}
-      # Model globals from .env.shared. lib/model.sh resolves a role against
-      # these, so a script or migration names a role, never a tag or a host.
-      # See the "Model Selection" block in .env.exist.shared.
+      # Model roles (lib/model.sh): a script names a role, never a tag or a host.
       - EXIST_MODEL_CHAT=${EXIST_MODEL_CHAT:-}
       - EXIST_MODEL_CHAT_NUM_CTX=${EXIST_MODEL_CHAT_NUM_CTX:-65536}
       - EXIST_MODEL_VISION=${EXIST_MODEL_VISION:-}
-      # ...and where a call goes when no host offers its model.
       - EXIST_MODEL_URL=${EXIST_MODEL_URL:-}
       - EXIST_MODEL_KEY=${EXIST_MODEL_KEY:-}
-      # ollama_pull and the health checks touch ollama's own API only when it runs.
-      - EXIST_IS_AI_OLLAMA=${EXIST_IS_AI_OLLAMA:-false}
-      # A GPU service another host offers, under its lease (the fleet lib): the secret,
-      # and the controller's Loki, where every host's offers are.
+      # A GPU another host offers (the fleet lib): the secret, and the controller's Loki.
       - EXIST_FLEET_SECRET=${EXIST_FLEET_SECRET:-}
       - EXIST_FLEET_LOKI=${EXIST_FLEET_LOKI:-}
     volumes:
-      # Config, never secrets, and outside the synced workspace (decree reads
-      # .decree/.env). exist.initial.sh creates it.
-      - ../../automation/.env:/workspace/.decree/.env:ro,z
-      # Secrets stay out of workspace/, at the conventional /secrets path.
-      - ../../automation/secrets:/secrets:z
-      # The daemon's own data (emails, attention state, HOME) — a _cache in
-      # all but name. Subdirs created on first use by the scripts.
+      # Config, never secrets, kept out of the synced workspace.
+      - ./decree.env:/workspace/.decree/.env:ro,z
+      - ./secrets:/secrets:z
       - decree_data:/data:z
-      # Outside .decree, so the generated compose never lands in workspace/.
       - ../../docker-compose.yml:/work/docker-compose.yml:ro,z
-      # NOT the whole repo. This container hands prompts to agents, so what it
-      # can read is what a prompt injection can read. The whole-repo
-      # mount that used to be here existed for triage, and carried the master
-      # .env (every DB password and admin credential), .env.shared, and
-      # hosting/caddy/certs/internal-ca-key.pem — the key that signs every
-      # *.<domain> cert, i.e. a ready-made interception primitive.
-      #
-      # Triage moved to automation-backup, which does no reasoning and runs no
-      # agent, and the mount went with it. Keep it that way — if something here
-      # starts wanting /repo, mount the subtree it needs, not the root.
-      # The shared workspace, read-write, and the daemon's working directory (working_dir),
-      # as in code-server: a path means the same in both. Its .decree/ IS the project:
-      # messages, handlers and store run on the next tick, and so does `decree install
-      # <name>` from here or code-server. agent_task files its output in workspace/ai/.
-      # file-handlers.ts watches all of it; only a handler in .decree/handlers.yml
-      # turns a change into a run.
+      # Not the repo: what this container can read is what a prompt injection can read.
+      # The workspace, read-write; its .decree/ is the project.
       - workspace_data:/workspace:z
-      # Your notes are what you tell the stack to do: an automation, or the Claude
-      # it calls, reads them and never changes them. What it makes goes in ai/.
+      # Your notes are what you tell the stack to do: nothing here changes them.
       - workspace_data/notes:/workspace/notes:ro,z
-      # code-server's Claude Code login and settings (its CLAUDE_CONFIG_DIR).
       - code_server_data/home/.claude:/claude:z
-    tty: false
+
+  # The automation API: decree-go in front of the workspace project, at
+  # https://automation.<domain> (Caddy) and http://automation-api:8801. Its endpoints
+  # are workspace/.decree/decree-go.yml; an authenticated POST becomes a message
+  # through the daemon's socket. Read-only: it writes nothing itself.
+  automation-api:
+    container_name: automation-api
+    image: ghcr.io/jtmckay/decree-go:0.6.3
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    x-exist-engine:
+      rootless-podman:
+        userns_mode: keep-id
+    restart: unless-stopped
+    stop_grace_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    depends_on:
+      - automation
+    networks:
+      - exist
+    environment:
+      - DECREE_GO_SECRET=${AUTOMATION_API_SECRET}
+      # /mcp, for code-server's agents: it can start any endpoint's machine.
+      - DECREE_GO_MCP_SECRET=${AUTOMATION_MCP_SECRET}
+      # GET /openapi.json, which the Run page reads.
+      - DECREE_GO_OPENAPI=true
+    volumes:
+      - workspace_data/.decree:/project/.decree:ro,z
+    healthcheck:
+      test: ["CMD", "decree-go", "-config", "/project/.decree/decree-go.yml", "-healthcheck"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  # Off unless EXIST_IS_SERVICES_AUTOMATION_BACKUP=true: backups are not Core.
+  # The backups, triage, notes_pull and workspace_sync: every volume and the master
+  # .env, so it runs a fixed set of machines, no agent and no router.
+  automation-backup:
+    container_name: automation-backup
+    image: existential/decree:local  # built from this folder by existential-adhoc
+    pull_policy: never
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    networks:
+      - exist
+    # The master env, deliberately: db_backup reads each service's own credentials.
+    env_file:
+      - ../../.env
+    environment:
+      - TZ=${EXIST_TZ:-}
+      - EXIST_HOST_NAME=${EXIST_HOST_NAME:-}
+      # Its machines need only "is the service up"; triage clears this per test.
+      - EXIST_TEST_LIVENESS_ONLY=true
+      - IN_CONTAINER=1
+      - NTFY_URL=${EXIST_NTFY_URL}
+      - NTFY_USER=${EXIST_NTFY_USER:-}
+      - NTFY_PASSWORD=${EXIST_NTFY_PASSWORD:-}
+    volumes:
+      # Its decree project; machines, plugins and lib are installed from the host, read-only here.
+      - automation_backup_data:/work/.decree:z
+      - automation_backup_data/machines:/work/.decree/machines:ro,z
+      - automation_backup_data/plugins:/work/.decree/plugins:ro,z
+      - automation_backup_data/lib:/work/.decree/lib:ro,z
+      - ./secrets:/secrets:ro,z
+      # Every volume, read-write for restore: a new service needs no backup wiring.
+      - ../../volumes:/volumes:z
+      - workspace_data:/workspace:z
+      - workspace_share:/workspace-nas
+      - notes_share:/notes-nas:ro
+      - decree_data:/data:z
+      # The repo, read-only, for triage (each service's exist.test.sh, .env.shared).
+      - ../../:/repo:ro
+
+  # Off unless EXIST_IS_SERVICES_AUTOMATION_HOST_API=true. The host API: decree-go in
+  # front of the repo's own .decree (the host daemon works its queue), on the host's
+  # :8801 behind the fleet secret. A GPU box's lease API (`run fleet api`) is one use.
+  automation-host-api:
+    container_name: automation-host-api
+    image: ghcr.io/jtmckay/decree-go:0.6.3
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    x-exist-engine:
+      rootless-podman:
+        userns_mode: keep-id
+    restart: unless-stopped
+    stop_grace_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    security_opt:
+      - label=disable
+    networks:
+      - exist
+    ports:
+      - "8801:8801"
+    environment:
+      - EXIST_FLEET_SECRET=${EXIST_FLEET_SECRET:-}
+    volumes:
+      - ../../.decree:/project/.decree:ro,z
+    healthcheck:
+      test: ["CMD", "decree-go", "-config", "/project/.decree/decree-go.yml", "-healthcheck"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
 
 x-exist-volumes:
   decree_data: {}
-  # The user's workspace, shared with nextcloud (which serves it to the desktop
-  # client), code-server and decree. Declared identically everywhere it is mounted.
+  # The user's workspace, shared with nextcloud, code-server and qmd. Declared identically everywhere.
   workspace_data: {}
-  # code-server's, for its Claude Code login. Declared identically everywhere it is mounted.
+  # code-server's, for its Claude Code login.
   code_server_data: {}
+  # automation-backup's decree project: its plugins, runs, inbox and store.
+  automation_backup_data: {}
+  workspace_share: { nfs: true }  # A copy of your workspace/ on the NAS, synced both ways every minute; the newer edit wins.
+  notes_share: { nfs: true }  # Your notes vault on the NAS, read-only: notes-pull copies it into workspace/notes/.

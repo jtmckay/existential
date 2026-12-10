@@ -75,7 +75,7 @@ you log in; without it, it is on your network over HTTP.
 | | |
 |---|---|
 | [code-server](./services/code-server.md) | Your work dir, `workspace/`, in a browser tab: editor, plus a terminal with `claude`, `opencode` and `pi` ready, and the decree skill |
-| [Decree](./decree/decree.md) | Runs the automations in `workspace/.decree/` on a schedule or an inbox message |
+| [Decree](./decree/decree.md) | Runs the automations in `workspace/.decree/` on a schedule, an inbox message or a call to its [API](./decree/api.md) |
 | [ntfy](./services/ntfy.md) | How an automation tells you it finished, failed or is waiting for you |
 | [Search](./ai/qmd.md) | qmd over the whole work dir, a tool every agent has |
 | [Firecrawl](./ai/firecrawl.md) | The web, searched and read, a tool every agent has |

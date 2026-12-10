@@ -113,7 +113,7 @@ To ask a model, add `model` to what it uses: source `.decree/lib/model.sh` and c
 :::warning[Which daemon?]
 - **`automation`** (`workspace/.decree`): anything that reasons, routes, calls a service API or
   runs one-time setup (an order file). It has the model endpoints, pi and Claude.
-- **`automation-backup`** (`services/automation-backup/`, off by default): anything that needs
+- **`automation-backup`** (`volumes/automation_backup_data/`, off by default): anything that needs
   all of `volumes/` or the master `.env` (backups, `triage`, `notes_pull`). Never an AI call.
 - A job that needs both is two machines.
 :::
@@ -150,9 +150,9 @@ Why these run when they do.
 
 To change one later, offer the plugin again with the new file and accept it.
 
-### Webhook — when something out there happens
+### The API — when something out there happens
 
-`automation-webhook` (add-on, `EXIST_IS_SERVICES_AUTOMATION_WEBHOOK`) turns an authenticated POST
+The [automation API](../decree/api.md) turns an authenticated POST
 into a message. The plugin's `x-exist-endpoints` are added while it is installed; one of your own goes
 in `workspace/.decree/decree-go.yml`. No restart. See [Over HTTP](./http.md).
 

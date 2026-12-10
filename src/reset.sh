@@ -87,7 +87,7 @@ _generated_files() {
 _automation_state_files() (
     cd "$REPO_DIR" || exit 0
     for f in volumes/workspace_data/.decree/runs volumes/workspace_data/.decree/cache \
-             services/automation-backup/cache volumes/workspace_data/.decree/store/*/order.git.txt; do
+             volumes/automation_backup_data/cache volumes/workspace_data/.decree/store/*/order.git.txt; do
         [[ -e "$f" ]] && printf '%s\n' "$f"
     done
 )
@@ -98,7 +98,7 @@ _activated_files() {
     local f
     while IFS= read -r f; do
         printf '%s\n' "${f#"$REPO_DIR/"}"
-    done < <(find "$REPO_DIR" \( -path '*/workspace_data/.decree/machines/*/cron/*' -o -path '*/automation-backup/machines/*/cron/*' \) \
+    done < <(find "$REPO_DIR" \( -path '*/workspace_data/.decree/machines/*/cron/*' -o -path '*/automation_backup_data/machines/*/cron/*' \) \
                  -name '*.md' -type f \
                  -not -path '*/node_modules/*' 2>/dev/null | sort)
 }

@@ -74,13 +74,13 @@ log in, or over plain HTTP on your network without it.
 | | |
 |---|---|
 | [code-server](https://existential.company/docs/services/code-server) | The work dir in a browser tab: editor, plus a terminal with `claude`, `opencode` and `pi` ready, and the decree skill |
-| [Decree](https://existential.company/docs/decree/) | The automation daemon: machines run on a schedule or an inbox message |
+| [Decree](https://existential.company/docs/decree/) | The automation daemon: machines run on a schedule, an inbox message or a call to its API |
 | [ntfy](https://existential.company/docs/services/ntfy) | How an automation tells you it finished, failed or is waiting for you |
 | [Search](https://existential.company/docs/ai/qmd) | qmd over the whole work dir, a tool every agent has |
 | [Firecrawl](https://existential.company/docs/ai/firecrawl) | The web, searched and read, a tool every agent has |
 
-Everything else is an add-on, one line away: Caddy hostnames, monitoring, the webhook and
-Nextcloud for capture, apps, local AI, voice and the house.
+Everything else is an add-on, one line away: Caddy hostnames, monitoring, Nextcloud for
+capture, apps, local AI, voice and the house.
 
 ## How it fits together
 

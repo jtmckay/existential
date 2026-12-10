@@ -52,6 +52,6 @@ No department means pi's default tools and every MCP server. See
 
 ## Upgrading
 
-The version is `PI_VERSION` in `services/automation/decree/Dockerfile`. Bump it, run
+The version is `PI_VERSION` in `services/automation/Dockerfile`. Bump it, run
 `./existential.sh` (it rebuilds the decree image when its build context changes), then
 `docker compose up -d`. Nothing updates pi at runtime.

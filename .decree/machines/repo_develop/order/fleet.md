@@ -30,7 +30,7 @@ each host. Setup never makes this happen on its own: a fleet is chosen, one comm
   `/plugins/fleet_gpu.md`, the fleet lib as a plugin for a decree project of your own. It runs
   the fleet lib from the repo's plugin file, never the workspace's.
 - **Offers and leases**: a GPU box offers what it serves through `report_host`; its lease API is
-  `hosting/fleet-api` ([[gpu-box]]); `model_base`, `pi_run` and `comfy` lease through the
+  `automation-host-api` ([[gpu-box]]); `model_base`, `pi_run` and `comfy` lease through the
   `fleet` lib. `./existential.sh run peers` lists what every host offers.
 - **Services a host has off** point at the controller's domain; ntfy alone becomes the
   controller's Loki push address, relayed, so no ntfy password leaves the controller.

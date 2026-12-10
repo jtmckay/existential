@@ -12,7 +12,7 @@
 #   detached   the default write happens after capture.sh has already exited.
 #   install    the Claude Code hook is added once, survives a second install,
 #              leaves the user's other settings alone, and uninstall removes it.
-#   webhook    POST /capture routes to the capture machine, whose script appends
+#   API        POST /capture routes to the capture machine, whose script appends
 #              the posted source and text.
 #
 # Key-shaped literals are split ('AKIA''...') so the secret guards never see one.
@@ -136,13 +136,13 @@ assert_eq "nothing written outside .capture" "ws/.capture" \
     "$(cd "$TMP" && find ws -mindepth 1 -maxdepth 1 | tr '\n' ' ' | sed 's/ $//')"
 unset CLAUDE_CONFIG_DIR
 
-# ── webhook ───────────────────────────────────────────────────────────────────
+# ── the API ─────────────────────────────────────────────────────────────────────
 assert_eq "POST /capture, which the plugin brings, queues the capture machine" "capture" \
     "$(yq -r '.endpoints[] | select(.path == "/capture") | .message.machine' "${TMP}/unpacked/.decree/decree-go.yml")"
 W="${TMP}/w"; mkdir -p "$W"
 printf -- '---\nmachine: capture\n---\n{"source":"phone","text":"buy filters"}\n' > "${W}/message.md"
 # As decree runs it: in the project root, where .decree/lib/ is.
-( cd "${TMP}/unpacked" && DECREE_MESSAGE="${W}/message.md" DECREE_DATA_SOURCE=webhook CAPTURE_DIR="${W}/cap" \
+( cd "${TMP}/unpacked" && DECREE_MESSAGE="${W}/message.md" DECREE_DATA_SOURCE=api CAPTURE_DIR="${W}/cap" \
     bash .decree/machines/capture/scripts/capture.sh )
 assert_eq "the posted source and text are appended" "phone buy filters" \
     "$(jq -r '"\(.source) \(.text)"' "${W}"/cap/*-automation.jsonl 2>/dev/null)"

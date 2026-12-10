@@ -14,7 +14,7 @@ needs you, and also what is holding steady so you don't need to think about it.
 
 - The `you_were_here` plugin (a default) writes `workspace/ai/you-were-here.md` and pushes the
   digest to ntfy's `digest` topic, every morning at 07:00, and on demand through `POST
-  /you-were-here` on automation-webhook or `decree emit` from code-server's terminal.
+  /you-were-here` on the automation API or `decree emit` from code-server's terminal.
 - The ntfy message carries the digest itself, not just a link: The picture, Waiting on you,
   One next thing, Holding steady, then a link to the note. It stays under ntfy's message
   limit by cutting at section boundaries. The note also has an "Everything else" section:
@@ -63,7 +63,7 @@ that feels like nothing got done. The daily "you were here" archive already hold
 what landed, what was finished, what you were working on. A look back turns a range of it into
 something you can read in minutes, and filter to work.
 
-- On demand (`POST /look-back` on automation-webhook, or the machine run from the work dir), a
+- On demand (`POST /look-back` on the automation API, or the machine run from the work dir), a
   look back for any date range writes `workspace/ai/you-were-here/<YYYY>/look-back-<from>-<to>.md`
   and sends a short ntfy pointing at it.
   - The default range is the current year to date.

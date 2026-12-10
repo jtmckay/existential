@@ -123,11 +123,11 @@ echo ""; echo "=== Core's setup ==="
 mkdir -p "${R}/.stub"; printf '#!/bin/sh\n[ "$1" = compose ] && echo "$*" >> "%s/.stub/asked"\nexit 0\n' "$R" > "${R}/.stub/docker"
 cp "${R}/.stub/docker" "${R}/.stub/podman"   # adhoc takes podman when it is here
 chmod +x "${R}/.stub/docker" "${R}/.stub/podman"; PATH="${R}/.stub:${PATH}"; export PATH
-out="$("$BASH" services/automation/exist.initial.sh 2>&1)"; rc=$?
+out="$(EXIST_IS_SERVICES_AUTOMATION=true "$BASH" services/automation/exist.initial.sh 2>&1)"; rc=$?
 assert_eq "automation's exist.initial.sh runs" "0" "$rc"
 [[ "$rc" == 0 ]] || printf '%s\n' "$out" | tail -5 | sed 's/^/        /'
 assert_has "...and installs its plugins in adhoc" "$(cat "${R}/.stub/asked" 2>/dev/null)" "plugins.sh sync automation"
-assert_eq "...and a second run changes nothing" "" "$("$BASH" services/automation/exist.initial.sh 2>&1)"
+assert_eq "...and a second run changes nothing" "" "$(EXIST_IS_SERVICES_AUTOMATION=true "$BASH" services/automation/exist.initial.sh 2>&1)"
 
 echo ""; echo "=== host plugins ==="
 # A host plugin's script runs on the host. reporting's, taken out of its plugin

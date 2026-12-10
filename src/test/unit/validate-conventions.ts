@@ -420,16 +420,15 @@ function checkRestartPolicy(): string[] {
 }
 
 // One decree version: the decree image's DECREE_TAG, which CI installs and the host
-// daemon's page says to install. The webhook image bundles decree too, and is released
+// daemon's page says to install. decree-go (the two automation APIs) bundles decree too, and is released
 // on its own: its version only has to share the minor (0.6.x), as patches stay compatible.
 function checkDecreeVersions(): string[] {
   const read = (f: string) => fs.existsSync(path.join(REPO_ROOT, f)) ? fs.readFileSync(path.join(REPO_ROOT, f), 'utf8') : '';
-  const tag = /^ARG DECREE_TAG=v(\S+)$/m.exec(read('services/automation/decree/Dockerfile'))?.[1];
+  const tag = /^ARG DECREE_TAG=v(\S+)$/m.exec(read('services/automation/Dockerfile'))?.[1];
   if (!tag) return [];
   const minor = (v: string) => v.split('.').slice(0, 2).join('.');
   const pins: Array<[string, RegExp, boolean]> = [
-    ['services/automation-webhook/docker-compose.exist.yml', /image: ghcr\.io\/jtmckay\/decree-go:(\S+)/g, true],
-    ['hosting/fleet-api/docker-compose.exist.yml', /image: ghcr\.io\/jtmckay\/decree-go:(\S+)/g, true],
+    ['services/automation/docker-compose.exist.yml', /image: ghcr\.io\/jtmckay\/decree-go:(\S+)/g, true],
     ['.github/workflows/ci.yml', /install\.sh \| sh -s -- v(\S+)/g, false],
     ['site/docs/hosting/host-daemon.md', /install\.sh \| sh -s -- v(\S+)/g, false],
     ['site/docs/hosting/controller-and-workers.md', /install\.sh \| sh -s -- v(\S+)/g, false],
@@ -666,6 +665,8 @@ function main(): number {
     if (!fs.existsSync(catDir)) continue;
     for (const e of fs.readdirSync(catDir, {withFileTypes: true})) if (isServiceDir(path.join(catDir, e.name))) serviceSlugs.add(e.name);
   }
+  // services/automation's containers with a flag of their own (src/services.sh).
+  serviceSlugs.add('automation-backup').add('automation-host-api');
   // The plugin system's (PLUGIN_KERNEL) and what a new project starts with
   // (PLUGIN_DEFAULTS), both in lib/plugin.sh.
   const libFile = path.join(REPO_ROOT, 'automation/lib/plugin.sh');

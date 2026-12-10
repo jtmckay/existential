@@ -45,7 +45,7 @@ services:
       # Recorder SQLite + YAML config — must be local; NFS breaks the recorder DB.
       # TODO: no backup cron wired up yet. Add `homeassistant_data homeassistant`
       # to volume_backup's cron files (automation/plugins/volume_backup.md) —
-      # out of scope for this directory, see services/automation-backup/.
+      # out of scope for this directory, see volumes/automation_backup_data/.
       - homeassistant_data:/config
       - ./entrypoint.sh:/entrypoint.sh:ro
     # Bridge network (`exist`), not `network_mode: host`. Upstream's own docs

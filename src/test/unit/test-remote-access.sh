@@ -25,7 +25,7 @@ trap 'rm -rf "$WORK"' EXIT
 # ── Core binds loopback by default: EXIST_CORE_BIND (code-server, ntfy) and LOKI_BIND are
 # how a host without Tailscale opens them, both defaulting to 127.0.0.1 ──
 
-for svc in services/code-server services/ntfy services/automation hosting/loki; do
+for svc in services/code-server services/ntfy automation hosting/loki; do
     f="${REPO_DIR}/${svc}/docker-compose.exist.yml"
     bad="$(awk '/^ *ports:/{on=1; next} on && /^ *- /{print; next} {on=0}' "$f" | grep -v -e '"127\.0\.0\.1:' -e '"${LOKI_BIND:-127\.0\.0\.1}:' -e '"${EXIST_CORE_BIND:-127\.0\.0\.1}:' || true)"
     if [[ -z "$bad" ]]; then _ok "${svc} publishes only on 127.0.0.1 by default"; else _fail "${svc} publishes only on 127.0.0.1 by default" "$bad"; fi

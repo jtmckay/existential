@@ -27,7 +27,7 @@ flowchart TB
     subgraph addons["Optional add-ons"]
         ai["Local AI<br/><i>Ollama · qmd · Firecrawl</i>"]
         voice["Voice &amp; Home<br/><i>Home Assistant · wyoming-whisper · wyoming-piper</i>"]
-        files["Capture<br/><i>automation-webhook · Nextcloud syncs workspace/</i>"]
+        files["Capture<br/><i>Nextcloud syncs workspace/</i>"]
         more["Network · Monitoring · Apps<br/><i>Caddy · Dashy · Grafana · Actual Budget · …</i>"]
     end
 
@@ -60,7 +60,7 @@ flowchart TB
    automations). code-server opens it with `claude` and `opencode` in the terminal.
    [Nextcloud](./storage/nextcloud.md) can sync it to other devices.
 2. **decree runs it.** Machines in `workspace/.decree/` run on a schedule, a file change, an
-   inbox message or a webhook, and report through ntfy. Each is a [plugin](./plugins/index.md),
+   inbox message or a call to the [automation API](./decree/api.md), and report through ntfy. Each is a [plugin](./plugins/index.md),
    off until turned on. With Monitoring, run logs go to Loki.
 3. **A model is a URL.** Everything that needs one uses an OpenAI-compatible `/v1` address:
    Ollama here, llama.cpp on [another box](./hosting/ai-box.md), anything that serves `/v1`.
@@ -153,7 +153,7 @@ name is the container prefix, the flag and the hostname.
 Everything joins one Docker network, `exist`, and reaches the rest by container name:
 
 ```
-http://ollama:11434     http://firecrawl:3002     http://automation-webhook:8801
+http://ollama:11434     http://firecrawl:3002     http://automation-api:8801
 ```
 
 - Core's two web apps publish one port each, on loopback, for `tailscale serve`.

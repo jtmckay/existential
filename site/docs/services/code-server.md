@@ -67,8 +67,8 @@ tmx claude                            # attach to it
 `workspace/.claude/skills/`: decree's own, and one for each plugin on that carries one
 (`existential` for writing a machine here, `gpu-leasing` for anything on the GPU box). With
 the [Search](../ai/qmd.md) add-on they can also search this site, the `existential`
-collection. With [automation-webhook](../decree/automation-webhook.md) on, both get its MCP
-server, `decree`: a tool per webhook endpoint, which starts that machine, and each run's
+collection. With automation on, both get its [API](../decree/api.md)'s MCP
+server, `decree`: a tool per API endpoint, which starts that machine, and each run's
 status. Claude asks before each `decree` call, since each one queues real work.
 
 **pi** is set up on the stack's model (the `pi` plugin, on by default). **With `capture` on**

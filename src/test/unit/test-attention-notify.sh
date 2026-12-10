@@ -127,7 +127,7 @@ check "a failed notify run is never reported" "[[ \$(ls '$P/.decree/runs' | wc -
 
 # On in a fresh install: the automation container starts it, nothing to configure.
 check "the automation container starts it" "grep -qx '      - ATTENTION_NOTIFY=1' '${REPO_DIR}/services/automation/docker-compose.exist.yml'"
-check "the entrypoint runs it beside the daemon" "grep -qF 'bash .decree/lib/attention-notify.sh' '${REPO_DIR}/services/automation/decree/entrypoint.sh'"
+check "the entrypoint runs it beside the daemon" "grep -qF 'bash .decree/lib/attention-notify.sh' '${REPO_DIR}/services/automation/entrypoint.sh'"
 
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
 

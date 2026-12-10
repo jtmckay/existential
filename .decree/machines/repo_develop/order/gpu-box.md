@@ -16,7 +16,7 @@ so the card is taken in turns.
   at it. It covers:
   - one card taken in turns: `lease_gpu` (a host plugin extending decree's `decree_lease`) on
     the box, where a lease unloads the others first, asked for from the box or another host
-    through the box's lease API, `hosting/fleet-api` (decree-go pulled as an image, run by
+    through the box's lease API, `automation-host-api` (decree-go pulled as an image, run by
     Compose with `restart: unless-stopped`, on `:8801` behind the fleet secret), turned on by
     `./existential.sh run fleet api`; nothing starts it from the host;
   - GPU containers under rootless podman with CDI;

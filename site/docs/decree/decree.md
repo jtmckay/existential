@@ -22,11 +22,16 @@ sidebar_position: 1
 
 ## Running Decree
 
-- **`automation`**: routing, AI work, every one-time setup (order file).
+Both containers are in the repo's `automation/` folder:
+
+- **`automation`**: routing, AI work, every one-time setup (order file), and the
+  [automation API](./api.md), which starts a machine from an HTTP POST.
 - **[`automation-backup`](./automation-backup.md)** (off by default): backups, triage, and anything
   needing bulk volume access.
 
-Each is its own decree project with its own runs.
+Each is its own decree project with its own runs. Automation is on wherever the stack runs:
+`EXIST_IS_SERVICES_AUTOMATION=false` in `.env.shared` turns it off, which leaves the stack without its
+automations.
 
 ```bash
 docker exec automation decree status        # runs by state, and what is queued
@@ -35,7 +40,7 @@ echo | docker exec -i automation decree emit --machine <name>   # run one by han
 ```
 
 Every machine and chain an install has is drawn in `workspace/.decree/system.md`, and each
-machine in its own `machines/<name>/graph.md` (and the same in `services/automation-backup/`),
+machine in its own `machines/<name>/graph.md` (and the same in `volumes/automation_backup_data/`),
 redrawn whenever `./existential.sh` installs a change. Which machines those
 are is up to you: see [Plugins](../plugins/index.md).
 
@@ -68,7 +73,7 @@ A machine's Claude runs unattended in Claude Code's `auto` mode.
 - It can use everything else the container reaches: the rest of the workspace, automation's
   service credentials, the network. Output goes to `workspace/ai/`.
 - **That includes your stored passwords.** `/secrets` (rclone, Gmail, Actual Budget, SSH keys)
-  and `automation/.env` are in the same container. A machine that hands Claude something from
+  and `services/automation/decree.env` are in the same container. A machine that hands Claude something from
   outside, an email, a newsletter, a web page, hands it whatever instructions are hidden in
   it, and in `auto` mode a prompt injection that gets past Claude's own checks could read those
   files and send them out over the network. Turn on only the machines that feed Claude outside

@@ -11,7 +11,7 @@ What runs your automations, and how to write one. What they do for a person:
 :::
 
 Every machine the stack ships is a plugin: one file in `automation/plugins/<name>.md` holding
-the machine, its scripts, the webhook endpoints that start it and, if it has one, its schedule.
+the machine, its scripts, the API endpoints that start it and, if it has one, its schedule.
 It is a [decree plugin file](https://github.com/jtmckay/decree/blob/main/docs/reference/plugins.md),
 which `decree install` installs, with this stack's own keys beside decree's, each `x-exist-…`.
 An install has only the plugins it turned on, each at the version in its checkout. Pull the repo
@@ -40,7 +40,7 @@ x-exist-project: automation   # which decree project runs it: automation, backup
 x-exist-lib:            # each becomes .decree/lib/<path>, which its scripts source by that path
   my_plugin/helper.sh: |
     …
-x-exist-endpoints:      # added to the webhook while it is installed
+x-exist-endpoints:      # added to the automation API while it is installed
   - path: /my/{thing}
     message: { machine: my_plugin, params: { … } }
 x-exist-skills:         # each becomes workspace/.claude/skills/<name>/SKILL.md while it is on
@@ -70,7 +70,7 @@ Every plugin is in that one folder, and its `x-exist-project` says which decree 
 | `x-exist-project` | Where it is installed | What it runs |
 |---|---|---|
 | `automation` | `workspace/.decree` | everything that reasons, routes or calls a service |
-| `backup` | `services/automation-backup/` | backups, triage, workspace sync |
+| `backup` | `volumes/automation_backup_data/` | backups, triage, workspace sync |
 | `host` | the repo's own `.decree` | what runs on the host itself, in [the host daemon](../hosting/host-daemon.md): [updates](../hosting/updates.md) |
 
 None of them is on until you say so. What is on is each project's own list,
@@ -131,8 +131,8 @@ plugin you accept from another stack can replace it, nor one of decree's. Everyt
 
 ## Between stacks
 
-Off until `./existential.sh plugin on plugin_share plugin_offer`, which also needs
-[automation-webhook](../decree/automation-webhook.md). With it on, another stack can ask yours for a
+Off until `./existential.sh plugin on plugin_share plugin_offer`, which works through the
+[automation API](../decree/api.md). With it on, another stack can ask yours for a
 plugin, and yours can ask theirs. Nothing is installed anywhere without a person accepting it.
 
 - `plugin_share`: another stack asks for one of your machines (`POST
@@ -140,11 +140,11 @@ plugin, and yours can ask theirs. Nothing is installed anywhere without a person
   list in `PLUGIN_SHARE_ALLOW`, otherwise once you say yes on your phone. Asked for no machine
   (`POST /plugins/share/<client>`), it sends the list of your machines, each marked free or asks.
   A machine is sent as the plugin file it was installed from.
-  Only clients with a `PLUGIN_SHARE_CALLBACK_<CLIENT>` in `automation/.env` (and its `_TOKEN`)
+  Only clients with a `PLUGIN_SHARE_CALLBACK_<CLIENT>` in `services/automation/decree.env` (and its `_TOKEN`)
   can be sent anything.
 - `plugin_request`: you ask another stack for its list, or for one machine. Set
   `PLUGIN_SHARE_NAME` (this stack's name, as the other stack knows it) and `PLUGIN_PEER_<FROM>`
-  (its webhook's address) with `PLUGIN_PEER_<FROM>_TOKEN` in `automation/.env`, then `POST
+  (its automation API's address) with `PLUGIN_PEER_<FROM>_TOKEN` in `services/automation/decree.env`, then `POST
   /request/plugins/<from>[/<machine>]`.
 - `plugin_offer`: what comes back, at `/plugins/offer/<from>`. A list goes to your phone, with
   the line that asks for one; a plugin waits in `ai/proposed/` until you

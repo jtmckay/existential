@@ -83,7 +83,7 @@ Each run ends in a line like `✓ <run> done in 0s`. A plugin's own output is in
 
 With the daemon installed, it is the one thing started at boot, and it can start the rest.
 `./existential.sh plugin on boot_services`, then write `.decree/boot.sh`. It runs once each time the
-daemon starts (a cron file of the `boot_services` machine's, `cron: "@reboot"`), with [`tmx`](https://github.com/jtmckay/existential/blob/main/services/automation/decree/tmx.sh)
+daemon starts (a cron file of the `boot_services` machine's, `cron: "@reboot"`), with [`tmx`](https://github.com/jtmckay/existential/blob/main/automation/decree/tmx.sh)
 in reach, so each process gets its own tmux session and is left alone if it already runs:
 
 ```bash

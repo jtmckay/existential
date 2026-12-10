@@ -40,10 +40,8 @@ exist_self_elevate() {
     # conditional --user (this copy had none, so every test ran as root) and the
     # TTY detection (this copy had none either, so `./existential.sh test <slug>`
     # got compose's default pseudo-TTY and failed whenever stdin was a pipe).
-    local repo
-    repo="$(cd "$(dirname "${BASH_SOURCE[1]}")/../.." && pwd)"
     # shellcheck source=../utils/adhoc.sh
-    . "${repo}/src/utils/adhoc.sh"
+    . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../utils" && pwd)/adhoc.sh"
     adhoc_self_elevate "${BASH_SOURCE[1]}"
 }
 

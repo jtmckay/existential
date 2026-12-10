@@ -110,7 +110,7 @@ x-exist-skills:
     - **The stack's own docs** (the existential site: services, hosting, plugins, flows) are
       the qmd collection `existential`, searched only when asked: the `query` tool with
       `"collections": ["existential"]`. The person's notes are the default collections.
-    - **The decree MCP tools** (`mcp__decree__*`, when automation-webhook is on) start a
+    - **The decree MCP tools** (`mcp__decree__*`, from the automation API) start a
       machine through one of its endpoints and follow the run (`run_status`). Each call queues
       real work: say what it will do first.
 ---

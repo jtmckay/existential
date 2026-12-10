@@ -110,7 +110,7 @@ cron:
       http://grafana:3000/api/health          - grafana
       http://prometheus:9090/-/healthy        - prometheus
       http://loki:3100/ready                  - loki
-      http://automation-webhook:8801/healthz  - automation-webhook
+      http://automation-api:8801/healthz          - the automation API
       http://uptime-kuma:3001               - uptime-kuma (any 200)
       http://open-webui:8080/health           - open-webui
 ---

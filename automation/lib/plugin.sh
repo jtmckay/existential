@@ -269,7 +269,7 @@ plugin_extras() {  # <dir> <wanted> <project>
             if [[ -f "$REST" ]]; then
                 yq --front-matter=extract '.["x-exist-endpoints"]' "$src" > "${TMPDIR:-/tmp}/exist-endpoints.yml"
                 yq -i ".endpoints += load(\"${TMPDIR:-/tmp}/exist-endpoints.yml\")" "$REST"
-            else echo "plugin: ${n} has endpoints, and there is no ${REST} (turn on automation-webhook)"; fi
+            else echo "plugin: ${n} has endpoints, and there is no ${REST} (is automation on? EXIST_IS_SERVICES_AUTOMATION)"; fi
         fi
     done
 }

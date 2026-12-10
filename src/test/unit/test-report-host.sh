@@ -91,8 +91,8 @@ mkdir -p "${L}/resources" "${L}/leases"
 printf '{"resource":"gpu","mode":"free","holders":[{"lease":"R1","mode":"free","state":"held","expires":"2026-12-07T02:00:00.000Z"}],"queue":[{"lease":"R2","mode":"llm","asked":"2026-12-07T01:10:00.000Z","position":1}]}\n' > "${L}/resources/gpu.json"
 printf '{"run":"R1","holder":"manual"}\n' > "${L}/leases/R1.json"
 printf '{"run":"R2","holder":"gateway"}\n' > "${L}/leases/R2.json"
-mkdir -p "${I}/services/automation/decree"
-cp "${REPO_DIR}/services/automation/decree/tmx.sh" "${I}/services/automation/decree/"
+mkdir -p "${I}/services/automation"
+cp "${REPO_DIR}/services/automation/tmx.sh" "${I}/services/automation/"
 
 report() {  # [PATH]
     rm -f "${TMP}/body" "${TMP}/pushed-to"

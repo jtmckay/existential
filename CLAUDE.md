@@ -34,7 +34,10 @@ management, productivity apps. All services are Docker containers on a bridge ne
 
 No registry, no plugin system. `EXIST_IS_<CATEGORY>_<SLUG>` is derived from the folder path, so
 *adding a service is adding a folder*. If a change makes that sentence less true, it is probably
-the wrong change. User-facing version: `site/docs/how-it-works.md`.
+the wrong change. User-facing version: `site/docs/how-it-works.md`. `services/automation` is
+decree, the glue (Core everywhere, not in `service`'s picker): four containers, two of them
+(`automation-backup`, `automation-host-api`) under a flag of their own,
+`EXIST_IS_SERVICES_AUTOMATION_<CONTAINER>`, which a container named for it follows.
 
 **Every decree machine the repo ships is in one place, `automation/plugins/`.** A plugin is a
 file: `automation/plugins/<name>.md` is one **decree plugin file** (decree's `name`, `extends`,
@@ -75,8 +78,8 @@ moves into `.decree/plugins/`; no machine installs. No code in a machine's `stat
 0.6's rule: code is `scripts/`, from the plugin file); data a person edits lives in the store
 (`workspace/.decree/store/<plugin>/`, a plugin's `state:`, which each machine's `state/` links
 to). User-facing: `site/docs/plugins/offer-and-accept.md`. A config file that is yours (`handlers.yml`,
-`decree-go.yml`) ships as a `<name>.exist.<ext>` example and is copied to
-its real name once. → `.claude/reference/decree.md`
+`decree-go.yml`, `decree.env`) ships as a `<name>.example.<ext>` example and is copied to
+its real name once (`.exist.` is for what renders in place). → `.claude/reference/decree.md`
 
 ---
 
@@ -92,14 +95,14 @@ existing patterns first; invent only when you must.** When in doubt, copy the cl
    working code without a concrete problem to solve.**
 2. **Custom logic is bash (preferred), TypeScript via `tsx`, or Go. Never Python for code we
    own.** Scripts run in the adhoc or decree container, which has bash and `tsx` but no Go
-   toolchain — so Go is for compiled services, not scripts. Go services carry their own `go
-   test` suite and are **not** part of `./existential.sh test` (see
-   `.claude/reference/testing.md`). External tooling (pi packages, upstream configs) stays in
+   toolchain — so Go is for compiled services, not scripts. A Go service carries its own `go
+   test` suite, which `./existential.sh test` does not run. External tooling (pi packages, upstream configs) stays in
    whatever language it shipped in. **Bash that runs on the host** (`existential.sh`, what it
    sources, `exist.initial.sh`) **runs on a Mac too**: bash 3.2 and BSD tools, checked by
    `./existential.sh test host`.
 3. **Configuration is YAML.** `.env` is for secrets/host-specific values only.
-4. **`src/` = host-run scripts. `automation/` = scheduled/webhook/decree-triggered work.**
+4. **`src/` = host-run scripts. `automation/` = scheduled/API/decree-triggered work**;
+   `services/automation` runs it.
    decree machines and every line of their code are plugins in `automation/plugins/`.
 5. **Repeatable work is a decree machine** (a plugin in `automation/plugins/`), not host cron or
    one-off `docker exec`. One-shots stay as `exist.<action>.sh`.
@@ -211,7 +214,7 @@ reports the host to its controller, `boot_services` runs `.decree/boot.sh` once 
 starts, `check_versions` says weekly which pinned images are behind, `update_ubuntu` patches an
 Ubuntu host, and `lease_gpu` (a `decree_lease`) has a GPU box's llama.cpp, ComfyUI and TTS take
 turns on its card (with `comfy` on there too, the box runs ComfyUI workflows for any host behind
-its `fleet-api`); all six are host plugins (`x-exist-project: host`), run by a decree daemon in
+its `automation-host-api`); all six are host plugins (`x-exist-project: host`), run by a decree daemon in
 the repo's own `.decree`, started now and at every boot by `./existential.sh run host-daemon install`
 (a systemd user unit with linger, or a LaunchAgent), which every run offers while none runs.
 `reset` archives every rendered file to `archive/<timestamp>/` so the next run renders
@@ -354,13 +357,14 @@ covers how existential uses it. The rules worth keeping here:
 
 **Three decree projects, all installed from `automation/plugins/` by `x-exist-project` tag, not one per
 service:** the host's (the repo's `.decree`, above), and two daemons in containers. `automation` (`workspace/.decree`) runs everything that reasons, routes or reaches a service API, including
-every order file. `automation-backup` (`services/automation-backup/`, off by default: backups are not
+every order file, and serves the automation API (decree-go, `automation.<domain>`). `automation-backup`
+(its project the `automation_backup_data` volume, off by default: backups are not
 Core) mounts `volumes/` wholesale, **the repo read-only**, and takes the master `.env`. It runs the backups plus
 anything else that needs that bulk access and makes no AI call (`triage`, `notes_pull`,
 `workspace_sync`).
 **`/repo` is mounted there and nowhere else**: `automation` puts what it reads in front of a
 model, so what that container can read is what a prompt injection can read. Both run
-`automation/lib/`. `automation` mounts none of the repo but `automation/.env` and `/secrets`: not the
+`automation/lib/`. `automation` mounts none of the repo but `services/automation/decree.env` and `/secrets`: not the
 plugins, not any project's list. Nothing secret goes under `workspace/`: `.env` and `/secrets` stay in `automation/`. A service gets **no** `*-decree` sidecar; a new
 backup is a line in a backup plugin's cron files.
 

@@ -33,10 +33,10 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 R="${TMP}/repo"
 mkdir -p "${R}/src/utils" "${R}/automation"
 cp -r "${REPO_DIR}/automation/plugins" "${REPO_DIR}/automation/lib" "${R}/automation/"
-cp "${REPO_DIR}/automation/decree-go.exist.yml" "${R}/automation/"
+cp "${REPO_DIR}/automation/decree-go.example.yml" "${R}/automation/"
 cp "${SRC_DIR}/plugins.sh" "${R}/src/"
 D="${R}/volumes/workspace_data/.decree"
-mkdir -p "$D"; cp "${REPO_DIR}/automation/decree-go.exist.yml" "${D}/decree-go.yml"
+mkdir -p "$D"; cp "${REPO_DIR}/automation/decree-go.example.yml" "${D}/decree-go.yml"
 
 plug() { REPO_DIR="$R" bash "${R}/src/plugins.sh" "$@" 2>&1 </dev/null; }
 on_list() { xargs < "${1:-$D}/plugins/.on"; }

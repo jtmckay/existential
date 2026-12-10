@@ -5677,7 +5677,7 @@ x-exist-endpoints:
   # ComfyUI generation from anything that can POST. The body is the prompt;
   # everything else is a path parameter, because the body is never parsed.
   #
-  #   curl -X POST https://automation-webhook.<domain>/comfy/image-text/sunset \
+  #   curl -X POST https://automation.<domain>/comfy/image-text/sunset \
   #     -H "Authorization: Bearer <secret>" --data-binary 'a sunset over mountains'
   #
   # `type` names a workflow binding in lib/comfy/workflows/ (this plugin's lib); `name`

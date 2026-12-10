@@ -96,7 +96,7 @@ scripts:
     # Each project's machines, and its plugins: what decree installed there from
     # plugins/ (the ones turned on and the ones they need).
     : > "${tmp}/machine"; : > "${tmp}/plugin"; : > "${tmp}/cron"
-    for p in automation:volumes/workspace_data/.decree automation-backup:services/automation-backup host:.decree; do
+    for p in automation:volumes/workspace_data/.decree automation-backup:volumes/automation_backup_data host:.decree; do
         name="${p%%:*}" dir="${repo}/${p#*:}"
         [[ -d "$dir" ]] || continue
         for m in "$dir"/machines/*/machine.yml; do
@@ -171,7 +171,7 @@ scripts:
     # are in the store, so a run that ends while it is down is sent once it is
     # back. A new Loki address restarts it.
     # shellcheck source=/dev/null
-    . "${repo}/services/automation/decree/tmx.sh"
+    . "${repo}/services/automation/tmx.sh"
     if command -v alloy >/dev/null 2>&1; then
         if [[ "$(cat "${store}/alloy-loki" 2>/dev/null || true)" != "$loki" ]]; then
             tmux kill-session -t "=reporting-alloy" 2>/dev/null || true
@@ -273,7 +273,7 @@ x-exist-lib:
     loki.source.file "decree_events" {
     	targets = [
     		{ __path__ = sys.env("EXIST_REPO") + "/volumes/workspace_data/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "automation" },
-    		{ __path__ = sys.env("EXIST_REPO") + "/services/automation-backup/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "automation-backup" },
+    		{ __path__ = sys.env("EXIST_REPO") + "/volumes/automation_backup_data/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "automation-backup" },
     		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "host" },
     	]
     	forward_to = [loki.process.decree_events.receiver]
@@ -314,7 +314,7 @@ x-exist-lib:
     loki.source.file "decree_script_output" {
     	targets = [
     		{ __path__ = sys.env("EXIST_REPO") + "/volumes/workspace_data/.decree/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "automation" },
-    		{ __path__ = sys.env("EXIST_REPO") + "/services/automation-backup/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "automation-backup" },
+    		{ __path__ = sys.env("EXIST_REPO") + "/volumes/automation_backup_data/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "automation-backup" },
     		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "host" },
     	]
     	forward_to = [loki.process.decree_script_output.receiver]

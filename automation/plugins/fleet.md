@@ -185,7 +185,7 @@ x-exist-skills:
   gpu-leasing: |
     ---
     name: gpu-leasing
-    description: How work in this stack (existential) uses a GPU on another host - the fleet's offers and leases (fleet_use, fleet_done, lease_gpu, fleet-api). INVOKE when a machine or script calls a model, ComfyUI or TTS, when work should run on the GPU box, or when a model or image call waits, fails with "would lease it", or uses the wrong host.
+    description: How work in this stack (existential) uses a GPU on another host - the fleet's offers and leases (fleet_use, fleet_done, lease_gpu, automation-host-api). INVOKE when a machine or script calls a model, ComfyUI or TTS, when work should run on the GPU box, or when a model or image call waits, fails with "would lease it", or uses the wrong host.
     ---
 
     # GPU leasing: one card, taken in turns
@@ -200,7 +200,7 @@ x-exist-skills:
     ## Who does what
 
     - **The box** runs `lease_gpu` in its host daemon (decree's `decree_lease`, one resource
-      `gpu`) and `fleet-api` (decree-go on `:8801`, behind `EXIST_FLEET_SECRET`) in front of it.
+      `gpu`) and `automation-host-api` (decree-go on `:8801`, behind `EXIST_FLEET_SECRET`) in front of it.
       Its `report_host` tells the controller what it offers: one offer per service,
       with the service's `url`, where to ask for the lease (`lease`) and the lease API (`api`).
     - **The controller** keeps the offers in its Loki and answers where a service is. Traffic
@@ -252,14 +252,14 @@ x-exist-skills:
 
     - **"no host that offers X would lease it"**: a host offers it but every lease failed. Look
       at the box's `lease_gpu` runs (`decree status` in its repo's `.decree`) and its
-      `fleet-api` logs.
+      `automation-host-api` logs.
     - **A call waits a long time**: another holder has the card in another mode, or ComfyUI
       finishes work sent to it outside any lease first; `fleet_lease` waits its turn, however
       long (`FLEET_WAIT` seconds gives up sooner). `GET /gpu` on the box is the card's state.
     - **The wrong host, or no fleet**: `EXIST_FLEET_SECRET` blank, or no `EXIST_FLEET_LOKI` (set
       from `EXIST_CONTROLLER`), means no fleet, and every caller uses its own address.
     - The stack's own docs say more: search them with the qmd `query` tool and
-      `"collections": ["existential"]` (`hosting/ai-box.md`, `hosting/fleet-api.md`,
+      `"collections": ["existential"]` (`hosting/ai-box.md`, `decree/host-api.md`,
       `hosting/controller-and-workers.md`).
 ---
 # fleet

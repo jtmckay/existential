@@ -40,7 +40,7 @@ services:
       resources:
         limits:
           memory: 2G
-    # The image's baked HEALTHCHECK (automation/Dockerfile) is
+    # The image's baked HEALTHCHECK (services/automation/Dockerfile) is
     # `grep -q decree /proc/1/comm`, written for the decree daemons where PID 1
     # execs `decree daemon`. This entrypoint execs code-server instead, whose
     # PID 1 /proc/1/comm is `MainThread` (verified: `docker exec code-server
@@ -97,9 +97,9 @@ services:
       # pi's other MCP servers, the same ones automation's pi gets (lib/pi.sh).
       - EXIST_IS_AI_FIRECRAWL=${EXIST_IS_AI_FIRECRAWL:-false}
       - EXIST_IS_AI_MCP=${EXIST_IS_AI_MCP:-false}
-      # automation-webhook's MCP (decree-go's /mcp), for both CLIs when it is on.
-      - EXIST_IS_SERVICES_AUTOMATION_WEBHOOK=${EXIST_IS_SERVICES_AUTOMATION_WEBHOOK:-false}
-      - AUTOMATION_WEBHOOK_MCP_SECRET=${AUTOMATION_WEBHOOK_MCP_SECRET:-}
+      # The automation API's MCP (decree-go's /mcp), for both CLIs when automation is on.
+      - EXIST_IS_SERVICES_AUTOMATION=${EXIST_IS_SERVICES_AUTOMATION:-false}
+      - AUTOMATION_MCP_SECRET=${AUTOMATION_MCP_SECRET:-}
     volumes:
       - ./entrypoint.sh:/entrypoint.sh:ro
       # model.sh, pi.sh and capture/ are read from /workspace/.decree/lib/, where

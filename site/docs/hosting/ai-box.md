@@ -74,7 +74,7 @@ With the `comfy` plugin on too (`./existential.sh plugin on comfy`), the box run
 | `GET /comfy/run/<id>` | `{state: waiting\|running\|done\|failed, files: [{filename, url}], error}`, each `url` ComfyUI's `/view` of one output to download; `waiting` while the GPU is busy |
 
 The run takes the `comfy` lease itself. The box's `comfy` offer then carries `generate` (where to
-POST, on its [fleet API](./fleet-api.md)) and `workflows` (the types). It needs `node` (22.18 or later) or `tsx`, and `yq`, on the host
+POST, on its [host API](../decree/host-api.md)) and `workflows` (the types). It needs `node` (22.18 or later) or `tsx`, and `yq`, on the host
 daemon's `PATH`.
 
 ## GPU containers: rootless podman with CDI
@@ -224,7 +224,7 @@ the Gradio UI and its API.
 
 ## Leases from another host
 
-For another host to take a lease, the box needs its lease API, [fleet-api](./fleet-api.md):
+For another host to take a lease, the box needs its lease API, the [host API](../decree/host-api.md):
 decree-go, pulled as an image and run by Compose, in front of the box's `.decree` on
 `:8801` with the fleet's secret ([Leases](./controller-and-workers.md#leases)). One command turns
 it on and starts it; it comes back with the container engine after every reboot, and each host

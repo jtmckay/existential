@@ -7,7 +7,7 @@
 #
 #   1. No --user, so the container ran as root and every file it wrote into a
 #      bind mount landed root-owned on the host. That is how .env.shared,
-#      automation/secrets/gmail/*, and automation/cron/*.md ended up unwritable
+#      services/automation/secrets/gmail/*, and automation/cron/*.md ended up unwritable
 #      by the daemons that then had to read them — and `run fix-permissions`
 #      exists as the recovery hatch for exactly this.
 #   2. Hardcoded -it, which fails with "the input device is not a TTY" whenever
@@ -76,7 +76,7 @@ _ADHOC_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # label at build, so a changed Dockerfile is noticed on an existing install.
 adhoc_context_hash() {
     local f
-    (cd "${_ADHOC_REPO}/services/automation/decree" \
+    (cd "${_ADHOC_REPO}/services/automation" \
         && sed -n 's/^!//p' .dockerignore | LC_ALL=C sort | while IFS= read -r f; do
                printf '%s\n' "$f"; cat "$f"
            done | cksum | cut -d' ' -f1)
@@ -148,7 +148,7 @@ adhoc_self_elevate() {
     local caller="$1"; shift
     local script repo in_repo
     script="$(cd "$(dirname "$caller")" && pwd)/$(basename "$caller")"
-    repo="$(cd "$(dirname "$script")/../.." && pwd)"
+    repo="$_ADHOC_REPO"
     in_repo="/repo${script#"$repo"}"
 
     ensure_adhoc_built

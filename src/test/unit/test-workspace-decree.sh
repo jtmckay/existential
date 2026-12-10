@@ -25,18 +25,18 @@ trap 'rm -rf "$TMP"' EXIT
 R="${TMP}/repo"
 P="${R}/volumes/workspace_data/.decree"
 
-mkdir -p "${R}/services/automation" "${R}/automation"
+mkdir -p "${R}/automation" "${R}/services/automation"
 cp "${REPO_DIR}/services/automation/exist.initial.sh" "${R}/services/automation/"
 cp -rp "${REPO_DIR}/automation/plugins" "${REPO_DIR}/automation/lib" "${R}/automation/"
-cp -p "${REPO_DIR}/automation/.gitignore" "${REPO_DIR}/automation/decree-go.exist.yml" "${REPO_DIR}/automation/handlers.exist.yml" "${R}/automation/"
+cp -p "${REPO_DIR}/automation/.gitignore" "${REPO_DIR}/automation/decree-go.example.yml" "${REPO_DIR}/automation/handlers.example.yml" "${R}/automation/"
 mkdir -p "${R}/src"
 cp "${REPO_DIR}/src/plugins.sh" "${R}/src/"
 grep -E "^EXIST_IS_" "${REPO_DIR}/.env.exist.shared" > "${R}/.env.shared"
-mkdir -p "${R}/automation/secrets/rclone"
-printf 'secret\n' > "${R}/automation/secrets/rclone/rclone.conf"
+mkdir -p "${R}/services/automation/secrets/rclone"
+printf 'secret\n' > "${R}/services/automation/secrets/rclone/rclone.conf"
 
 # In adhoc, as on a real install: the plugin sync needs yq.
-run_init() { IN_CONTAINER=1 bash "${R}/services/automation/exist.initial.sh" >/dev/null 2>&1; }
+run_init() { IN_CONTAINER=1 EXIST_IS_SERVICES_AUTOMATION=true bash "${R}/services/automation/exist.initial.sh" >/dev/null 2>&1; }
 
 run_init; _rc=$?
 check "first run exits 0" "[[ $_rc -eq 0 ]]"

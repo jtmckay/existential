@@ -37,7 +37,7 @@ scripts:
     #
     # Writes workspace/ai/you-were-here.md and ai/you-were-here/<YYYY>/<date>.md,
     # and pushes through notify only when something is waiting on you and changed since the last digest.
-    # automation-webhook's POST /you-were-here runs it on demand.
+    # The automation API's POST /you-were-here runs it on demand.
     set -euo pipefail
     # shellcheck source=../../lib/model.sh
     source ".decree/lib/model.sh"

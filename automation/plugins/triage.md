@@ -57,7 +57,7 @@ scripts:
     # to write. That is the point — service-health probes ONE url you named, this
     # probes everything you have.
     #
-    # Requires the repo mounted read-only at /repo (services/automation's compose does
+    # Requires the repo mounted read-only at /repo (automation-backup's compose does
     # this) because the tests live with their services.
     #
     # ── Params ───────────────────────────────────────────────────────────────────

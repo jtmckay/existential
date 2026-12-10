@@ -41,7 +41,7 @@ scripts:
     ntfy_click="$DECREE_DATA_NTFY_CLICK"
 
     # These three become HTTP headers below. Params are attacker-influenceable
-    # (email/webhook → inbox), so strip CR/LF to prevent header injection.
+    # (email/API → inbox), so strip CR/LF to prevent header injection.
     strip_crlf() { printf '%s' "${1//[$'\r\n']/}"; }
     ntfy_title="$(strip_crlf "$ntfy_title")"
     ntfy_priority="$(strip_crlf "$ntfy_priority")"

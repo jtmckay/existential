@@ -15,9 +15,11 @@ plugin) and one switch per project.
 - **One decree image, three projects.** The decree image (decree 0.6) runs two daemons in
   containers and one on the host:
   - `automation` runs `workspace/.decree`: everything that reasons, routes or reaches a
-    service API, and every order file. It mounts none of the repo but `automation/.env` and
-    `/secrets`, and `workspace/notes/` read-only.
-  - `automation-backup` (off by default, not Core) runs `services/automation-backup/`, mounts
+    service API, and every order file, and serves the automation API (decree-go, beside the
+    daemon in the same container, at `automation.<domain>`). It mounts none of the repo but
+    `services/automation/decree.env` and `/secrets`, and `workspace/notes/` read-only.
+  - `automation-backup` (off by default, not Core, `EXIST_IS_SERVICES_AUTOMATION_BACKUP`) runs the
+    `automation_backup_data` volume, mounts
     `volumes/` wholesale and the repo read-only, takes the master `.env`, and makes no AI
     call. `/repo` is mounted nowhere else.
   - The host's project is the repo's own `.decree`, run by a decree daemon on the host,

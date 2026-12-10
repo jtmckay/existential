@@ -142,17 +142,17 @@ fi
 # is on. Claude Code gets them at user scope with their tools allowed without a
 # prompt, plus the recall skill at the workspace root, which says when and how to
 # search; opencode gets them in its config; the terminal gets a `search` command
-# (ai/qmd/recall/search.sh). With automation-webhook on and its decree-go.yml serving
-# mcp:, both get `decree` too, its bearer in a header: a tool per webhook endpoint, which
+# (ai/qmd/recall/search.sh). With automation on and its decree-go.yml serving
+# mcp:, both get `decree` too, its bearer in a header: a tool per API endpoint, which
 # queues real work, so Claude asks before each call. An add-on turned off is removed on
 # the next boot. Never fatal. Each is a URL, or {url, headers}.
 _mcp='{}'
 [[ "${EXIST_IS_AI_QMD:-false}" == true ]] && _mcp="$(jq -c '. + {qmd: "http://qmd:8181/mcp"}' <<<"$_mcp")"
 [[ "${EXIST_IS_AI_FIRECRAWL:-false}" == true ]] && _mcp="$(jq -c '. + {firecrawl: "http://firecrawl-mcp:3003/mcp"}' <<<"$_mcp")"
 [[ "${EXIST_IS_AI_MCP:-false}" == true ]] && _mcp="$(jq -c '. + {playwright: "http://mcp-playwright:8931/mcp"}' <<<"$_mcp")"
-if [[ "${EXIST_IS_SERVICES_AUTOMATION_WEBHOOK:-false}" == true && -n "${AUTOMATION_WEBHOOK_MCP_SECRET:-}" ]] &&
+if [[ "${EXIST_IS_SERVICES_AUTOMATION:-false}" == true && -n "${AUTOMATION_MCP_SECRET:-}" ]] &&
     grep -qs '^mcp:' /workspace/.decree/decree-go.yml; then
-    _mcp="$(jq -c --arg a "Bearer ${AUTOMATION_WEBHOOK_MCP_SECRET}" '. + {decree: {url: "http://automation-webhook:8801/mcp", headers: {Authorization: $a}}}' <<<"$_mcp")"
+    _mcp="$(jq -c --arg a "Bearer ${AUTOMATION_MCP_SECRET}" '. + {decree: {url: "http://automation-api:8801/mcp", headers: {Authorization: $a}}}' <<<"$_mcp")"
 fi
 _claude_settings="${CLAUDE_CONFIG_DIR}/settings.json"
 {

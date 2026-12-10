@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  The Run page, at automation-webhook.<domain>/ (Caddy serves it beside the webhook's API).
-  A form for every machine automation-webhook can start, built from its /openapi.json, under what
+  The Run page, at automation.<domain>/ (Caddy serves it beside the automation API).
+  A form for every machine the API can start, built from its /openapi.json, under what
   the machine does (its description, from the top of its plugin file, /about/). A machine's
   endpoints are one form: a field per path parameter they take (a list when its pattern is
   words, a|b|c, split in two when every word is <group>-<rest>; a date when it is a date), a
@@ -56,8 +56,8 @@
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
-// Grafana, at grafana.<domain> beside this page's automation-webhook.<domain>.
-const GRAFANA = location.origin.replace(/\/\/automation-webhook\./, '//grafana.');
+// Grafana, at grafana.<domain> beside this page's automation.<domain>.
+const GRAFANA = location.origin.replace(/\/\/automation\./, '//grafana.');
 document.querySelector('nav').innerHTML = [['Hosts', '/d/hosts/hosts'], ['Decree Overview', '/d/decree-overview/decree-overview'],
   ['Notifications', '/d/notifications/notifications'], ['GPUs', '/gpu']].map(([t, p]) => '<a href="' + GRAFANA + p + '">' + t + '</a>').join('');
 const app = document.getElementById('app');
@@ -127,8 +127,8 @@ function card(m) {
 function render() {
   if (!key()) {
     app.innerHTML = '<section class="card"><form id="login"><h2>Sign in</h2>'
-      + '<input id="secret" type="password" autocomplete="current-password" placeholder="Webhook secret" aria-label="Webhook secret" required>'
-      + '<button class="primary">Continue</button><p class="hint">AUTOMATION_WEBHOOK_SECRET from services/automation-webhook/.env. It stays in this browser.</p></form></section>';
+      + '<input id="secret" type="password" autocomplete="current-password" placeholder="API secret" aria-label="API secret" required>'
+      + '<button class="primary">Continue</button><p class="hint">AUTOMATION_API_SECRET from services/automation/.env. It stays in this browser.</p></form></section>';
     return;
   }
   if (error) { app.innerHTML = '<section class="card"><h2>Nothing to run</h2><p class="hint">' + esc(error) + '</p></section>'; return; }
@@ -155,7 +155,7 @@ async function load() {
     await Promise.all(Object.keys(all).map(m => fetch('/about/' + m + '.md', { headers: { range: 'bytes=0-4095' } })
       .then(r => r.ok ? r.text() : '').then(t => { const d = /^machine:\n(?:.*\n)*?  description: (.+)$/m.exec(t); if (d) about[m] = d[1].replace(/^(["'])(.*)\1$/, '$2'); }, () => {})));
   } catch (e) {
-    error = 'automation-webhook did not answer. It is an add-on: ./existential.sh service on automation-webhook, then docker compose up -d.';
+    error = 'The automation API did not answer: docker compose ps automation says whether it is up.';
   }
   render();
 }
@@ -203,7 +203,7 @@ app.addEventListener('submit', async ev => {
       signal: AbortSignal.timeout(20000) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) { localStorage.removeItem('runKey'); throw new Error('That secret was not accepted.'); }
-    if (!r.ok) throw new Error(j.error || 'automation-webhook answered ' + r.status);
+    if (!r.ok) throw new Error(j.error || 'The API answered ' + r.status);
     done[m] = { id: j.id, at: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) };
     vals[m].body = '';
     toast(words(m) + ' is queued.');

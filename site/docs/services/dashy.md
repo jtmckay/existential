@@ -70,8 +70,6 @@ Left out:
 
 - **No HTTP endpoint of their own**: loki (Grafana is the window onto it), decree (the
   background daemon has no UI), and caddy itself.
-- **Has an endpoint, but nothing a tile can show**: `automation-webhook` is a POST-only,
-  bearer-authed inbox receiver with no GET route worth linking.
 
 ## Health & resources
 

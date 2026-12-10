@@ -71,7 +71,7 @@ case "$STATUS" in
 esac
 
 # The workspace is what makes Nextcloud the front door for file events: the
-# desktop client syncs it and every upload through it is a webhook. Mounted by
+# desktop client syncs it and every upload through it is a workspace change. Mounted by
 # hooks/before-starting/02-workspace.sh; a 404 here means that hook failed.
 WS=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -X PROPFIND -H 'Depth: 0' \
         -u "${NEXTCLOUD_ADMIN_USER:-}:${NEXTCLOUD_ADMIN_PASSWORD:-}" \

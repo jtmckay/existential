@@ -99,7 +99,7 @@ meant to finish. Guard the body and log a warning instead. See
 
 Scripts self-elevate into `existential-adhoc` when they need its tooling (`if [[ -z
 "$IN_CONTAINER" ]]; then exec docker compose run …`). Init order (`run_initials`):
-`hosting → nas → ai → services`.
+`hosting → nas → ai → services → automation`.
 
 ## Container user & privileges
 
@@ -180,7 +180,7 @@ host acceleration until it answers the question; the other way costs everyone el
 will not start.
 
 **What only rootless podman needs** goes in the same kind of block, `x-exist-engine.rootless-podman`,
-applied when `existential.sh` finds rootless podman (`ROOTLESS_PODMAN`): fleet-api's
+applied when `existential.sh` finds rootless podman (`ROOTLESS_PODMAN`): automation-host-api's
 `userns_mode: keep-id`, without which its `user:` is a sub-uid that cannot read `.decree`. Opt-in per
 service: a blanket keep-id would change who owns the files of volumes that already exist.
 
@@ -218,7 +218,7 @@ service uid breaks startup until the volume is `chown`-ed. Never use `user: "0:0
 
 ## Decree image & daemons
 
-The decree image is built **once** from `services/automation/decree/Dockerfile` by
+The decree image is built **once** from `services/automation/Dockerfile` by
 `existential-adhoc`, tagged `existential/decree:local`; both `automation` and `automation-backup`
 reference it via `image:` (not rebuild). WORKDIR is `/work` (`automation-backup`'s project at
 `/work/.decree`); `automation` runs from `/workspace`, as code-server does, so a path means the same
@@ -228,10 +228,13 @@ migrations, the inbox and cron itself. Baked healthcheck: `grep -q decree /proc/
 Adhoc disables the healthcheck. What a machine is and how the two projects are laid out:
 `decree.md`.
 
-**There are at most two daemons, and services do not get their own.** `automation` is Core
-(`services/automation/`); `automation-backup` is its own service folder
-(`services/automation-backup/`), off by default, because backups are not Core. Each is its own
-decree project:
+**There are at most two daemons, and services do not get their own.** Both are in one folder,
+`services/automation` (`EXIST_IS_SERVICES_AUTOMATION`, Core everywhere and not in `service`'s
+picker: decree is the glue), beside its two decree-go APIs. `automation` and `automation-api` are
+Core; `automation-backup` and `automation-host-api` are off by default, each under a flag of its
+own (`EXIST_IS_SERVICES_AUTOMATION_BACKUP`, `..._HOST_API`): `generate-compose.ts` has a container
+whose `<category>/<name>` is a flag follow that flag, and the rest follow the folder's, which is
+on when any of them is. Each daemon is its own decree project:
 
 - **`automation`** mounts the workspace at `/workspace` and runs there; its `.decree` is
   the user's project, so cron files, inbox messages and handlers written there run on the
@@ -241,7 +244,7 @@ decree project:
   copies `.gitignore`, `decree-go.yml` and `handlers.yml` only while they are absent, so
   the user's edits win. `lib/` is `automation/lib/` (the shared part) plus each installed
   plugin's `x-exist-lib`, copied in the same way;
-  `.env` (`automation/.env`) and `/secrets` (`automation/secrets/`) are mounted from the repo
+  `.env` (`services/automation/decree.env`) and `/secrets` (`services/automation/secrets/`) are mounted from the repo
   so nothing secret is ever written under `workspace/`. With `FILE_HANDLERS=1` the entrypoint
   writes the decree skill a `decree init` writes to `workspace/.claude/skills/decree/`
   (the `existential` skill beside it is the `skill` plugin's `x-exist-skills`, written by the sync),
@@ -251,7 +254,7 @@ decree project:
   and emits the machines `handlers.yml` names. `exist.initial.sh` writes `workspace/notes/my-first-note.md`, `workspace/AGENTS.md` (every agent stays in the workspace; how the daemon runs) and `workspace/CLAUDE.md` (`@AGENTS.md`) once.
   `workspace/notes/` is mounted read-only over `/workspace`, so nothing it runs, Claude in
   `auto` mode included, changes a note; machines write under `workspace/ai/`.
-- **`automation-backup`** wholesale-mounts `services/automation-backup/`, with the
+- **`automation-backup`** mounts its project, the `automation_backup_data` volume, with the
   `plugins/`, `machines/` and `lib/` its plugins install there mounted read-only over its
   `.decree/`, so nothing a run does changes the code it runs; each machine's `state/` is a
   link to its writable `store/`. Its cron files are its plugins' that are on, in their machines' folders.
@@ -300,14 +303,16 @@ polls until the service answers, so a slow starter holds back only what comes af
 order. An order file that fails stops the ones after it until `decree retry <id>` (or the next
 daemon start). Add an order file for a new service and you add its `wait_for_*` script.
 
-**`automation-webhook` does not use this image**, and is its own service folder
-(`services/automation-webhook/`, its own flag, outside Core). It is decree-go
-(`ghcr.io/jtmckay/decree-go`, pinned to the release that matches `DECREE_TAG`), with
-its own daemon off, over the `automation` project mounted read-only: it queues through the
-daemon's socket, `.decree/daemon.sock` (decree 0.6.3 or newer), and writes nothing itself.
-Each endpoint in `workspace/.decree/decree-go.yml` (seeded from `automation/`) turns an authenticated POST into a message
-for one fixed machine; edits load without a restart, and `GET /openapi.json` lists them. Its
-healthcheck is the binary probing itself (`decree-go -healthcheck`).
+**The two APIs are decree-go containers** (its release image, pinned on `DECREE_TAG`'s minor),
+each in front of one project, mounted read-only: `automation-api` the workspace's, and
+`automation-host-api` the repo's own `.decree` (the host daemon's, on the host's `:8801` behind
+the fleet secret). Each queues through its project's daemon socket, `.decree/daemon.sock`, and
+writes nothing itself. Each endpoint in `workspace/.decree/decree-go.yml` (seeded from
+`automation/`) turns an authenticated POST into a message for one fixed machine; edits load
+without a restart, and `GET /openapi.json` lists them. Its keys start `DECREE_GO_`, which decree
+strips before any script runs, so no script sees its secrets. Caddy serves it at
+`automation.<domain>`, with the Run page (`services/automation/run.html`) at `/`. The container's
+healthcheck is the daemon as PID 1 and `decree-go -healthcheck`.
 
 ## Long-running processes outside compose: tmux
 
@@ -315,7 +320,7 @@ Anything started outside a compose service (an agent's `claude remote-control`, 
 model server, a GPU job decree starts and stops) runs in a **named tmux session**, so "is it
 already running?" has one answer, `tmux has-session -t =<name>`, and a person can always
 re-attach to see it. No pidfiles, no `nohup`, no bare `&`. Use `tmx`, whose one copy
-is `services/automation/decree/tmx.sh`, which the decree image installs as `/etc/profile.d/tmx.sh`,
+is `services/automation/tmx.sh`, which the decree image installs as `/etc/profile.d/tmx.sh`,
 so every login shell in it (code-server's terminal included) has `tmx`; on the host, source it
 from your `~/.bashrc`.
 

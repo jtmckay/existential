@@ -25,8 +25,8 @@ The script will:
 3. Let you select a budget and optionally enter its encryption password
 4. Verify credentials by downloading the budget
 5. Display all accounts with their IDs
-6. Save credentials to `automation/secrets/actual-budget/credentials.env`
-7. Save the account list to `automation/secrets/actual-budget/accounts.json`
+6. Save credentials to `services/automation/secrets/actual-budget/credentials.env`
+7. Save the account list to `services/automation/secrets/actual-budget/accounts.json`
 8. Point you at `./existential.sh run automation gmail-transactions-cron`, which wires a Gmail label to an account
 
 ## Account IDs

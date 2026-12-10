@@ -2,7 +2,7 @@
 # fleet — set a host up as the controller or as a worker on your own network, in one command.
 #   ./existential.sh run fleet controller            on the controller: prints the join command
 #   ./existential.sh run fleet join <controller's domain> [<secret>]   on every other host
-#   ./existential.sh run fleet api                   a GPU box's lease API, hosting/fleet-api, on :8801
+#   ./existential.sh run fleet api                   a GPU box's lease API, automation-host-api, on :8801
 #   ./existential.sh run fleet status                what this host has, and what it can reach
 # Each step is what site/docs/hosting/controller-and-workers.md does by hand; running one twice
 # changes nothing. Runs on the host, a Mac included: bash 3.2, BSD tools.
@@ -38,7 +38,7 @@ start_daemon() {
     bash "${SCRIPT_DIR}/host-daemon.sh" install || echo "  daemon   not started (above); then: ./existential.sh run host-daemon install"
 }
 
-# A GPU box's lease API: hosting/fleet-api, decree-go pulled as an image and run by
+# A GPU box's lease API: automation-host-api, decree-go pulled as an image and run by
 # Compose (restart: unless-stopped, so it comes back with the engine), in front of this host's
 # .decree on the LAN at :8801 behind the fleet secret. lease_gpu, a host plugin in this host's
 # decree daemon, does the leasing, so a GPU box is a worker by choice. The controller never runs
@@ -47,9 +47,9 @@ cmd_api() {
     local engine
     engine="$(command -v podman || command -v docker || true)"
     [[ -n "$engine" ]] || die "the lease API runs in a container: install podman or docker"
-    exist service on fleet-api
-    ( cd "$REPO_DIR" && "$engine" compose up -d fleet-api )
-    echo "  api      http://$(address):8801 (docker logs fleet-api), back after every reboot with the engine"
+    exist service on automation-host-api
+    ( cd "$REPO_DIR" && "$engine" compose up -d automation-host-api )
+    echo "  api      http://$(address):8801 (docker logs automation-host-api), back after every reboot with the engine"
 }
 
 cmd_controller() {
@@ -103,8 +103,8 @@ cmd_join() {
     exist
     start_daemon
     # The lease API takes the secret only when it starts: recreate it with the new one.
-    if grep -q '^EXIST_IS_HOSTING_FLEET_API=true' "$ENV"; then
-        ( cd "$REPO_DIR" && "$(command -v podman || command -v docker)" compose up -d fleet-api )
+    if grep -q '^EXIST_IS_SERVICES_AUTOMATION_HOST_API=true' "$ENV"; then
+        ( cd "$REPO_DIR" && "$(command -v podman || command -v docker)" compose up -d automation-host-api )
     fi
     echo ""
     cmd_status

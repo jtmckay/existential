@@ -28,7 +28,7 @@ Dashboards for [Prometheus](./prometheus.md) metrics and [Loki](./loki.md) logs,
 
 The GPUs link is `/gpu?orgId=0`, and the Run link `/run?orgId=0`: Grafana keeps a plain `/...` link inside its own app, where neither is a page, and loads the page for real only for another organisation's link; both pages ignore the query.
 
-The Run link goes to [automation-webhook](../decree/automation-webhook.md#the-run-page)'s Run page, `https://automation-webhook.<domain>/` (Caddy redirects `/run` there).
+The Run link goes to the [automation API](../decree/api.md#the-run-page)'s Run page, `https://automation.<domain>/` (Caddy redirects `/run` there).
 
 Grafana re-reads the dashboards directory every 30 seconds, so a dashboard JSON edit lands without a restart. Datasource provisioning is applied at startup only — restart grafana after editing a datasource YAML.
 

@@ -3,7 +3,7 @@
 #
 #   opencode  entrypoint.sh's _opencode_config must aim opencode at the chat
 #             role's /v1 URL and tag, so a user sets nothing beyond the endpoint.
-#   tmx       services/automation/decree/tmx.sh (the image's /etc/profile.d copy)
+#   tmx       services/automation/tmx.sh (the image's /etc/profile.d copy)
 #             must never start a second session under a name already running —
 #             `tmx -d claude claude remote-control` is safe to re-run.
 #   search    with search on, opencode gets qmd as a remote MCP server; without, none.
@@ -20,7 +20,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 [[ -f "${REPO_DIR}/.env.exist.shared" ]] || REPO_DIR="/repo"
 ENTRY="${REPO_DIR}/services/code-server/entrypoint.sh"
-TMX="${REPO_DIR}/services/automation/decree/tmx.sh"
+TMX="${REPO_DIR}/services/automation/tmx.sh"
 
 PASS=0; FAIL=0; FAIL_NAMES=()
 _ok()   { printf '  PASS  %s\n' "$1"; PASS=$((PASS + 1)); }
@@ -60,8 +60,8 @@ else
         "$(jq -c .mcp.qmd <<<"$cfg")"
     assert_eq "...and the web, through firecrawl" '{"type":"remote","url":"http://firecrawl-mcp:3003/mcp","enabled":true}' \
         "$(jq -c .mcp.firecrawl <<<"$cfg")"
-    cfg="$(_opencode_config "http://chatbox:11434/v1" "m" "" "" '{"decree":{"url":"http://automation-webhook:8801/mcp","headers":{"Authorization":"Bearer s"}}}')"
-    assert_eq "...and decree-go's MCP with its bearer in a header" '{"type":"remote","url":"http://automation-webhook:8801/mcp","enabled":true,"headers":{"Authorization":"Bearer s"}}' \
+    cfg="$(_opencode_config "http://chatbox:11434/v1" "m" "" "" '{"decree":{"url":"http://automation-api:8801/mcp","headers":{"Authorization":"Bearer s"}}}')"
+    assert_eq "...and decree-go's MCP with its bearer in a header" '{"type":"remote","url":"http://automation-api:8801/mcp","enabled":true,"headers":{"Authorization":"Bearer s"}}' \
         "$(jq -c .mcp.decree <<<"$cfg")"
 fi
 

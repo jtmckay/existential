@@ -2,7 +2,7 @@ services:
   existential-adhoc:
     container_name: existential-adhoc
     build:
-      context: ./services/automation/decree
+      context: ./services/automation
       # What ensure_adhoc_built (src/utils/adhoc.sh) compares to offer a rebuild.
       labels:
         exist.context: ${EXIST_DECREE_CONTEXT:-}
@@ -27,7 +27,7 @@ services:
       - SECRETS_DIR=/secrets
       - NTFY_URL=${EXIST_NTFY_URL:-}
     volumes:
-      - ./automation/secrets:/secrets:z
+      - ./services/automation/secrets:/secrets:z
       - ./src:/src:z
       - .:/repo:z
 

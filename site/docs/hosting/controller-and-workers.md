@@ -208,7 +208,7 @@ one command per host. Run it again any time; it changes only what is missing:
 ```bash
 ./existential.sh run fleet controller                          # on the controller: prints the join line
 ./existential.sh run fleet join <controller's domain> <secret> # on every other host, after ./existential.sh
-./existential.sh run fleet api                                 # on a GPU box: its lease API, the fleet-api container
+./existential.sh run fleet api                                 # on a GPU box: its lease API, the automation-host-api container
 ./existential.sh run fleet status                              # on any host: controller, secret, daemon, last report
 ```
 

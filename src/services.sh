@@ -32,12 +32,20 @@ env_set() {
 }
 svc_on() { [[ "$(env_get "$(_enable_var_for "$1")")" == true ]]; }
 
+# What the list and the picker offer: every service but automation, which is Core
+# everywhere (`service off automation` still turns it off, by name), and two of its
+# containers with a flag of their own (services/automation-backup: EXIST_IS_SERVICES_AUTOMATION_BACKUP).
+_offered() {
+    _find_service_dirs | grep -vxF "${REPO_DIR}/services/automation"
+    printf '%s\n' "${REPO_DIR}/services/automation-backup" "${REPO_DIR}/services/automation-host-api"
+}
+
 # svc_dir <slug or category/slug> — the service's folder, or fail.
 svc_dir() {
     local d
     while IFS= read -r d; do
         [[ "${d##*/}" == "$1" || "${d#"$REPO_DIR"/}" == "$1" ]] && { echo "$d"; return 0; }
-    done < <(_find_service_dirs)
+    done < <(_offered; echo "${REPO_DIR}/services/automation")
     die "no service '$1' — ./existential.sh service list"
 }
 
@@ -49,7 +57,7 @@ _row() {   # its folder for the picker, then a mark and category/slug
 
 services_list() {
     local d
-    while IFS= read -r d; do _row "$d" | cut -f2-; done < <(_find_service_dirs)
+    while IFS= read -r d; do _row "$d" | cut -f2-; done < <(_offered)
     echo ""
     echo "  ./existential.sh service on <slug>"
 }
@@ -76,7 +84,7 @@ services_off() {
 services_pick() {
     command -v fzf >/dev/null 2>&1 || { services_list; exit 3; }
     local picked d
-    picked="$(while IFS= read -r d; do _row "$d"; done < <(_find_service_dirs) \
+    picked="$(while IFS= read -r d; do _row "$d"; done < <(_offered) \
         | fzf --multi --ansi --delimiter=$'\t' --with-nth=2 \
         --layout=reverse --no-info --prompt="Services ❯ " --bind 'space:toggle+down' \
         --header="  Which services run?   ${_G}✓${_R} = on

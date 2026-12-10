@@ -207,31 +207,31 @@ can queue a generation. The request body is the prompt:
 
 ```bash
 # No reference image
-curl -X POST https://automation-webhook.EXIST_DOMAIN/comfy/image-text/sunset \
+curl -X POST https://automation.EXIST_DOMAIN/comfy/image-text/sunset \
   -H "Authorization: Bearer $SECRET" \
   -d 'a sunset over mountains'
 
 # With one — "ref.png" must already be in ComfyUI's input/
-curl -X POST https://automation-webhook.EXIST_DOMAIN/comfy/image-text-image/edit1/ref.png \
+curl -X POST https://automation.EXIST_DOMAIN/comfy/image-text-image/edit1/ref.png \
   -H "Authorization: Bearer $SECRET" \
   -d 'the same scene at night'
 
 # With two — video-ltx-first-last anchors the first and last frames
-curl -X POST https://automation-webhook.EXIST_DOMAIN/comfy/video-ltx-first-last/pan/a.png/b.png \
+curl -X POST https://automation.EXIST_DOMAIN/comfy/video-ltx-first-last/pan/a.png/b.png \
   -H "Authorization: Bearer $SECRET" \
   -d 'a slow camera push between the two frames'
 ```
 
-The secret is `AUTOMATION_WEBHOOK_SECRET` in `services/automation-webhook/.env`.
+The secret is `AUTOMATION_API_SECRET` in `services/automation/.env`.
 Output goes to `output/comfy/<name>/`.
 
-The shape is dictated by two deliberate properties of the webhook (decree-go's SPEC.md):
+The shape is dictated by two deliberate properties of the [automation API](../decree/api.md) (decree-go's SPEC.md):
 **the body is never parsed** — it is opaque bytes copied into the message body verbatim — and
 **the machine and its params are fixed per endpoint**. So the prompt is the body and everything else has to be a
 path parameter. That has two consequences worth internalising:
 
 - **A path parameter cannot contain `/`**, so these routes reach only images sitting directly in
-  `input/`, never in a subfolder. Keep webhook reference images flat in `input/`; use the batch
+  `input/`, never in a subfolder. Keep reference images for the API flat in `input/`; use the batch
   loop above for subfolders.
 - **There is no optional parameter**, which is why each image count is its own route. Every
   additional knob (`width`, `duration`, `seed`, …) would likewise be another path segment or

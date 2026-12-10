@@ -1,29 +1,22 @@
 ---
-service: services/automation-webhook
 sidebar_position: 2
 ---
 
-# Automation Webhook
+# Automation API
 
-`automation-webhook` ([decree-go](https://github.com/jtmckay/decree-go)) turns an
-authenticated HTTP POST into a message in the `automation` daemon's inbox. It runs no work
-itself and writes nothing: it queues through the daemon's socket, and decree runs it.
-
-It is an add-on, not part of Core: `EXIST_IS_SERVICES_AUTOMATION_WEBHOOK=true` (`./existential.sh service on automation-webhook`).
-
-```bash
-EXIST_IS_SERVICES_AUTOMATION_WEBHOOK=true
-```
-
-Then `./existential.sh && docker compose up -d` from the repo root.
+The automation API ([decree-go](https://github.com/jtmckay/decree-go)) turns an authenticated
+HTTP POST into a message in the `automation` daemon's inbox. It is its own container,
+`automation-api`, on wherever automation is. It runs no work itself and writes nothing: it
+queues through the daemon's socket, and decree runs it. The host has one too, the
+[host API](./host-api.md).
 
 ## Endpoints
 
 The endpoints are `workspace/.decree/decree-go.yml`, copied once from
-`automation/decree-go.exist.yml`. Each [plugin](../plugins/index.md) you have on adds its own
+`automation/decree-go.example.yml`. Each [plugin](../plugins/index.md) you have on adds its own
 (`endpoints:`) and takes them away when it goes off. Edits are picked up without a restart, and
 `GET /openapi.json` lists them all, and the [Run page](#the-run-page)
-(`https://automation-webhook.<domain>/`) turns that list into a form for each. Among them:
+(`https://automation.<domain>/`) turns that list into a form for each. Among them:
 
 | Endpoint | Runs |
 |---|---|
@@ -34,42 +27,42 @@ The endpoints are `workspace/.decree/decree-go.yml`, copied once from
 | `/notify`, `/notify/{title}`, `/notify/{priority}/{title}` | `notify`: an ntfy push, high priority unless one is named (`min`, `low`, `default`, `high`, `urgent`) |
 
 Every request carries `Authorization: Bearer <secret>`. The default secret is
-`AUTOMATION_WEBHOOK_SECRET` in `services/automation-webhook/.env`.
+`AUTOMATION_API_SECRET` in `services/automation/.env`.
 
 ```bash
-curl -X POST https://automation-webhook.<domain>/notify/backup \
-  -H "Authorization: Bearer $AUTOMATION_WEBHOOK_SECRET" --data-binary 'The backup finished.'
+curl -X POST https://automation.<domain>/notify/backup \
+  -H "Authorization: Bearer $AUTOMATION_API_SECRET" --data-binary 'The backup finished.'
 ```
 
-Containers reach it at `http://automation-webhook:8801`; a browser or phone needs the
-[Caddy](../hosting/caddy.md) add-on for `https://automation-webhook.<domain>`.
+Containers reach it at `http://automation-api:8801`; a browser or phone needs the
+[Caddy](../hosting/caddy.md) add-on for `https://automation.<domain>`.
 
 ## The Run page
 
-`https://automation-webhook.<domain>/` (`hosting/caddy/run.html`, which Caddy serves there, and
+`https://automation.<domain>/` (`services/automation/run.html`, which Caddy serves there, and
 where every [Grafana](../hosting/grafana.md) dashboard's Run link goes) is a form for each
-machine the webhook can start: finding a recipe, planning meals, a look back. It is built from
+machine the API can start: finding a recipe, planning meals, a look back. It is built from
 `/openapi.json`, so a plugin's endpoints appear there when it is on: one form per machine, under
 the machine's own description (the top of its plugin file, which Caddy serves read-only at
 `/about/`), with a field per path parameter (a list when its pattern is words, `a|b|c`, split in
 two when each is `<group>-<rest>`, like comfy's `image-…` and `video-…`), and it runs the
-endpoint whose parameters are the fields filled in. It asks for `AUTOMATION_WEBHOOK_SECRET` once
+endpoint whose parameters are the fields filled in. It asks for `AUTOMATION_API_SECRET` once
 and keeps it in the browser.
 
 ## For AI agents (MCP)
 
 The same endpoints are MCP tools at `/mcp`, behind their own secret,
-`AUTOMATION_WEBHOOK_MCP_SECRET`: one tool per endpoint (`/look-back/{period}` is
+`AUTOMATION_MCP_SECRET`: one tool per endpoint (`/look-back/{period}` is
 `look_back__period`), `run_status` for a run's progress, and what waits for you in
 `attention/` as resources. [code-server](../services/code-server.md) hands it to `claude` and
 `opencode` as `decree`. No tool answers an approval: `reply_machines` is left empty.
 
 It is on when `workspace/.decree/decree-go.yml` has an `mcp:` key. A copy made before it
-shipped has none: add `mcp: {}` and restart automation-webhook and code-server.
+shipped has none: add `mcp: {}` and restart automation and code-server.
 
-## Without it
+## From a terminal
 
-Everything it triggers can also be started from code-server's terminal, over the work dir:
+Everything it starts can also be started from code-server's terminal, over the work dir:
 
 ```bash
 cd /workspace && echo | decree emit --machine you_were_here
@@ -78,8 +71,8 @@ cd /workspace && echo | decree emit --machine you_were_here
 ## Check it
 
 ```bash
-./existential.sh test automation-webhook
+./existential.sh test automation
 ```
 
-The test is read-only: it probes `/healthz` and the rejection paths, and never sends an
-authenticated POST.
+The test is read-only: for the API it probes `/healthz` and the rejection paths, and never
+sends an authenticated POST.

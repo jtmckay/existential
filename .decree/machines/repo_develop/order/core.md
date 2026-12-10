@@ -14,12 +14,11 @@ is a chance to stall, and for this audience a stall on day one is often the end.
 ## Outcome
 
 - **Core is what `.env.exist.shared` ships on, exactly:** code-server, automation (the decree
-  daemon), ntfy, qmd (search) and Firecrawl (the web). No GPU and no reverse proxy: Tailscale
+  daemon and its API), ntfy, qmd (search) and Firecrawl (the web). No GPU and no reverse proxy: Tailscale
   on the host, when it is there, gives Core HTTPS (see `networking.md`).
 - **Everything past Core is an add-on**: a service turned on with `./existential.sh service
   on`, or a plugin with `plugin on`, its manual steps on its Guide page or service page.
-  automation-webhook is an add-on with its own flag; everything it triggers can also be
-  started from code-server's terminal. Backups are outside Core; Getting Started suggests
+  Everything the automation API starts can also be started from code-server's terminal. Backups are outside Core; Getting Started suggests
   putting the workspace under git with a remote the person chooses, or turning backups on.
 - **The default plugins need nothing beyond Core's services.**
 - **The first run asks one question: what is this computer?**

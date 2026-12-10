@@ -28,9 +28,7 @@
 #
 # Services with no useful tile are deliberately absent. No HTTP endpoint of
 # their own: loki (Grafana is the window onto it), decree (background daemon),
-# and caddy itself. Has an endpoint but nothing a browser tile can show:
-# automation-webhook is a POST-only, bearer-authed inbox receiver with no GET
-# route worth linking (site/docs/decree/automation-webhook.md).
+# and caddy itself.
 #
 # Dashy's native `statusCheck: true` pings the URL on a schedule and overlays
 # a red dot when unreachable. That covers runtime health; the comment-flip

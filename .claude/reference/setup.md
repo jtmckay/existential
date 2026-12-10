@@ -117,7 +117,7 @@ takes a model name instead of a number (`custom:<tag>`) — see `.claude/referen
 ## Plugins
 
 Nothing in `automation/plugins/` is on. What a decree project has on is its own
-`.decree/plugins/.on` (the workspace's, `services/automation-backup/plugins/.on`, the repo's
+`.decree/plugins/.on` (the workspace's, `volumes/automation_backup_data/plugins/.on`, the repo's
 `.decree/plugins/.on`), seeded with `PLUGIN_DEFAULTS` the first time (`plugin_seed`).
 `./existential.sh plugin on|off <name>` (`src/plugins.sh`) edits the list of each project the
 plugin's `x-exist-project` names, skipping backup while automation-backup is off, and syncs each

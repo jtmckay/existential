@@ -131,10 +131,11 @@ dashy.{$CADDY_DOMAIN} {
   reverse_proxy dashy:8080
 }
 
-automation-webhook.{$CADDY_DOMAIN} {
+automation.{$CADDY_DOMAIN} {
   import internal_tls
   import error_handling
-  # The Run page (run.html), at /: a form for each machine this webhook starts.
+  # The automation API (decree-go, in the automation container), and its Run page
+  # (services/automation/run.html) at /: a form for each machine the API starts.
   handle / {
     header Cache-Control no-store
     root * /var/www/html
@@ -146,7 +147,7 @@ automation-webhook.{$CADDY_DOMAIN} {
     root * /srv/plugins
     file_server
   }
-  reverse_proxy automation-webhook:8801
+  reverse_proxy automation-api:8801
 }
 
 homeassistant.{$CADDY_DOMAIN} {
@@ -187,8 +188,8 @@ grafana.{$CADDY_DOMAIN} {
   @gpu path /gpu /gpu/*
   reverse_proxy @gpu model-gateway:4400
   reverse_proxy grafana:3000
-  # The dashboards' Run link: the page is automation-webhook's.
-  redir /run https://automation-webhook.{$CADDY_DOMAIN}/
+  # The dashboards' Run link: the page is the automation API's.
+  redir /run https://automation.{$CADDY_DOMAIN}/
 }
 
 pihole.{$CADDY_DOMAIN} {

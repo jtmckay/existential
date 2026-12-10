@@ -11,7 +11,7 @@ name: Images
 on:
   push:
     branches: [main]
-    paths: [services/automation/decree/**, src/utils/adhoc.sh, .github/workflows/images.yml]
+    paths: [services/automation/**, src/utils/adhoc.sh, .github/workflows/images.yml]
   workflow_dispatch:
 
 permissions:
@@ -35,5 +35,5 @@ jobs:
           if docker manifest inspect "${image}:${ctx}" >/dev/null 2>&1; then
             echo "${image}:${ctx} is already published"; exit 0
           fi
-          docker build --label "exist.context=${ctx}" -t "${image}:${ctx}" services/automation/decree
+          docker build --label "exist.context=${ctx}" -t "${image}:${ctx}" services/automation/
           docker push "${image}:${ctx}"

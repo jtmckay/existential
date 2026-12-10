@@ -14,10 +14,10 @@ running the other's code by accident.
   and is sent it as a plugin file, at once if listed in `PLUGIN_SHARE_ALLOW`, otherwise once the
   person says yes on their phone; asked for none, it sends the list, each marked free or asks.
 - `plugin_request`: ask another stack for its list or one machine (`PLUGIN_SHARE_NAME`,
-  `PLUGIN_PEER_<FROM>` and its token in `automation/.env`).
+  `PLUGIN_PEER_<FROM>` and its token in `services/automation/decree.env`).
 - `plugin_offer`: what comes back. A list goes to the phone; a plugin waits in
   `workspace/ai/proposed/` until the person moves it into `.decree/plugins/` and installs it.
-- Needs automation-webhook. Technical: *Plugins*, Sharing.
+- Works through the automation API. Technical: *Plugins*, Sharing.
 
 ## Constraints
 

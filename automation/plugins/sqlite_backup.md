@@ -22,7 +22,7 @@ scripts:
     # native .dump mechanism, rclone the compressed SQL to
     # `${EXIST_BACKUP_RCLONE_REMOTE}/<tier>/sqlite/<name>/`, prune old backups.
     #
-    # Triggered by its own cron files, in services/automation-backup/machines/sqlite_backup/cron/. TARGETS format
+    # Triggered by its own cron files, in volumes/automation_backup_data/machines/sqlite_backup/cron/. TARGETS format
     # (one entry per line):
     #   <name> <path_relative_to_VOLUMES_ROOT>
     #   e.g.:  kuma  uptime_kuma_data/kuma.db

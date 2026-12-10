@@ -17,9 +17,9 @@
 # Read-only: mounts the repo and reads it; writes nothing.
 set -euo pipefail
 
-# Pinned by tag *and* digest, like the image bases in webhook/Dockerfile: the
-# tag documents the version, the digest is what Docker actually resolves, so a
-# re-pushed tag cannot silently change what this gate enforces. Fully qualified:
+# Pinned by tag *and* digest: the tag documents the version, the digest is what
+# Docker actually resolves, so a re-pushed tag cannot silently change what this
+# gate enforces. Fully qualified:
 # podman will not guess a registry for a short name without a terminal to ask.
 SHELLCHECK_IMAGE="docker.io/koalaman/shellcheck-alpine:stable@sha256:c82fe42504fbc9fc68f15d36638e5ee2324ebb8b94e96a3c4e395bf361c49183"
 SEVERITY="${SHELLCHECK_SEVERITY:-warning}"

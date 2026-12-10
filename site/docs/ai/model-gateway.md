@@ -52,7 +52,7 @@ scripts on the controller lease the same way, so they wait their turn with your 
 ## The GPUs page
 
 `/gpu`, here and at `https://grafana.<domain>/gpu` (the Hosts dashboard links to it), shows
-every host whose offers carry a lease (an AI box with `lease_gpu` and [fleet-api](../hosting/fleet-api.md)),
+every host whose offers carry a lease (an AI box with `lease_gpu` and its [host API](../decree/host-api.md)),
 live: the mode its card is in, each lease that holds it and until when, and each that waits.
 Its buttons take the card for 30 minutes, an hour, 2 hours or 4 hours, as chosen above them
 (`POST /gpu/hold/<mode>/<duration>` on the box, holder `manual`), in a mode the box offers or

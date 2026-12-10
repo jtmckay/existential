@@ -25,11 +25,11 @@ replaced by a marker before anything is written. The morning digest uses it for
   `bash <workspace>/.decree/lib/capture/capture.sh install <workspace dir>` (`uninstall` removes
   only that hook).
 - Anything that can send a web request, like a phone shortcut, can add a line through
-  [automation-webhook](../decree/automation-webhook.md):
+  the [automation API](../decree/api.md):
 
   ```bash
-  curl -X POST https://automation-webhook.<domain>/capture \
-    -H "Authorization: Bearer $AUTOMATION_WEBHOOK_SECRET" \
+  curl -X POST https://automation.<domain>/capture \
+    -H "Authorization: Bearer $AUTOMATION_API_SECRET" \
     --data-binary '{"source":"phone","text":"buy filters"}'
   ```
 
@@ -53,8 +53,8 @@ Then list your feeds, one RSS or Atom URL per line, in
   through a sync.
 - **Kept somewhere else:** `./existential.sh plugin on notes_pull` pulls it in every 15 minutes
   over SSH. It runs in [automation-backup](../decree/automation-backup.md): set `NOTES_PULL_SOURCE`
-  (`user@nas:/path/to/vault/`) in `services/automation-backup/machines/notes_pull/cron/notes-pull.md`
-  and put an SSH key at `automation/secrets/notes-pull/id_ed25519`. Until then each run fails and
+  (`user@nas:/path/to/vault/`) in `volumes/automation_backup_data/machines/notes_pull/cron/notes-pull.md`
+  and put an SSH key at `services/automation/secrets/notes-pull/id_ed25519`. Until then each run fails and
   says so.
 
 ## The workspace on your other devices

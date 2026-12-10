@@ -23,8 +23,9 @@ rule that can be checked is. This is the ground every other order builds on.
 - **Layout.** `src/` is host-run scripts: `src/lib/` utilities run by `./existential.sh run
   <name>`, `src/utils/` sourced only (`service-common.sh` is the one source of service
   discovery and enablement; `rendered-paths.sh` answers which template renders a path).
-  `automation/` is scheduled, webhook and decree work. Service folders are
-  `<category>/<slug>/` under `ai/`, `services/`, `nas/` and `hosting/`. A `.sh` is mode 644
+  `automation/` is scheduled, API and decree work; `services/automation` the service that runs
+  it. Service folders are `<category>/<slug>/` under `ai/`, `services/`, `nas/` and `hosting/`.
+  A `.sh` is mode 644
   unless something executes it by path (`existential.sh`, `.githooks/*`, a decree script, an
   image entrypoint or hook), then 755.
 - **Gates.** `.githooks/pre-commit` refuses secrets and rendered files; `.githooks/pre-push`

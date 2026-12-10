@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# automation — pre-startup init: the project's runtime dirs and its plugins.
+# automation — pre-startup init: each decree project's runtime dirs and its plugins
+# (automation's, and automation-backup's while EXIST_IS_SERVICES_AUTOMATION_BACKUP=true),
+# and the host API's config while EXIST_IS_SERVICES_AUTOMATION_HOST_API=true.
 #
 # Runs on the host (and in adhoc — it is a plain file copy inside the repo).
 # Called every `./existential.sh` for an enabled decree; idempotent.
@@ -8,17 +10,56 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="${SCRIPT_DIR}/../.."
 
+mkdir -p "${SCRIPT_DIR}/secrets"
+
+# ── automation-backup's project ──────────────────────────────────────────────
+#
+# Off by default: backups are not Core. Nothing is scheduled until a plugin is on
+# (./existential.sh plugin on triage, volume_backup, db_backup, ...); pruning
+# finished runs is the one every project has. Its machines are plugins
+# (x-exist-project: backup), installed at this checkout's version every run.
+if [[ "${EXIST_IS_SERVICES_AUTOMATION_BACKUP:-false}" == true ]]; then
+    mkdir -p "${REPO}"/volumes/automation_backup_data/{inbox,runs,store,lib,machines,plugins}
+    if [[ -n "${IN_CONTAINER:-}" ]]; then
+        REPO_DIR="$REPO" bash "${REPO}/src/plugins.sh" sync backup ||
+            echo "[automation-backup] ⚠ the plugin sync failed (above); ./existential.sh plugin sync backup tries again."
+    else
+        ( . "${REPO}/src/utils/adhoc.sh"; run_adhoc env REPO_DIR=/repo bash /src/plugins.sh sync backup ) ||
+            echo "[automation-backup] ⚠ the plugin sync failed (above); ./existential.sh plugin sync backup tries again."
+    fi
+fi
+
+# ── The host API's config ────────────────────────────────────────────────────
+#
+# .decree/decree-go.yml is this host's (gitignored), written once: the host plugins
+# add their endpoints (lease_gpu's /gpu/...), so it is never overwritten here.
+if [[ "${EXIST_IS_SERVICES_AUTOMATION_HOST_API:-false}" == true && ! -f "${REPO}/.decree/decree-go.yml" ]]; then
+    cat > "${REPO}/.decree/decree-go.yml" <<'YML'
+# This host's own (gitignored), written once by services/automation. The host plugins add their endpoints.
+listen: 0.0.0.0:8801 # open to the LAN, plain HTTP: the bearer secret is readable on the wire
+secret_env: EXIST_FLEET_SECRET # from .env.shared, the same on every host
+decree: decree
+daemon:
+  enabled: false # the host daemon works the queue
+endpoints: []
+YML
+    echo "[automation-host-api] wrote .decree/decree-go.yml"
+fi
+
+# ── automation and its API: the workspace project ────────────────────────────
+#
+# Off on a host that runs only a container of its own here (a GPU box's host API).
+[[ "${EXIST_IS_SERVICES_AUTOMATION:-false}" == true ]] || exit 0
+
 # Every bind-mount source a container needs to write must exist, owned by us,
 # before compose starts: a missing one is created root-owned by Docker, and
-# automation-webhook queuing into a root-owned inbox/ is a daemon that can never
-# claim a message.
+# the API queuing into a root-owned inbox/ is a daemon that can never claim a message.
 WORKSPACE_DIR="${REPO}/volumes/workspace_data"
 PROJECT="${WORKSPACE_DIR}/.decree"
-mkdir -p "${REPO}"/automation/secrets \
-         "${PROJECT}"/{inbox,runs,store,machines,plugins,lib}
-# decree reads .decree/.env; it is bind-mounted from automation/.env so config
+mkdir -p "${PROJECT}"/{inbox,runs,store,machines,plugins,lib}
+# decree reads .decree/.env; it is bind-mounted from decree.env here so config
 # never lands in the synced workspace. A file mount needs its source to exist.
-touch "${REPO}/automation/.env" "${PROJECT}/.env"
+touch "${SCRIPT_DIR}/decree.env" "${PROJECT}/.env"
 
 # ── workspace/.decree ────────────────────────────────────────────────────────
 #
@@ -27,11 +68,11 @@ touch "${REPO}/automation/.env" "${PROJECT}/.env"
 # version every run; a plugin of yours is a file in its .decree/plugins/, which
 # `decree install <name>` installs from the workspace. `decree install` draws the graphs.
 #
-# Yours from their examples, once: what the webhook answers and which file
+# Yours from their examples, once: what the API answers and which file
 # changes start a run. An edit stays.
 [[ -e "${PROJECT}/.gitignore" ]] || cp -p "${REPO}/automation/.gitignore" "${PROJECT}/.gitignore"
 for _f in decree-go handlers; do
-    [[ -e "${PROJECT}/${_f}.yml" ]] || cp -p "${REPO}/automation/${_f}.exist.yml" "${PROJECT}/${_f}.yml"
+    [[ -e "${PROJECT}/${_f}.yml" ]] || cp -p "${REPO}/automation/${_f}.example.yml" "${PROJECT}/${_f}.yml"
 done
 # The plugin system, then the plugins this project has on (src/plugins.sh), each
 # at the version in this checkout: its .decree/plugins/.on (the defaults, the first
@@ -42,7 +83,7 @@ if [[ -n "${IN_CONTAINER:-}" ]]; then
         echo "[automation] ⚠ the plugin sync failed (above); ./existential.sh plugin sync tries again."
 else
     # A subshell: with no container runtime adhoc.sh exits, and this must not.
-    # shellcheck source=../../src/utils/adhoc.sh
+    # shellcheck source=../src/utils/adhoc.sh
     ( . "${REPO}/src/utils/adhoc.sh"; run_adhoc env REPO_DIR=/repo bash /src/plugins.sh sync automation ) ||
         echo "[automation] ⚠ the plugin sync failed (above); ./existential.sh plugin sync tries again."
 fi

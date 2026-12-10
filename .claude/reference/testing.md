@@ -222,21 +222,6 @@ Two things about it are deliberate and easy to break:
 The canary must not be a dotfile — tsconfig's `src/**/*.ts` does not match a leading dot, and a
 dotfile canary is silently never compiled.
 
-## Go services
-
-Go services carry their own `go test` suite (e.g. `services/automation/webhook/main_test.go`). Adhoc
-has no Go toolchain, so they are **not** part of `./existential.sh test`. **CI runs them** — the
-`go` job in `.github/workflows/ci.yml` — which is the only automatic trigger they have. Locally,
-run them from the service dir, or in a container:
-
-```bash
-docker run --rm -v "$PWD":/src -w /src golang:1.26.6-alpine3.23 go test ./...
-```
-
-Keep that tag matching the builder stage in `services/automation/webhook/Dockerfile`, not
-`go.mod` — `go.mod` records the language floor (1.22, where `ServeMux` gained `{param}`
-patterns), which is deliberately older than what builds the binary.
-
 ## Git hooks
 
 `.githooks/` is auto-installed via `core.hooksPath=.githooks` on `default`/`service`.
@@ -257,10 +242,9 @@ pull request. It exists because a hook is local-only, is installed as a side eff
 first `./existential.sh` run, is bypassable with `--no-verify`, and never sees a PR — so the
 gates ran on one host and nowhere else.
 
-Six jobs: `guards` (the Docker-free trio, with full git history for the index scan), `lint`
+Five jobs: `guards` (the Docker-free trio, with full git history for the index scan), `lint`
 (shellcheck, then `test host`), `macos` (`host-portable.sh` under a Mac's `/bin/bash`),
-`site` (`test site`),
-`go` (the webhook module's `go vet` + `go test`, which nothing else triggers — see below), and
+`site` (`test site`), and
 `unit` (builds the adhoc image, then `test unit`, `test selfcheck`, `validate conventions`).
 
 Nothing in CI renders templates, so it runs against the tracked tree as a fresh clone has it.

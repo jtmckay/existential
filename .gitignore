@@ -62,34 +62,21 @@
 
 # Decree
 # automation/ is what the repo ships into workspace/.decree (the `automation`
-# daemon's project). services/automation-backup/ is the second project and keeps
-# its own runtime state.
+# daemon's project); automation-backup's project is volumes/automation_backup_data/.
+services/automation/decree.env
 automation/store/
-automation/secrets/*
+services/automation/secrets/*
 automation/data/*
 automation/emails/
 automation/inbox/*
 automation/processed.md
-services/automation-backup/cron/*
-services/automation-backup/data/*
-services/automation-backup/inbox/*
-services/automation-backup/runs/*
-services/automation-backup/store/
-services/automation-backup/processed.md
-services/automation-backup/process.log
-# automation-backup's plugins (plugins/.on is what is on there), as decree installed them, and the shared lib (src/plugins.sh).
-services/automation-backup/lib/
-services/automation-backup/plugins/
-services/automation-backup/machines/
-services/automation-backup/system.md
-services/automation-backup/schema/
-services/automation-backup/cache/
-services/automation-backup/attention/
-services/automation-backup/archive/
-# decree 0.4 leftovers exist.initial.sh cannot always remove: the Go webhook's
-# root-owned binary, and the old shared_routines/ and outbox/ mount points.
-services/automation/webhook/
+# A decree 0.4 leftover exist.initial.sh cannot always remove: the old outbox/ mount point.
 automation/outbox/
+# What an install had in the old folders until its first ./existential.sh after the
+# pull moves it (_migrate_automation_folder): delete with that.
+services/automation-backup/
+services/automation-webhook/
+hosting/fleet-api/
 
 
 # LightRAG

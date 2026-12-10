@@ -28,7 +28,7 @@ scripts:
     repo="$(pwd)"
     [ -f "${repo}/.decree/boot.sh" ] || { echo "boot: no .decree/boot.sh, nothing to run"; exit 0; }
     # shellcheck source=/dev/null
-    . "${repo}/services/automation/decree/tmx.sh"
+    . "${repo}/services/automation/tmx.sh"
     export -f tmx
     bash "${repo}/.decree/boot.sh"
 cron:

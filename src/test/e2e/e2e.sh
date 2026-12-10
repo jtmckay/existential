@@ -139,7 +139,7 @@ E2E_DAEMONS="automation automation-backup"
 _daemon_dir() {
     case "$1" in
         automation)        echo "$2/volumes/workspace_data/.decree" ;;
-        automation-backup) echo "$2/services/automation-backup" ;;
+        automation-backup) echo "$2/volumes/automation_backup_data" ;;
     esac
 }
 
@@ -396,7 +396,7 @@ run_unit() {
     done
 
     # 4. Stage the checks — before the render, because what this touches
-    #    (plugins/ and machines/, installed by exist.initial.sh, and the webhook route table) is read at boot.
+    #    (plugins/ and machines/, installed by exist.initial.sh, and the API's route table) is read at boot.
     log "Staging checks..."
     stage_checks "$WORK"
 
@@ -425,7 +425,7 @@ run_unit() {
     #     does on a schedule is triage's job on the real stack, continuously —
     #     which is exactly why e2e stopped running a per-service tier at all.
     rm -f "$(_daemon_dir automation "$WORK")/machines/"*/cron/*.md \
-          "$WORK/services/automation-backup/machines/"*/cron/*.md
+          "$WORK/volumes/automation_backup_data/machines/"*/cron/*.md
 
     # 7. $WORK is passed as the host-side repo root so the generated bind-mount
     #    paths resolve on the host, not inside adhoc.

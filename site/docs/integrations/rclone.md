@@ -14,7 +14,7 @@ Configures rclone for remote file storage access inside Decree. Supports any rcl
 
 Opens an interactive rclone config session inside the `existential-adhoc` container — no host rclone install needed. Add as many remotes as you need and choose `q` when done.
 
-Config is saved to `automation/secrets/rclone/rclone.conf` and loaded by the container at runtime.
+Config is saved to `services/automation/secrets/rclone/rclone.conf` and loaded by the container at runtime.
 
 ## Backups
 
@@ -28,11 +28,11 @@ are dumped (`pg_dump`, `mysqldump`, `mongodump`), volumes tarred and SQLite copi
    host is already backed up elsewhere, set it to `/volumes/local_backup` in `.env.shared` and
    `.env` instead: the copies stay in the repo's gitignored `volumes/local_backup/`.
 2. Turn the backups on: `./existential.sh plugin on volume_backup db_backup sqlite_backup`.
-   Each installs a nightly and a weekly cron (volume_backup a monthly too) in `services/automation-backup/machines/<plugin>/cron/`
+   Each installs a nightly and a weekly cron (volume_backup a monthly too) in `volumes/automation_backup_data/machines/<plugin>/cron/`
    that lists every service it knows; one that is off here is skipped. Delete a line to stop
    backing one up.
 3. Prove it before you need it: copy the active crons into
-   `services/automation-backup/inbox/` to run them once now, check
+   `volumes/automation_backup_data/inbox/` to run them once now, check
    `docker exec automation-backup decree status`, and look for the files on the remote.
 4. Restore: `./existential.sh run backup-restore`.
 

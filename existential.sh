@@ -64,6 +64,61 @@ ensure_git_hooks() {
     fi
 }
 
+# One time (December 2026): services/automation-webhook and hosting/fleet-api became
+# services/automation's automation-api and automation-host-api, and automation-backup a
+# container there, its project the automation_backup_data volume. Moves what an install
+# had on its first run after the pull, terminal or not (pull_existential), before anything
+# reads it. Delete it once every install has, with its line in .gitignore.
+_migrate_automation_folder() {
+    local r="$SCRIPT_DIR" s="${SCRIPT_DIR}/services" a stamp f
+    f="${r}/.env.shared"
+    if grep -qE '^EXIST_IS_(SERVICES_AUTOMATION_WEBHOOK|HOSTING_FLEET_API)=' "$f" 2>/dev/null; then
+        if grep -q '^EXIST_IS_SERVICES_AUTOMATION_HOST_API=' "$f"; then _sed_i '/^EXIST_IS_HOSTING_FLEET_API=/d' "$f"
+        else _sed_i 's/^EXIST_IS_HOSTING_FLEET_API=/EXIST_IS_SERVICES_AUTOMATION_HOST_API=/' "$f"; fi
+        _sed_i '/^EXIST_IS_SERVICES_AUTOMATION_WEBHOOK=/d' "$f"
+    fi
+    [[ -e "${s}/automation-webhook" || -e "${s}/automation-backup" || -e "${r}/hosting/fleet-api" \
+        || -f "${r}/automation/.env" ]] || return 0
+    echo "Moving the automation services into services/automation (once)..."
+    stamp="$(date +%Y-%m-%d_%H-%M-%S)"; a="${r}/archive/${stamp}"
+    mkdir -p "${s}/automation/secrets" "${a}/services" "${a}/hosting"
+    # decree's own variables (automation/.env) and the secrets the old automation/ held.
+    if [[ -f "${r}/automation/.env" && ! -e "${s}/automation/decree.env" ]]; then mv "${r}/automation/.env" "${s}/automation/decree.env"; fi
+    if [[ -d "${r}/automation/secrets" ]]; then
+        for f in "${r}/automation/secrets"/* "${r}/automation/secrets"/.[!.]*; do
+            [[ -e "$f" && "${f##*/}" != .gitkeep && ! -e "${s}/automation/secrets/${f##*/}" ]] && mv "$f" "${s}/automation/secrets/"
+        done
+    fi
+    # The webhook's two secrets join the service's .env, renamed for the API.
+    if [[ -f "${s}/automation-webhook/.env" ]]; then
+        sed -n 's/^AUTOMATION_WEBHOOK_MCP_SECRET=/AUTOMATION_MCP_SECRET=/p; s/^AUTOMATION_WEBHOOK_SECRET=/AUTOMATION_API_SECRET=/p' \
+            "${s}/automation-webhook/.env" >> "${s}/automation/.env"
+        chmod 600 "${s}/automation/.env"
+    fi
+    # automation-backup's project (runs, store, inbox, what is on) is a volume now.
+    if [[ -d "${s}/automation-backup" && ! -e "${r}/volumes/automation_backup_data" ]]; then
+        mkdir -p "${r}/volumes" "${a}/services/automation-backup"
+        mv "${s}/automation-backup" "${r}/volumes/automation_backup_data"
+        for f in docker-compose.yml .env; do
+            [[ ! -e "${r}/volumes/automation_backup_data/${f}" ]] || mv "${r}/volumes/automation_backup_data/${f}" "${a}/services/automation-backup/"
+        done
+    fi
+    # What is left is rendered files: archived, as reset does, and rendered fresh.
+    [[ ! -d "${s}/automation-webhook" ]] || mv "${s}/automation-webhook" "${a}/services/"
+    [[ ! -d "${s}/automation-backup" ]] || mv "${s}/automation-backup" "${a}/services/automation-backup-rest"
+    [[ ! -d "${r}/hosting/fleet-api" ]] || mv "${r}/hosting/fleet-api" "${a}/hosting/"
+    # Rendered files that named the webhook: Caddy's site and the Run page's mount, and
+    # code-server's flag and secret for the API's MCP. An old loki's mount of backup's runs
+    # goes (report_host ships them): it would make services/automation-backup again.
+    for f in "${r}/hosting/caddy/Caddyfile" "${r}"/*/*/docker-compose.yml; do
+        [[ -f "$f" ]] && grep -qE 'automation-webhook|AUTOMATION_WEBHOOK|\./run\.html:|services/automation-backup/runs:' "$f" || continue
+        _sed_i '/services\/automation-backup\/runs:/d; s/automation-webhook\.{\$CADDY_DOMAIN}/automation.{$CADDY_DOMAIN}/; s/automation-webhook:8801/automation-api:8801/; s|\./run\.html:/var/www/html/run\.html|../../services/automation/run.html:/var/www/html/run.html|; s/EXIST_IS_SERVICES_AUTOMATION_WEBHOOK/EXIST_IS_SERVICES_AUTOMATION/g; s/AUTOMATION_WEBHOOK_MCP_SECRET/AUTOMATION_MCP_SECRET/g; s/AUTOMATION_WEBHOOK_SECRET/AUTOMATION_API_SECRET/g' "$f"
+    done
+    # The old containers: nothing starts them again, and `up -d` leaves them running.
+    if adhoc_find_runtime 2>/dev/null; then $DOCKER_CMD rm -f automation-webhook fleet-api >/dev/null 2>&1 || true; fi
+    echo "  ✓ services/automation (rendered files that were there: archive/${stamp}/)"
+}
+
 # ensure_adhoc_built and run_adhoc live in src/utils/adhoc.sh so the service
 # scripts that need them can source the same implementation instead of each
 # hand-rolling a `docker compose run` — nine of them did, and all nine dropped
@@ -327,7 +382,7 @@ _start_on_boot() {
 # (./existential.sh plugin on <name>, which syncs it then, as off does).
 _host_plugins() {
     [[ -s "${SCRIPT_DIR}/.decree/plugins/.on" ]] || return 0
-    local want; want="$(sed -n 's/^ARG DECREE_TAG=v//p' "${SCRIPT_DIR}/services/automation/decree/Dockerfile")"
+    local want; want="$(sed -n 's/^ARG DECREE_TAG=v//p' "${SCRIPT_DIR}/services/automation/Dockerfile")"
     # A daemon on another decree would lose what it runs (update, reporting) to a sync
     # for this one: the project is left as it is until the host has this checkout's decree.
     if command -v decree >/dev/null 2>&1 && [[ "$(decree --version 2>/dev/null)" != "decree ${want}" ]]; then
@@ -400,7 +455,7 @@ _install_steps() {
 # is known. decree, yq and alloy go to ~/.local/bin without sudo; a package (curl, tmux,
 # unzip) goes through this host's package manager, with sudo unless this is root.
 _install_cmd() {
-    local df="${SCRIPT_DIR}/services/automation/decree/Dockerfile" v os arch s=sudo sum
+    local df="${SCRIPT_DIR}/services/automation/Dockerfile" v os arch s=sudo sum
     os="$(uname -s | tr 'A-Z' 'a-z')"
     case "$(uname -m)" in x86_64|amd64) arch=amd64 ;; arm64|aarch64) arch=arm64 ;; *) arch="$(uname -m)" ;; esac
     [[ "$(id -u)" != 0 ]] || s=""
@@ -1199,6 +1254,7 @@ fi
 
 action="${1:-default}"
 [[ $# -gt 0 ]] && shift || true
+_migrate_automation_folder
 
 case "$action" in
     default)

@@ -311,8 +311,9 @@ _STATS_KEYS_ADDED=0
 # See _render_opted_out.
 _ALWAYS_RENDER=(
     "services/dashy/dashy-conf.yml"
-    # Follows decree-go's releases (mounts, healthcheck, security_opt): a pull must reach it.
-    "hosting/fleet-api/docker-compose.yml"
+    # The automation containers follow the repo (decree-go's releases, their mounts):
+    # a pull must reach them, and the file holds no secret (${VAR}s, resolved by compose).
+    "services/automation/docker-compose.yml"
 )
 
 # True when $1 (an absolute destination path) is in _ALWAYS_RENDER.

@@ -52,7 +52,7 @@ Every notification the stack sends goes to one of these, and nothing else
 | `suggestions` | What you could turn on: [file advice](../flows/tell-it-once.md#drop-a-file-in-a-folder-and-the-next-step-happens), automations proposed from a note, machines another stack offers or asks for |
 | `digest` | What you read: you-were-here, look-back, the newsletter, note connections, a developed idea |
 | `meals` | Dinner: a recipe [found and added](../flows/home.md#dinner), the week's meal plan |
-| `exist` | Whatever you POST to [automation-webhook](../decree/automation-webhook.md)'s `/notify` endpoints |
+| `exist` | Whatever you POST to the [automation API](../decree/api.md)'s `/notify` endpoints |
 
 A notify call names its topic, `decree emit --machine notify --param ntfy_topic=<topic>`; a
 new topic is a row here first. Every `host` notification, and every one another host sends through

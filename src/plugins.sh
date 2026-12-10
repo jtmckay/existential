@@ -8,7 +8,7 @@
 #
 # automation/plugins/ is every plugin there is, and none of it is on. What is on
 # is each project's own .decree/plugins/.on: automation (workspace/.decree),
-# backup (services/automation-backup) or host (the repo's own .decree, run by a
+# backup (volumes/automation_backup_data) or host (the repo's own .decree, run by a
 # daemon on the host), as the plugin's x-exist-project says. on/off edit that
 # list in each project the plugin is tagged for and sync it at once: what is on,
 # and all it needs, written into .decree/plugins/ and installed by `decree
@@ -36,7 +36,7 @@ WORKSPACE_DECREE="volumes/workspace_data/.decree"   # relative to REPO_DIR
 project_dir() {
     case "$1" in
         automation) echo "${REPO_DIR}/${WORKSPACE_DECREE}" ;;
-        backup)     echo "${REPO_DIR}/services/automation-backup" ;;
+        backup)     echo "${REPO_DIR}/volumes/automation_backup_data" ;;
         host)       echo "${REPO_DIR}/.decree" ;;
         *) echo "plugin: no project '$1' (automation, backup or host)" >&2; exit 2 ;;
     esac
@@ -49,7 +49,7 @@ enter() {  # <project>
         # The host's project is the repo's own .decree: what runs on the host
         # itself, and the machines that develop this repo.
         host)       mkdir -p "${REPO_DIR}/.decree"; cd "${REPO_DIR}" ;;
-        backup)     # services/automation-backup/ is itself the project, mounted as .decree.
+        backup)     # volumes/automation_backup_data/ is itself the project, mounted as .decree.
                     local root; root="$(mktemp -d)"
                     ln -s "$(project_dir backup)" "${root}/.decree"
                     cd "$root" ;;
@@ -94,9 +94,9 @@ kernel() {  # <project>
     [[ "$1" != host ]] || return 0
     shared_lib
     [[ "$1" == automation && -f "$REST" ]] || return 0
-    for path in $(yq -r '.endpoints[] | select(.message.machine | test("^notify$")) | .path' "${REPO_DIR}/automation/decree-go.exist.yml"); do
+    for path in $(yq -r '.endpoints[] | select(.message.machine | test("^notify$")) | .path' "${REPO_DIR}/automation/decree-go.example.yml"); do
         p="$path" yq -e '.endpoints[] | select(.path == strenv(p))' "$REST" >/dev/null 2>&1 && continue
-        p="$path" r="${REPO_DIR}/automation/decree-go.exist.yml" yq -i '.endpoints += [load(strenv(r)).endpoints[] | select(.path == strenv(p))]' "$REST"
+        p="$path" r="${REPO_DIR}/automation/decree-go.example.yml" yq -i '.endpoints += [load(strenv(r)).endpoints[] | select(.path == strenv(p))]' "$REST"
     done
 }
 

@@ -5,7 +5,7 @@
 # has no env var for this — see the comment above `environment:` in
 # docker-compose.exist.yml), then connects with @actual-app/api, lets you
 # select a budget, and saves credentials to
-# automation/secrets/actual-budget/credentials.env for use in decree
+# services/automation/secrets/actual-budget/credentials.env for use in decree
 # routines.
 #
 # This is a manual step, not auto-run by `./existential.sh` — there is no
@@ -19,7 +19,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-SECRETS_DIR="${REPO_DIR}/automation/secrets"
+SECRETS_DIR="${REPO_DIR}/services/automation/secrets"
 CREDENTIALS="${SECRETS_DIR}/actual-budget/credentials.env"
 
 hr() { printf '%0.s─' {1..56}; echo; }

@@ -4,7 +4,7 @@ x-exist-project: automation
 machine:
   description: Append the message body (JSON {source, text} or plain text) to the capture stream, workspace/.capture/.
   data:
-    source: {type: string, default: webhook}
+    source: {type: string, default: api}
   initial: append
   states:
     append:
@@ -19,9 +19,9 @@ scripts:
     #
     # Appends the message body to workspace/.capture/ through lib/capture/capture.sh,
     # the same redaction and stream code-server's Claude Code and opencode write to.
-    # automation-webhook's POST /capture queues it:
+    # The automation API's POST /capture queues it:
     #
-    #   curl -X POST https://automation-webhook.<domain>/capture \
+    #   curl -X POST https://automation.<domain>/capture \
     #     -H "Authorization: Bearer <secret>" -d '{"source":"phone","text":"buy filters"}'
     #
     # A JSON body's `source` wins over the param; a plain-text body is the text.
@@ -31,7 +31,7 @@ scripts:
 
     # Waits, unlike the hooks, so this run's log holds the write and any failure.
     CAPTURE_DIR="${CAPTURE_DIR:-/workspace/.capture}" CAPTURE_HOST=automation CAPTURE_WAIT=1 \
-        bash ".decree/lib/capture/capture.sh" "${DECREE_DATA_SOURCE:-webhook}" <<<"$body"
+        bash ".decree/lib/capture/capture.sh" "${DECREE_DATA_SOURCE:-api}" <<<"$body"
 x-exist-lib:
   capture/capture.sh: |
     #!/usr/bin/env bash
@@ -199,7 +199,7 @@ x-exist-lib:
 x-exist-endpoints:
   # The capture stream, workspace/.capture/: a phone shortcut or any tool adds a
   # line. The body is {"source": "...", "text": "..."} or plain text. Delete this
-  # entry, or `./existential.sh plugin off capture`, to turn webhook capture off.
+  # entry, or `./existential.sh plugin off capture`, to turn capture through the API off.
   - path: /capture
     message:
       machine: capture

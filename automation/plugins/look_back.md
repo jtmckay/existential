@@ -39,7 +39,7 @@ scripts:
     #
     # Writes ai/you-were-here/<YYYY>/look-back-<from>-<to>.md (-work.md for the
     # work scope) and pushes a short pointer to it through notify.
-    # automation-webhook's POST /look-back runs it on demand.
+    # The automation API's POST /look-back runs it on demand.
     set -euo pipefail
     # shellcheck source=../../lib/model.sh
     source ".decree/lib/model.sh"
@@ -239,7 +239,7 @@ x-exist-lib:
 
     ## Sources
 
-    Capture sources, such as \`claude-code\`, \`opencode\` or \`webhook\`.
+    Capture sources, such as \`claude-code\`, \`opencode\` or \`api\`.
     `;
 
     function readScope() {
