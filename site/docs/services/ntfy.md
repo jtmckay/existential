@@ -51,6 +51,7 @@ Every notification the stack sends goes to one of these, and nothing else
 | `decree` | Your automations: a run that failed or waits for you, an automation built for you to review (`develop`, `reconcile`), an agent task done, Gmail needing a new grant |
 | `suggestions` | What you could turn on: [file advice](../flows/tell-it-once.md#drop-a-file-in-a-folder-and-the-next-step-happens), automations proposed from a note, machines another stack offers or asks for |
 | `digest` | What you read: you-were-here, look-back, the newsletter, note connections, a developed idea |
+| `meals` | Dinner: a recipe [found and added](../flows/home.md#dinner), the week's meal plan |
 | `exist` | Whatever you POST to [automation-webhook](../decree/automation-webhook.md)'s `/notify` endpoints |
 
 A notify call names its topic, `decree emit --machine notify --param ntfy_topic=<topic>`; a

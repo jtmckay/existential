@@ -31,6 +31,9 @@ on first boot:
 
 Log in at `https://mealie.<domain>` and change both immediately in **Settings > User Profile**.
 
+Finding a recipe from a few words, and a weekly dinner plan, are two plugins:
+[Dinner](../flows/home.md#dinner).
+
 ## AI Recipe Parsing (optional, manual)
 
 Mealie can use an LLM to parse a recipe from a pasted image, or to transcribe and structure a

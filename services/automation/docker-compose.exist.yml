@@ -88,6 +88,9 @@ services:
       - IMMICH_ADMIN_EMAIL=${IMMICH_ADMIN_EMAIL:-}
       - IMMICH_ADMIN_NAME=${IMMICH_ADMIN_NAME:-}
       - IMMICH_ADMIN_PASSWORD=${IMMICH_ADMIN_PASSWORD:-}
+      # recipe_find and meal_plan reach Mealie as you (lib/mealie.sh), and link to it.
+      - MEALIE_API_TOKEN=${MEALIE_API_TOKEN:-}
+      - MEALIE_BASE_URL=${MEALIE_BASE_URL:-https://mealie.$EXIST_DOMAIN}
       # Model globals from .env.shared. lib/model.sh resolves a role against
       # these, so a script or migration names a role, never a tag or a host.
       # See the "Model Selection" block in .env.exist.shared.

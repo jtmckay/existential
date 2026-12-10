@@ -51,6 +51,28 @@ docker compose up -d
 The admin account is made for you, with your `EXIST_EMAIL` and `EXIST_PASSWORD`. Sign in at
 `https://immich.<domain>`; the phone app takes the same login.
 
+## Dinner
+
+Say what you feel like and a recipe for it lands in your [Mealie](../services/mealie.md), found
+on the web and picked by your chat model. Every Saturday, next week's dinners, Sunday to Saturday, are
+planned from your recipes and sent to your phone.
+
+```bash
+./existential.sh service on mealie automation-webhook
+./existential.sh plugin on recipe_find meal_plan
+docker compose up -d
+```
+
+What only you can do, once: in Mealie, *your profile → API Tokens → Generate*, put the token in
+`services/mealie/.env` as `MEALIE_API_TOKEN`, then `./existential.sh && docker compose up -d
+automation`.
+
+Then ask for a recipe, or plan any stretch of days by hand, on the
+[Run page](../hosting/grafana.md) (`https://grafana.<domain>/run`, linked from every dashboard).
+
+What a week should look like is yours to write, in
+`workspace/.decree/store/meal_plan/taste.md`. Both arrive on the `meals` topic.
+
 ## Talk to the house
 
 Ask out loud and the house answers, through your own [Home Assistant](../services/homeassistant.md):
