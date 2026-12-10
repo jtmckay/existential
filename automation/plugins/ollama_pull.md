@@ -272,10 +272,9 @@ order:
     params:
       OLLAMA_ROLE: vision
     ---
-    Pull the vision model — EXIST_MODEL_VISION. Used by the ollama-ocr file
-    processor (workspace/.decree/lib/file-processors.example/ollama-ocr.sh) for text
-    extraction from images dropped into Nextcloud, and
-    available in Open WebUI for image chat.
+    Pull the vision model — EXIST_MODEL_VISION. Used by the ocr plugin for text
+    extraction from images added to the workspace, and available in Open WebUI for
+    image chat.
 
     EXIST_MODEL_VISION defaults to the SAME tag as EXIST_MODEL_CHAT: every tier
     model is multimodal, so an image reuses the model already resident instead of

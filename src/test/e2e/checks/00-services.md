@@ -13,7 +13,7 @@ Run every enabled service's own `exist.test.sh` and fail if any of them is broke
 
 **This is why checks are messages and not order files.** As one it ran
 during decree's boot, which is before anything slow has finished starting — it
-failed open-webui, appsmith, lowcoder, nocodb and nextcloud on four runs whose
+failed open-webui and nextcloud on four runs whose
 containers the health gate then found perfectly healthy. Order files are setup;
 this is verification, and verification runs once the stack is up. e2e drops it
 after the container-health gate for exactly that reason.

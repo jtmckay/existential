@@ -157,10 +157,8 @@ cron:
       TIER: nightly
       TARGETS: |
         postgres immich-postgres DB_USERNAME DB_PASSWORD
-        mongo lowcoder-mongodb LOWCODER_MONGO_ROOT_USERNAME LOWCODER_MONGO_ROOT_PASSWORD
         postgres mealie-postgres MEALIE_POSTGRES_USER MEALIE_POSTGRES_PASSWORD
         mariadb nextcloud-db _LITERAL_root NEXTCLOUD_ROOT_PASSWORD
-        postgres nocodb-postgres NOCODB_POSTGRES_USER NOCODB_POSTGRES_PASSWORD
     ---
 
     Dump every database listed nightly and rclone each to
@@ -178,10 +176,8 @@ cron:
       TIER: weekly
       TARGETS: |
         postgres immich-postgres DB_USERNAME DB_PASSWORD
-        mongo lowcoder-mongodb LOWCODER_MONGO_ROOT_USERNAME LOWCODER_MONGO_ROOT_PASSWORD
         postgres mealie-postgres MEALIE_POSTGRES_USER MEALIE_POSTGRES_PASSWORD
         mariadb nextcloud-db _LITERAL_root NEXTCLOUD_ROOT_PASSWORD
-        postgres nocodb-postgres NOCODB_POSTGRES_USER NOCODB_POSTGRES_PASSWORD
     ---
 
     The same databases weekly, kept 28 days.

@@ -207,11 +207,11 @@ fi
 # the named checks let a live run report PASS while the router failed on every
 # event it routed. Every run in the clone has to count.
 d="$(mktmp)"; make_runs_tree "$d" "done"
-run "$d/runs" r-downstream 'machine: file_router\nstate: failed'
+run "$d/runs" r-downstream 'machine: agent_task\nstate: failed'
 rc=0; collect_results "$d/out" "$d/runs" >/dev/null 2>&1 || rc=$?
 if [ "$rc" -ne 0 ]; then pass "a failing run with no e2e_check → reports failure"
 else flunk "a failing downstream run was not graded (rc=$rc)"; fi
-if grep -q 'file_router' "$d/out/results.md" 2>/dev/null; then
+if grep -q 'agent_task' "$d/out/results.md" 2>/dev/null; then
     pass "an unnamed failing run is named by its machine in results.md"
 else
     flunk "results.md did not name the failing downstream run"

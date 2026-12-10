@@ -95,8 +95,7 @@ same tree code-server and decree see. See [Getting Started → Workspace](../wor
 - Nextcloud runs as `EXIST_PUID`, not `www-data`, because every writer of the volume must be the
   same uid.
 - Workspace automations don't need Nextcloud: [File Handlers](../plugins/file-handlers.md) see every
-  change. Uploads anywhere in Nextcloud can also fire a file event:
-  [File Processor](../plugins/file-change-processing.md).
+  change, uploads through Nextcloud included.
 
 ## Collabora (office document editing)
 
@@ -121,24 +120,11 @@ Collabora's own admin console lives at `https://collabora.<domain>`, gated by
 
 ## Calendar
 
-CalDAV is always on; the Calendar app (`/apps/calendar`) isn't. `./existential.sh plugin on
-calendar_extract` installs it.
-
-To do it by hand instead:
+CalDAV is always on; the Calendar app (`/apps/calendar`) isn't. To install it:
 
 ```bash
 docker exec nextcloud php /var/www/html/occ app:install calendar
 ```
-
-### Searchable, answerable by pi
-
-`calendar_extract`'s cron writes each event, from the recent past to
-`CALENDAR_EXTRACT_FUTURE_DAYS` ahead, as a note in `workspace/ai/calendar/<calendar>/`. qmd
-indexes it, so pi can answer "what's on my calendar".
-
-- Full refresh: a cancelled event's note disappears on the next run.
-- CalDAV details: `automation/plugins/calendar_extract.md` (tested on nextcloud:34.0.3, recurring
-  events included).
 
 ## Maintenance
 

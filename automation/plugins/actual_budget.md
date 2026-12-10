@@ -33,7 +33,7 @@ scripts:
 
     TSX=.decree/lib/node_modules/.bin/tsx
     [ -f /secrets/actual-budget/credentials.env ] && [ -x "$TSX" ] \
-        || { echo "Actual Budget is not set up — run: ./existential.sh run actual-budget" >&2; exit 1; }
+        || { echo "Actual Budget is not set up — run: ./existential.sh run actual-budget setup" >&2; exit 1; }
 
     account_id="$DECREE_DATA_ACCOUNT_ID"
     payee_name="$DECREE_DATA_PAYEE_NAME"

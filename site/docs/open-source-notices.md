@@ -44,14 +44,11 @@ written request and we will provide it: **[insert contact email]**.
 | Nextcloud | AGPL-3.0 | https://github.com/nextcloud/server |
 | Immich | AGPL-3.0 | https://github.com/immich-app/immich |
 | Mealie | AGPL-3.0 | https://github.com/mealie-recipes/mealie |
-| NocoDB | AGPL-3.0 | https://github.com/nocodb/nocodb |
-| Lowcoder | AGPL-3.0 | https://github.com/lowcoder-org/lowcoder |
 | Grafana | AGPL-3.0 | https://github.com/grafana/grafana |
 | Loki | AGPL-3.0 | https://github.com/grafana/loki |
 | Alloy | Apache-2.0 | https://github.com/grafana/alloy |
 | Collabora Online (CODE) | MPL-2.0 | https://github.com/CollaboraOnline/online |
 | Redis (`redis:8.10.3-alpine3.23`) | AGPLv3 *(option selected)* | https://github.com/redis/redis |
-| MongoDB (bundled in Lowcoder) | SSPL-1.0 | https://github.com/mongodb/mongo |
 | Firecrawl | AGPL-3.0 | https://github.com/firecrawl/firecrawl |
 | Proxmox VE (host hypervisor) | AGPL-3.0 | https://git.proxmox.com |
 
@@ -63,7 +60,6 @@ offer is required; attribution is given here.
 | Component | License | Source |
 |---|---|---|
 | Actual Budget | MIT | https://github.com/actualbudget/actual |
-| Appsmith (CE) | Apache-2.0 | https://github.com/appsmithorg/appsmith |
 | Dashy | MIT | https://github.com/Lissy93/dashy |
 | Home Assistant | Apache-2.0 | https://github.com/home-assistant/core |
 | IT-Tools | GPL-3.0 | https://github.com/CorentinTh/it-tools |

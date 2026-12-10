@@ -58,13 +58,16 @@ speech in and out on your hardware, your chat model answering. No cloud assistan
 
 ```bash
 ./existential.sh service on homeassistant wyoming-whisper wyoming-piper
-./existential.sh plugin on homeassistant_voice
 docker compose up -d
 ```
 
-The admin account and the voice pipeline are made once Home Assistant answers. Then, at
-`https://homeassistant.<domain>`: *Settings → Voice assistants*, and add your devices from Home
-Assistant's own screens.
+What only you can do, once, at `https://homeassistant.<domain>`:
+
+1. Create your account when Home Assistant asks.
+2. *Settings → Devices & services → Add integration → Wyoming Protocol*, twice: host
+   `wyoming-whisper`, port `10300`, then host `wyoming-piper`, port `10200`.
+3. *Settings → Voice assistants*: pick them for speech to text and text to speech, and add your
+   devices from Home Assistant's own screens.
 
 ## Office documents
 

@@ -122,12 +122,8 @@ cron:
       VOLUMES: |
         workspace_data        nextcloud,nextcloud-cron,code-server,automation
         actual_budget_data    actual-budget
-        appsmith_data         appsmith
         immich_data           immich-server
-        lowcoder_data         lowcoder-api-service
-        lowcoder_assets_data  lowcoder-api-service,lowcoder-frontend
         mealie_data           mealie
-        nocodb_data           nocodb
     ---
 
     Tar every volume listed nightly and rclone each to
@@ -144,12 +140,8 @@ cron:
       VOLUMES: |
         workspace_data        nextcloud,nextcloud-cron,code-server,automation
         actual_budget_data    actual-budget
-        appsmith_data         appsmith
         immich_data           immich-server
-        lowcoder_data         lowcoder-api-service
-        lowcoder_assets_data  lowcoder-api-service,lowcoder-frontend
         mealie_data           mealie
-        nocodb_data           nocodb
     ---
 
     The same volumes weekly, kept 28 days.
@@ -162,12 +154,8 @@ cron:
       VOLUMES: |
         workspace_data        nextcloud,nextcloud-cron,code-server,automation
         actual_budget_data    actual-budget
-        appsmith_data         appsmith
         immich_data           immich-server
-        lowcoder_data         lowcoder-api-service
-        lowcoder_assets_data  lowcoder-api-service,lowcoder-frontend
         mealie_data           mealie
-        nocodb_data           nocodb
     ---
 
     The same volumes on the 1st of each month, kept a year.

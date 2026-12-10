@@ -50,8 +50,7 @@ or write is what a prompt injection can. Three things keep it from `backup` and 
 `x-exist-<key>`, which decree ignores and `decree export` keeps (`project`, `lib`, `handlers`,
 `when`, `endpoints`; `automation/lib/plugin.sh` says what each is). Validate
 conventions fails any other key. With no `machine` (and no `extends`) it is lib others need
-(`model`, `agent`, `pi` with `departments/`, `firecrawl`, `rss`, `fleet`, `repo`, the file
-processors `ocr`, `transcribe`, `agent_handoff`). A `decree_*` name in `needs:` or `extends:` is
+(`model`, `agent`, `pi` with `departments/`, `firecrawl`, `rss`, `fleet`, `repo`). A `decree_*` name in `needs:` or `extends:` is
 one of decree's official plugins, which the sync adds with `decree install <name>`. There are no
 flow files: a flow is a section of a Guide page in `site/docs/flows/`, the `service on` and
 `plugin on` lines for one job, and a plugin a person turns on (a machine nothing needs) must have
@@ -106,8 +105,7 @@ its `plugin on` line on some docs page (validate conventions).
   exported. In `automation` and `backup` each machine's `state/` is a link to
   `.decree/store/<name>/` (`plugin_state_links`), so a machine's data lives apart from its
   code: the store is where a person and every container write it. On the host,
-  `state/` is a folder. Code a person tunes (the agent-handoff processor's CRITERIA) is still
-  code: changed in its plugin file. The project's own config ships as examples copied once:
+  `state/` is a folder. Code a person tunes is still code: changed in its plugin file. The project's own config ships as examples copied once:
   `automation/handlers.exist.yml` and `decree-go.exist.yml`.
 - **Triggers are plugin keys.** `cron:` (a cron file, `machines/<name>/cron/`),
   `x-exist-handlers` (entries in `.decree/handlers.yml` for its machine) and `x-exist-when`
@@ -133,16 +131,13 @@ its `plugin on` line on some docs page (validate conventions).
   needs it any more (decree A15); `decree_order` must never outlive the `repo` plugin on a
   host, or it would run the repo's order files at boot.
   Used: `decree_order` (order files), `decree_ai` (`agent.sh`'s `ai`), `decree_prune`
-  (the kernel's); extended: `decree_lease` (`gpu_lease`: its `resources` and
-  `swap/gpu.sh` are scripts, so they install read-only; its `callback.sh` takes the
-  holder's address from `automation/.env`, never from the request, and `gpu_release` is how
-  a POST answers a lease, refusing any run that is not `gpu_lease`'s; and, on a GPU box's host,
-  `lease_gpu`: modes `llm`, `comfy`, `tts`, `strata`, its swap unloading llama.cpp's router and
+  (the kernel's); extended: `decree_lease` (on a GPU box's host, `lease_gpu`: its `resources`
+  and `swap/gpu.sh` are scripts, so they install read-only; modes `llm`, `comfy`, `tts`, `strata`, its swap unloading llama.cpp's router and
   ComfyUI, and stopping or starting the TTS tmux session and Strata's container; a separate host-only plugin, so a host that also runs the stack
   never has two queues for one card; its lease is served over decree-go's emit, read and
   reply endpoints, no release machine; that decree-go is the box's `hosting/fleet-api`
   service, pulled as an image and run by Compose, never started from the host), `decree_skill`
-  (`skill`), `decree_develop` and `decree_qa` (`repo_develop`, `repo_qa`). Not
+  (`skill`) and `decree_develop` (`repo_develop`). Not
   `decree_registry` (the model endpoint resolvers do that) nor `decree_newsletter` (its
   feeds are scripts in decree 0.6, and here they are data a person edits in the store).
 - **Your own plugins** (`site/docs/plugins/offer-and-accept.md`): `workspace/.decree` is
@@ -160,9 +155,8 @@ its `plugin on` line on some docs page (validate conventions).
   machine installs. backup and the host install only the repo's plugins.
 - **The repo's own `.decree` is the host project.** Its `repo_develop` (`decree_develop`
   with the gate `.githooks/pre-push`, `conventions.md` from CLAUDE.md's rules and the
-  declarative order files, and the `requirements` its precheck checks) and `repo_qa`
-  (`decree_qa`, handing bugs to `repo_develop` by a needs map) are host plugins like
-  `pull_existential`, off until `plugin on repo_develop` (and `repo_qa`); both need the `repo`
+  declarative order files, and the `requirements` its precheck checks) is a host plugin like
+  `pull_existential`, off until `plugin on repo_develop`; it needs the `repo`
   plugin, which needs `decree_order`. The repo's desired state is order files,
   `.decree/machines/repo_develop/order/`: the infrastructure numbered first (`00-`…`04-`), then
   one file per feature, named for it, run in byte order of filename. They are declarative:
@@ -230,7 +224,7 @@ its `plugin on` line on some docs page (validate conventions).
   check-ignore` ignores never fires, the same rule as `workspace_sync`; nothing else is
   filtered. A handler's machine must declare `path` and `change`, or `decree emit` refuses it
   and the watcher logs that. Claude learns this from the `existential` skill (`automation/plugins/skill.md`).
-  Nextcloud's `/files` webhook is the optional older path. Tested by
+  It is the only file trigger. Tested by
   `src/test/unit/test-file-handlers.sh`.
 - **Telemetry is the event log.** Each host's alloy, which the `report_host` plugin keeps
   running, ships `runs/*/events.jsonl` and script logs of all three projects to Loki, live,

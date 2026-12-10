@@ -304,7 +304,7 @@ function checkBindMounts(): string[] {
 // A container must run as the host user via the ${EXIST_PUID:-1000} convention, never a
 // hardcoded numeric uid/gid — that only works on a 1000:1000 host. Flag literal `user:`
 // values and literal uid/gid *env* values (PUID/PGID/UID/GID and prefixed forms like
-// LOWCODER_PUID). The resolved ${EXIST_…} form starts with `$`, so it never
+// FOO_PUID). The resolved ${EXIST_…} form starts with `$`, so it never
 // matches the numeric patterns below.
 const USER_LITERAL_RE   = /^\s*user:\s*["']?\d+:\d+["']?\s*(?:#.*)?$/;
 const UID_ENV_KEY_RE     = /^\s*([A-Za-z_][A-Za-z0-9_]*):\s*["']?(\d+)["']?\s*(?:#.*)?$/;

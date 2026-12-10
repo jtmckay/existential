@@ -18,10 +18,7 @@ sidebar_position: 1
 ## Advanced Custom Interfaces
 
 - [Decree](../decree/decree.md) — Automation
-- [NocoDB](./nocodb.md) — Low-code database
 - [Dashy](./dashy.md) — Dashboard
-- [Appsmith](./appsmith.md) — Internal tool builder
-- [Lowcoder](./lowcoder.md) — Customer-facing app builder
 
 ## Background Services (AI)
 

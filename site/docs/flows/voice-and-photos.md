@@ -5,15 +5,15 @@ sidebar_position: 6
 # Voice and Photos
 
 Voice memos never played back. A photo of a whiteboard you'll never find again. These turn what
-you recorded or photographed into text beside it, where search and every agent can find it.
+you recorded or photographed into text in `workspace/ai/text/`, under the file's own path, where
+search and every agent can find it.
 
-Both start from a file uploaded through Nextcloud, so set up
-[files from your phone](./one-place.md#files-from-your-phone) first, and turn on your Nextcloud
-phone app's **auto-upload** for the camera roll or your recordings folder.
+Both start from a file landing anywhere in the workspace but `ai/`: saved there, synced there,
+or uploaded from your phone ([files from your phone](./one-place.md#files-from-your-phone)).
 
 ## Voice memos you actually read
 
-Record a voice memo. A transcript, with each speaker labelled, is saved beside it.
+Record a voice memo (mp3, m4a or wav). A transcript, with each speaker labelled, is saved for it.
 
 ```bash
 ./existential.sh service on whisperx
@@ -27,8 +27,9 @@ the token. Needs a GPU: [WhisperX](../ai/whisperx.md).
 
 ## Photograph it, and the text is yours
 
-Photograph a receipt, a whiteboard or a page. It syncs from your phone, and its text is saved
-next to the image a few seconds later.
+Photograph a receipt, a whiteboard or a page (jpg, png, webp or heic). Its text is saved a few
+seconds after it lands. Every image is read, so keep images you don't want read, such as
+generated ones, under `ai/`.
 
 ```bash
 ./existential.sh plugin on ocr
@@ -37,7 +38,7 @@ next to the image a few seconds later.
 It reads with your vision model, `EXIST_MODEL_VISION`, at your model's address
 ([Configuration](../configuration.md#models)). With a local [Ollama](../ai/ollama.md),
 `./existential.sh plugin on ollama_pull` pulls it. A scanner or a folder of old scans works too:
-anything that writes into Nextcloud starts it.
+anything that writes into the workspace starts it.
 
-How a file landing in Nextcloud becomes a job, and how to add your own step:
-[File Processors](../plugins/file-change-processing.md).
+How a file in the workspace becomes a job, and how to add your own step:
+[File Handlers](../plugins/file-handlers.md).

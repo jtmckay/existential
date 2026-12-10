@@ -75,10 +75,6 @@ _generated_files() {
     for f in docker-compose.yml .env.shared .env; do
         [[ -e "${REPO_DIR}/${f}" ]] && printf '%s\n' "$f"
     done
-    # Old compose archives, from before archiving moved under archive/.
-    while IFS= read -r f; do
-        printf '%s\n' "${f#"$REPO_DIR/"}"
-    done < <(find "$REPO_DIR" -maxdepth 1 -name 'docker-compose-*.yml' 2>/dev/null | sort)
 }
 
 # decree's own runtime state: every run's logs (workspace/.decree/runs/), the

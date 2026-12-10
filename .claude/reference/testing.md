@@ -71,7 +71,7 @@ Adding a check is adding a file. Full contract in that directory's `README.md`; 
 - **Messages, not order files, and dropped after them.** A failed order file stops every one
   after it, so order files would let one failure hide the rest. The reason that actually bit us is
   timing: order files run as the daemon **boots**, so a check written as one judges a stack
-  that is still starting — it failed open-webui, appsmith, lowcoder, nocodb and nextcloud on four
+  that is still starting — it failed open-webui and nextcloud on four
   runs the health gate then found healthy. Order files are setup; checks are verification. And
   decree's `decree_order` runs the next file only once the inbox is empty, so `e2e.sh` waits until
   `decree status` shows nothing running, queued, or an `order` run waiting, before dropping a check.

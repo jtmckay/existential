@@ -16,12 +16,6 @@ Opens an interactive rclone config session inside the `existential-adhoc` contai
 
 Config is saved to `automation/secrets/rclone/rclone.conf` and loaded by the container at runtime.
 
-:::note[The `nextcloud` remote configures itself]
-If Nextcloud is enabled, a `nextcloud` remote (WebDAV, using the already-rendered admin
-credentials) is set up for you automatically by the `nextcloud-rclone-remote` migration —
-it's what `file_processor` downloads through for every file event. No need to add it here unless you're pointing it somewhere else.
-:::
-
 ## Backups
 
 Every backup runs in one daemon, `automation-backup`, which mounts `volumes/` and holds every

@@ -57,9 +57,10 @@ What it does and how to use it.
 ```
 
 A plugin can also be one of [decree's own](https://github.com/jtmckay/decree/blob/main/docs/reference/plugins.md#official-plugins)
-with your changes: `extends: decree_lease` and only the files it changes. That is how
-`gpu_lease` is decree's `decree_lease` with this stack's GPU rules and swap script, and
-`repo_develop` is decree's `decree_develop` with this repo's gate. decree's own plugins are
+with your changes: `extends: decree_lease` and the files it changes. That is how
+`lease_gpu` is decree's `decree_lease` with this stack's GPU rules and swap script, and
+`repo_develop` is decree's `decree_develop` with this repo's gate. A `machine:` in an extension
+replaces the base's whole, never merges into it. decree's own plugins are
 never edited in place; a plugin that extends one keeps your changes through every decree upgrade.
 
 ## Which ones you have
@@ -83,7 +84,7 @@ one place it lives. A new install's `automation` list starts with `note_watch`, 
 `service_health`, `pi`, `file_advise` and `you_were_here`.
 
 A plugin with no machine is lib other plugins need: code they use (`model`, `pi`, `agent`,
-`firecrawl`, `rss`, `fleet`) or a file processor (`ocr`, `transcribe`, `agent_handoff`). Every
+`firecrawl`, `rss`, `fleet`). Every
 helper a script uses is some plugin's `x-exist-lib`, installed into `workspace/.decree/lib/` and
 sourced as `.decree/lib/<path>` (a script runs in the project's root). A plugin may also need one
 of [decree's own](https://github.com/jtmckay/decree/blob/main/docs/reference/plugins.md#official-plugins),
@@ -101,8 +102,8 @@ only `cron:` files.
 
 ```bash
 ./existential.sh plugin                     # every plugin: on, + (something on needs it), or off
-./existential.sh plugin on gpu_lease        # install it where its x-exist-project says, and keep it current
-./existential.sh plugin off gpu_lease       # remove it, endpoints and schedule included
+./existential.sh plugin on newsletter       # install it where its x-exist-project says, and keep it current
+./existential.sh plugin off newsletter      # remove it, endpoints and schedule included
 ```
 
 Turning a plugin off takes it out of its project's list; what it needed goes too, unless
@@ -116,7 +117,7 @@ code-server) until it works, then write it back (`decree export`) and commit. A 
 runs is exported from there, never from the workspace:
 
 ```bash
-./existential.sh plugin export gpu_lease    # → automation/plugins/gpu_lease.md
+./existential.sh plugin export newsletter   # → automation/plugins/newsletter.md
 ```
 
 Every install that has it on gets the new version on its next pull. A copy someone edited in

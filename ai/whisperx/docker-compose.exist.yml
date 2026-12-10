@@ -65,14 +65,6 @@ services:
       # older guides name. Without it the task fails at the diarize step with a
       # 401 while /health still reports ok.
       HF_TOKEN: ${WHISPERX_HF_TOKEN}
-      # SSRF protection ships ON and blocks every RFC1918 range — including
-      # 172.16/12, where the `exist` bridge lives. That silently defeats the whole
-      # point of /speech-to-text-url: the pre-signed URL the auto-transcription
-      # flow hands over resolves to a bridge or LAN address and comes back
-      # 422 SSRF_BLOCKED. whisperx publishes no ports and is reachable only from
-      # inside the stack, so the private ranges the stack itself uses are re-allowed;
-      # loopback and link-local (169.254.169.254 — cloud metadata) stay blocked.
-      SSRF_BLOCKED_NETWORKS: '["0.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","192.0.0.0/24","192.0.2.0/24","192.88.99.0/24","198.18.0.0/15","198.51.100.0/24","203.0.113.0/24","224.0.0.0/4","240.0.0.0/4","255.255.255.255/32","::1/128"]'
       # SQLite holds task results + the speaker-embedding database (persisted volume).
       DB_URL: sqlite:////data/db/records.db
       ENVIRONMENT: production

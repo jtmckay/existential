@@ -44,8 +44,6 @@ services:
       # These are created by ntfy's own entrypoint — nothing to run by hand.
       - NTFY_USER=${EXIST_NTFY_USER:-}
       - NTFY_PASSWORD=${EXIST_NTFY_PASSWORD:-}
-      - NOTES_REMOTE_DIR=${AUTOMATION_NOTES_DIR}
-      - DROPBOX_DEST_DIR=${AUTOMATION_DROPBOX_DEST_DIR}
       # lib/firecrawl.sh reaches http://firecrawl:3002 when this is true: over
       # the bridge firecrawl takes no key (caddy gates only the LAN side).
       - EXIST_IS_AI_FIRECRAWL=${EXIST_IS_AI_FIRECRAWL:-false}
@@ -59,10 +57,8 @@ services:
       - ATTENTION_NOTIFY=1
       - IN_CONTAINER=1
       # The image's HOME (/home/decree) is the container's throwaway layer, so
-      # anything written there is lost on recreate — including rclone's config,
-      # which the nextcloud-rclone-remote migration writes once and every
-      # rclone_src download then depends on. /data is the decree_data volume:
-      # the writable path this container already has that survives a restart.
+      # anything written there is lost on recreate. /data is the decree_data
+      # volume: the writable path this container already has that survives a restart.
       - HOME=/data
       # Claude Code for machines (lib/agent.sh) shares code-server's login: sign in
       # once, in code-server's terminal, and both are.
@@ -87,15 +83,7 @@ services:
       # routine for the exact endpoints, verified against nextcloud:34.0.3).
       - NEXTCLOUD_ADMIN_USER=${NEXTCLOUD_ADMIN_USER:-}
       - NEXTCLOUD_ADMIN_PASSWORD=${NEXTCLOUD_ADMIN_PASSWORD:-}
-      # nextcloud_file_events registers Nextcloud's webhooks with this as their
-      # bearer token — the same secret automation-webhook's /files route checks.
-      - FILES_WEBHOOK_TOKEN=${EXIST_DECREE_FILES_WEBHOOK_AUTH_TOKEN:-}
       - COLLABORA_URL=https://${COLLABORA_DOMAIN:-collabora.$EXIST_DOMAIN}
-      # homeassistant-onboarding creates the admin account through HA's own
-      # onboarding API (no docker socket here, so entrypoint's job of patching
-      # .storage stays there — this is a separate, network-reachable step).
-      - HOMEASSISTANT_ADMIN_USER=${HOMEASSISTANT_ADMIN_USER:-}
-      - HOMEASSISTANT_ADMIN_PASSWORD=${HOMEASSISTANT_ADMIN_PASSWORD:-}
       # immich_setup creates Immich's admin through its own API.
       - IMMICH_ADMIN_EMAIL=${IMMICH_ADMIN_EMAIL:-}
       - IMMICH_ADMIN_NAME=${IMMICH_ADMIN_NAME:-}
@@ -121,9 +109,8 @@ services:
       - ../../automation/.env:/workspace/.decree/.env:ro,z
       # Secrets stay out of workspace/, at the conventional /secrets path.
       - ../../automation/secrets:/secrets:z
-      # Notes data — a _cache. Subdirs created on first use by the scripts.
-      #   /data/notes   — Nextcloud sync cache (source of truth: Nextcloud)
-      #   /data/dropbox — compiled output for Dropbox (source of truth: /data/notes)
+      # The daemon's own data (emails, attention state, HOME) — a _cache in
+      # all but name. Subdirs created on first use by the scripts.
       - decree_data:/data:z
       # Outside .decree, so the generated compose never lands in workspace/.
       - ../../docker-compose.yml:/work/docker-compose.yml:ro,z

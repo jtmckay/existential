@@ -22,12 +22,11 @@ services:
       - exist
     # ports disabled — access via https://automation-webhook.<domain> (Caddy + pihole required)
     environment:
-      # The default bearer secret, and the one Nextcloud's file events carry.
+      # The default bearer secret.
       - DECREE_GO_SECRET=${AUTOMATION_WEBHOOK_SECRET}
       # /mcp's own (decree-go.yml's mcp:): an agent there can start any endpoint's machine.
       - DECREE_GO_MCP_SECRET=${AUTOMATION_WEBHOOK_MCP_SECRET}
-      - FILES_WEBHOOK_TOKEN=${EXIST_DECREE_FILES_WEBHOOK_AUTH_TOKEN}
-      # GET /openapi.json, which Lowcoder (or anything) reads as a data source.
+      # GET /openapi.json, which anything can read as a data source.
       - DECREE_GO_OPENAPI=true
     volumes:
       - workspace_data/.decree:/project/.decree:ro,z

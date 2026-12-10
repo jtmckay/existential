@@ -30,10 +30,9 @@ The endpoints are `workspace/.decree/decree-go.yml`, copied once from
 | `/you-were-here` | `you_were_here`: [the digest](../flows/pick-up-the-thread.md#where-you-were-every-morning), now |
 | `/look-back`, `/look-back/{period}`, `/look-back/{period}/{scope}` | `look_back`: [a look back](../flows/pick-up-the-thread.md#what-did-i-even-do-this-year) |
 | `/notify`, `/notify/{title}` | `notify`: an ntfy push |
-| `/files` | `file_router`: Nextcloud's file events ([File Change Processing](../plugins/file-change-processing.md)) |
 
 Every request carries `Authorization: Bearer <secret>`. The default secret is
-`AUTOMATION_WEBHOOK_SECRET` in `services/automation-webhook/.env`; `/files` has its own.
+`AUTOMATION_WEBHOOK_SECRET` in `services/automation-webhook/.env`.
 
 ```bash
 curl -X POST https://automation-webhook.<domain>/notify/backup \

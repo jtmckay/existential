@@ -33,6 +33,9 @@ here; its old page is in git history.
 | [SeaweedFS](https://github.com/seaweedfs/seaweedfs) | Object store | Only there for file events, at the cost of a second copy of everything; Nextcloud does it alone |
 | [OnlyOffice](https://github.com/ONLYOFFICE/DocumentServer) | Office suite for Nextcloud | Retired; [Collabora](../storage/collabora.md) fills the slot |
 | [Stirling PDF](https://github.com/Stirling-Tools/Stirling-PDF) | PDF toolkit | Only needed for text fields, which the office suite does |
+| [Appsmith](https://github.com/appsmithorg/appsmith) | Internal tool builder | Retired in 2026-12 with Lowcoder and NocoDB: three low-code builders, none used; a plugin or a page does the job |
+| [Lowcoder](https://github.com/lowcoder-org/lowcoder) | App builder | Retired with Appsmith; it also bundled MongoDB (SSPL) |
+| [NocoDB](https://github.com/nocodb/nocodb) | Database as a spreadsheet | Retired with Appsmith |
 | **Notes and tasks** | | |
 | [AppFlowy](https://github.com/AppFlowy-IO/AppFlowy) | Notion-like editor | Never got a login working against its database |
 | [Logseq](https://github.com/logseq/logseq) | Outliner over markdown | Replaced by [Obsidian](../services/obsidian.md), reading the same files |

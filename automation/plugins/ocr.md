@@ -3,52 +3,59 @@ name: ocr
 x-exist-project: automation
 needs:
   - model
-x-exist-lib:
-  file-processors/ollama-ocr.sh: |
+# An image you add anywhere in the workspace but ai/ (what automations write).
+x-exist-handlers:
+  - match: "**/*.[Jj][Pp][Gg]"
+    changes: [created, modified]
+    quiet: 30
+  - match: "**/*.[Jj][Pp][Ee][Gg]"
+    changes: [created, modified]
+    quiet: 30
+  - match: "**/*.[Pp][Nn][Gg]"
+    changes: [created, modified]
+    quiet: 30
+  - match: "**/*.[Ww][Ee][Bb][Pp]"
+    changes: [created, modified]
+    quiet: 30
+  - match: "**/*.[Hh][Ee][Ii][Cc]"
+    changes: [created, modified]
+    quiet: 30
+machine:
+  description: Read the text in an image added to the workspace with the vision model (EXIST_MODEL_VISION), and write it to workspace/ai/text/<the image's path>.txt, where search and every agent find it.
+  data:
+    path: {type: string, default: ""}
+    change: {type: string, default: ""}
+  initial: ocr
+  states:
+    ocr:
+      invoke: ocr
+      transitions: {done: done}
+    done: {final: true}
+    failed: {final: true}
+scripts:
+  ocr.sh: |
     #!/usr/bin/env bash
-    # shellcheck disable=SC2034  # PATTERN and IS_PRE_SIGNED are this file's contract with
-    # file-processor, which sources it and reads them. Nothing here consumes them.
-    # OCR images via the vision model (EXIST_MODEL_VISION at the vision endpoint).
-    #
-    # Downloads the image directly (no pre-signed URL), reads it as base64, and sends
-    # it to the model for text extraction. Saves the result next to the original file.
-    PATTERN='\.(jpg|jpeg|png|webp|gif|heic|heif|tiff?|bmp)$'
-    IS_PRE_SIGNED=false
-
-    # Configuration — override via env or message frontmatter
-    FILE_SUFFIX="${FILE_SUFFIX:-.ocr.txt}"
-    OUTPUT_RCLONE="${OUTPUT_RCLONE:-nextcloud}"
-    export OCR_MODEL="${OCR_MODEL:-${EXIST_MODEL_VISION:-}}"
-    PROMPT="${PROMPT:-}"
-
-    # Env vars from file-processor:
-    #   FILE_SOURCE     full rclone source path
-    #   FILE_KEY        path after "remote:"        e.g. "bucket/scans/receipt.jpg"
-    #   FILE_ACTION     "created" or "removed"
-    #   FILE_PATH       absolute local temp path    set because IS_PRE_SIGNED=false
-    #   PRE_SIGNED_URL  empty (IS_PRE_SIGNED=false)
+    # ocr — an image's text, by the vision model, to ai/text/<its path>.txt.
     set -euo pipefail
+    path="${DECREE_DATA_PATH:?run by the file handler, with a path}"
+    case "$path" in ai/*) echo "ocr: $path is the stack's own; skipped"; exit 0 ;; esac
+    [ -f "$path" ] || { echo "ocr: $path is gone"; exit 0; }
 
-    if [ "$FILE_ACTION" = "removed" ]; then
-        echo "Delete event for $FILE_KEY — nothing to OCR."
-        exit 0
-    fi
-
-    _output_path="${OUTPUT_RCLONE}:${FILE_KEY}${FILE_SUFFIX}"
-    echo "OCR: $FILE_SOURCE → $_output_path"
-
-    # shellcheck source=../model.sh
+    # shellcheck source=../../lib/model.sh
     source .decree/lib/model.sh
     # The fleet's vision model under its lease, else EXIST_MODEL_URL.
     model_base vision
-    _key="$(model_key)"; [ -z "$MODEL_SERVICE" ] || _key="${EXIST_FLEET_SECRET:-}"
-    _text=$(MODEL_URL="$MODEL_BASE" MODEL_API_KEY="$_key" .decree/lib/node_modules/.bin/tsx .decree/lib/ocr.ts "$PROMPT")
+    key="$(model_key)"; [ -z "$MODEL_SERVICE" ] || key="${EXIST_FLEET_SECRET:-}"
+    rc=0
+    text="$(FILE_PATH="$path" MODEL_URL="$MODEL_BASE" MODEL_API_KEY="$key" .decree/lib/node_modules/.bin/tsx .decree/lib/ocr.ts)" || rc=$?
     [ -z "$MODEL_SERVICE" ] || fleet_done "$MODEL_SERVICE"
+    [ "$rc" -eq 0 ] || exit "$rc"
 
-    printf '%s' "$_text" | rclone rcat "$_output_path" \
-        --config /secrets/rclone/rclone.conf
-
-    echo "Saved: $_output_path"
+    out="ai/text/${path}.txt"
+    mkdir -p "$(dirname "$out")"
+    printf '%s\n' "$text" > "$out"
+    echo "ocr: $out"
+x-exist-lib:
   ocr.ts: |
     // OCR an image file via a vision model behind an OpenAI-compatible /v1 endpoint
     // (ollama, llama.cpp with a projector, anything that takes image_url content).
@@ -164,4 +171,5 @@ x-exist-lib:
 ---
 # ocr
 
-A file processor: an image synced to the workspace gets its text written beside it by a vision model (file-processors/ollama-ocr.sh, with ocr.ts).
+An image you add to the workspace (outside `ai/`) gets its text read by the vision model and
+written to `workspace/ai/text/<the image's path>.txt`.

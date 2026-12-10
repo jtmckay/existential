@@ -119,22 +119,18 @@ services:
       - REDIS_HOST_PORT=6379
       - REDIS_HOST_PASSWORD=${NEXTCLOUD_REDIS_PASSWORD}
 
-  # Nextcloud's background jobs. Without a runner nothing sends a file event:
-  # webhook_listeners queues every webhook as a job, and the image's default
-  # AJAX mode only runs jobs while someone has a browser tab open. Two loops:
-  #   worker           delivers queued webhooks the moment they are queued. Its
-  #                    own loop, because a first cron.php can run for minutes.
+  # Nextcloud's background jobs: the image's default AJAX mode only runs them
+  # while someone has a browser tab open. Every minute:
   #   cron.php         every due job — the standard cron, which also switches
   #                    Nextcloud from AJAX to cron mode on its first run.
   #   files:scan       picks up what code-server/decree wrote straight to
-  #                    disk, so desktop clients see it. It fires NO Nextcloud
-  #                    file events (verified); only a file handler can see those writes.
+  #                    disk, so desktop clients see it.
   nextcloud-cron:
     container_name: nextcloud-cron
     image: nextcloud:35.0.3
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     restart: unless-stopped
-    # PHP CLI. Idle is a sleeping worker; the limit matches the image's own PHP
+    # PHP CLI. Idle is a sleeping loop; the limit matches the image's own PHP
     # memory_limit (512M), which is what a heavy job would hit first anyway.
     deploy:
       resources:
@@ -164,9 +160,6 @@ services:
       - sh
       - -c
       - |
-        while :; do
-          php occ background-job:worker -t 1h 'OCA\WebhookListeners\BackgroundJobs\WebhookCall'
-        done &
         while :; do
           php -f /var/www/html/cron.php
           php occ files:scan --quiet --path="$$NEXTCLOUD_ADMIN_USER/files/workspace"

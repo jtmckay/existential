@@ -8,7 +8,8 @@ sidebar_position: 6
 How a task reaches a particular agent. For what the system does, see [What It Does](../flows/index.md).
 :::
 
-- `router` reads a task, picks one department, and emits a message for it.
+- `router` reads a task, picks one department, and emits a message for it. Turn it on with
+  `./existential.sh plugin on router`.
 - The department answers with its own tools and writes the result to `workspace/ai/`.
 - One machine, `agent_task`, serves every department. A department is a file,
   `workspace/.decree/store/agent_task/departments/<name>.yml`, read by both the router and [pi](../ai/pi.md).
@@ -62,8 +63,8 @@ echo 'Find out who already sells this, and how they position against each other.
       --param source_file=notes/competitors.md --param output_name=competitor-scan
 ```
 
-To skip the router: `--machine agent_task --param department=research`. A
-[file processor](./file-change-processing.md) can emit that message itself.
+To skip the router: `--machine agent_task --param department=research`. A machine a
+[file handler](./file-handlers.md) runs can emit that message itself.
 
 ## When routing fails
 

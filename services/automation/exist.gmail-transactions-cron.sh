@@ -8,7 +8,7 @@
 #
 # Run via: ./existential.sh run automation gmail-transactions-cron
 # Requires: `./existential.sh run automation gmail-sync` + `./existential.sh run
-#           decree gmail-labels` + `./existential.sh run actual-budget` first.
+#           decree gmail-labels` + `./existential.sh run actual-budget setup` first.
 
 set -euo pipefail
 
@@ -34,7 +34,7 @@ hr
 echo ""
 
 [ -f "$LABELS_FILE" ]   || die "Gmail labels not found. Run: ./existential.sh run automation gmail-labels"
-[ -f "$ACCOUNTS_FILE" ] || die "Actual Budget accounts not found. Run: ./existential.sh run actual-budget"
+[ -f "$ACCOUNTS_FILE" ] || die "Actual Budget accounts not found. Run: ./existential.sh run actual-budget setup"
 
 # ── Select Gmail label ────────────────────────────────────────────────────────
 

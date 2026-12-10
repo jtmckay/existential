@@ -7,8 +7,6 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 rest="${REPO}/.decree/decree-go.yml"
-# decree-go-rest.yml is the same file under decree-go's old name.
-[[ ! -f "${REPO}/.decree/decree-go-rest.yml" || -e "$rest" ]] || mv "${REPO}/.decree/decree-go-rest.yml" "$rest"
 [[ -f "$rest" ]] && exit 0
 cat > "$rest" <<'YML'
 # This host's own (gitignored), written once by hosting/fleet-api. The host plugins add their endpoints.

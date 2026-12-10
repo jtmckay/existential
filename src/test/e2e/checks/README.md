@@ -22,7 +22,7 @@ A failed order file stops every one after it, so as order files the first
 failing check would hide every later one. The one that actually bit us is
 timing: **order files run as the daemon boots**, so a check written as one
 judges a stack that is still starting. Run that way, `00-services`
-failed open-webui, appsmith, lowcoder, nocodb and nextcloud across four runs whose
+failed open-webui and nextcloud across four runs whose
 containers the health gate then found perfectly healthy.
 
 And decree's `decree_order` plugin runs the next order file only once the inbox is

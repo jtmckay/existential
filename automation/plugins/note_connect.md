@@ -35,18 +35,16 @@ scripts:
     #
     # NOTES_DIR defaults to /workspace — the same tree qmd already indexes — precisely
     # so this needs nothing beyond qmd and the chat model to work.
-    # Point it at /data/notes instead to scan a note-triage-style vault mirror there.
     #
-    # Different job from note-triage: triage asks "is this worth acting on" and is stingy on
-    # purpose because most notes are a grocery list. This asks a narrower question of every new
-    # or changed note instead — "does anything you already know actually connect to this, in a
-    # way you would not have thought of yourself" — and is just as stingy about the answer. A
+    # It asks one narrow question of every new or changed note — "does anything you already
+    # know actually connect to this, in a way you would not have thought of yourself" — and is
+    # stingy about the answer. A
     # topical match ("both mention coffee") does not clear the bar; a real connection does.
     #
     # The search itself needs qmd, which is a tool, not a plain completion — so this
     # routine hands the note to pi in a department that carries `mcp: qmd`
     # (CONNECT_DEPARTMENT, default "research", see store/agent_task/departments/research.yml)
-    # rather than the plain completion note-triage makes. The department
+    # rather than a plain completion. The department
     # searches the qmd index, proposes at most one connection with a self-scored
     # interestingness, and this routine only acts when that score clears CONNECT_MIN_SCORE.
     #
@@ -56,7 +54,7 @@ scripts:
     # check for this to be useful out of the box. The same source-note-to-target pairing is never
     # surfaced twice — CONNECT_LEDGER remembers what has already been shown.
     #
-    # First run is a no-op by design, same reason as note-triage: it records the tree as seen
+    # First run is a no-op by design: it records the tree as seen
     # without scanning, so turning this on over an existing knowledge base does not fire a call
     # per note. Set CONNECT_BOOTSTRAP=true for one run to scan the backlog.
     #
@@ -307,8 +305,7 @@ cron:
     Hourly scan of workspace/ (NOTES_DIR's default) for new or changed notes that connect to
     something already in your knowledge base: up to two clear connections and two novel ones.
 
-    Different question than note_triage: not "is this worth acting on" but "does anything you
-    already know connect to this". The search runs through pi in the `research`
+    The question is "does anything you already know connect to this". The search runs through pi in the `research`
     department (workspace/.decree/store/agent_task/departments/research.yml) so it can search your notes with qmd —
     a plain completion cannot search the knowledge base.
 
@@ -327,8 +324,7 @@ cron:
     again can surface a new pairing, just not the same one.
 
     It needs qmd (part of Core) and a research department
-    whose `mcp:` names qmd: one copied before 2026-11 names openviking, so change it. Point
-    NOTES_DIR at /data/notes instead to scan a note-triage-style vault mirror there.
+    whose `mcp:` names qmd.
 ---
 # note_connect
 

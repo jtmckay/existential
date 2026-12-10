@@ -140,7 +140,7 @@ services:
     # outage — every worker's first Redis write throws and the process exits
     # within ~2s. No volume is mounted here (this is a disposable cache, see
     # above), so there's no host-owned dir to chown into either — disabling
-    # persistence is the fix, same pattern as lowcoder-redis.
+    # persistence is the fix.
     command: redis-server --bind 0.0.0.0 --save ""
 
   firecrawl-rabbitmq:

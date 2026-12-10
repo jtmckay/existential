@@ -88,8 +88,8 @@ disk 3 is full
   fails and says which.
 - **The body is the message content**, passed to the machine as-is.
 
-Messages come from a webhook, a cron schedule, another machine, or a file landing in Nextcloud
-([File Processor](./file-change-processing.md)).
+Messages come from a webhook, a cron schedule, another machine, or a file changing in the
+workspace ([File Handlers](./file-handlers.md)).
 
 ## 3. Where the data lives
 

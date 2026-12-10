@@ -107,7 +107,6 @@ cron:
     Example service URLs (container:port/health-path):
       http://ollama:11434/api/tags            - ollama
       http://mealie:9000/api/app/about        - mealie
-      http://nocodb:8080/api/v1/health        - nocodb (unauthenticated)
       http://grafana:3000/api/health          - grafana
       http://prometheus:9090/-/healthy        - prometheus
       http://loki:3100/ready                  - loki

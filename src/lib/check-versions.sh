@@ -210,7 +210,6 @@ image_exists() {
 
 declare -a CHECKS=(
     "actual-budget	services/actual-budget/docker-compose.exist.yml	actualbudget/actual-server	github	actualbudget/actual	bare"
-    "appsmith	services/appsmith/docker-compose.exist.yml	appsmith/appsmith-ce	hub	appsmith/appsmith-ce	v"
     "caddy	hosting/caddy/docker-compose.exist.yml	caddy	hub_clean	library/caddy	bare"
     "chatterbox	ai/chatterbox/docker-compose.exist.yml	ghcr.io/devnen/chatterbox-tts-server	github	devnen/chatterbox-tts-server	v"
     # Three rows, one per GPU vendor: the body pins the nvidia tag and the
@@ -233,9 +232,6 @@ declare -a CHECKS=(
     "it-tools	services/it-tools/docker-compose.exist.yml	corentinth/it-tools	github	CorentinTh/it-tools	bare"
     # github, not hub*: Docker Hub carries pre-release tags (3.0.0) that look
     # like releases. The three images are one release and move together.
-    "lowcoder-api	services/lowcoder/docker-compose.exist.yml	lowcoderorg/lowcoder-ce-api-service	github	lowcoder-org/lowcoder	bare"
-    "lowcoder-node	services/lowcoder/docker-compose.exist.yml	lowcoderorg/lowcoder-ce-node-service	github	lowcoder-org/lowcoder	bare"
-    "lowcoder-front	services/lowcoder/docker-compose.exist.yml	lowcoderorg/lowcoder-ce-frontend	github	lowcoder-org/lowcoder	bare"
     "loki	hosting/loki/docker-compose.exist.yml	grafana/loki	hub_clean	grafana/loki	bare"
     # github, not hub*: every alloy tag is v-prefixed (hub_clean matches none)
     # and hub sorts the -distroless flavour above the plain tag.
@@ -244,7 +240,6 @@ declare -a CHECKS=(
     "mealie	services/mealie/docker-compose.exist.yml	ghcr.io/mealie-recipes/mealie	github	mealie-recipes/mealie	v"
     "nextcloud	nas/nextcloud/docker-compose.exist.yml	nextcloud	hub_clean	library/nextcloud	bare"
     "nextcloud-redis	nas/nextcloud/docker-compose.exist.yml	redis	hub_clean	library/redis	-alpine3.23"
-    "nocodb	services/nocodb/docker-compose.exist.yml	nocodb/nocodb	github	nocodb/nocodb	bare"
     "ntfy	services/ntfy/docker-compose.exist.yml	binwiederhier/ntfy	github	binwiederhier/ntfy	v"
     "ollama	ai/ollama/docker-compose.exist.yml	ollama/ollama	hub_clean	ollama/ollama	bare"
     "open-webui	ai/open-webui/docker-compose.exist.yml	ghcr.io/open-webui/open-webui	github	open-webui/open-webui	v"
@@ -464,7 +459,7 @@ for entry in "${CHECKS[@]}"; do
                 # `image: <prefix>:<tag>` string rebuilt from the lookup table.
                 # The two are not the same: a line may quote the value
                 # (`image: "lissy93/dashy:4.2.0"`) or carry a registry prefix
-                # the table omits (`index.docker.io/appsmith/appsmith-ce`), and
+                # the table omits (`index.docker.io/<org>/<image>`), and
                 # a rebuilt pattern silently matches neither. $raw_image is the
                 # value already parsed off that line (quotes stripped), so
                 # swapping its tag hits every shape.

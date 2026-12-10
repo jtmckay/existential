@@ -33,7 +33,7 @@ scripts:
     #   PUT  /api/users/me/onboarding             skips the user wizard
     #   POST /api/libraries, /api/libraries/:id/scan
     #
-    # Idempotent the way homeassistant_onboarding is: an Immich that already has an
+    # Idempotent: an Immich that already has an
     # admin (this migration or a person) is left alone, rather than guessing at a
     # password for someone else's account.
     #

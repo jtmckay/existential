@@ -11,7 +11,6 @@ what is left for you to do.
 |---|---|---|
 | the thread is gone by Friday | brings yesterday back every morning, looks back over the week and the year, and finds the note you already wrote | [Pick Up the Thread](./pick-up-the-thread.md) |
 | your notes are in five places | puts what you capture, type, read and upload in one folder search can find | [Everything in One Place](./one-place.md) |
-| ideas die in a note | does the part that doesn't need you, and comes back with the questions that do | [Ideas That Get Followed Up](./ideas.md) |
 | every system needed you to remember it | turns "next time…" into a routine that runs whether or not you remember | [Tell It Once](./tell-it-once.md) |
 | voice memos and photos pile up unread | turns them into text beside them | [Voice and Photos](./voice-and-photos.md) |
 | money, photos and the house are elsewhere | brings them onto the same hardware | [Money, Photos and the House](./home.md) |

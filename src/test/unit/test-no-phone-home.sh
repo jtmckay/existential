@@ -28,9 +28,6 @@ _has "claude error reporting off"    services/code-server/docker-compose.exist.y
 _has "opencode sharing off"          services/code-server/entrypoint.sh        'share: "disabled"'
 
 # Add-ons
-_has "nocodb telemetry off"          services/nocodb/docker-compose.exist.yml   'NC_DISABLE_TELE: "true"'
-_has "appsmith telemetry off"        services/appsmith/docker-compose.exist.yml 'APPSMITH_DISABLE_TELEMETRY: "true"'
-_has "appsmith intercom off"         services/appsmith/docker-compose.exist.yml 'APPSMITH_DISABLE_INTERCOM: "true"'
 _has "whisperx pyannote metrics off" ai/whisperx/docker-compose.exist.yml       'PYANNOTE_METRICS_ENABLED: "false"'
 _has "whisperx hf telemetry off"     ai/whisperx/docker-compose.exist.yml       'HF_HUB_DISABLE_TELEMETRY: "1"'
 _has "chatterbox hf telemetry off"   ai/chatterbox/docker-compose.exist.yml     "HF_HUB_DISABLE_TELEMETRY=1"

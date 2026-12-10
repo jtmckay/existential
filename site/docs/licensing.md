@@ -62,16 +62,13 @@ across the network.
 | App | Upstream | License | Flag | Notes / action |
 |---|---|---|---|---|
 | Actual Budget | [actual](https://github.com/actualbudget/actual) | MIT | 🟢 | |
-| Appsmith | [appsmith](https://github.com/appsmithorg/appsmith) (CE) | Apache-2.0 | 🟢 | |
 | code-server | [code-server](https://github.com/coder/code-server) | MIT | 🟢 | Runs inside the shared decree base image, not the upstream Docker image — same MIT software either way. |
 | Dashy | [dashy](https://github.com/Lissy93/dashy) | MIT | 🟢 | |
 | Decree | custom / cloned | Your code | 🟢 | First-party automation. |
 | Home Assistant | [core](https://github.com/home-assistant/core) | Apache-2.0 | 🟢 | |
 | Immich | [immich](https://github.com/immich-app/immich) | AGPL-3.0 | 🟡 | Run unmodified; link to source. Bundles Valkey (BSD) + Postgres. |
 | IT-Tools | [it-tools](https://github.com/CorentinTh/it-tools) | GPL-3.0 | 🟢 | Client-side; GPL, no SaaS clause. |
-| Lowcoder | [lowcoder](https://github.com/lowcoder-org/lowcoder) (CE) | AGPL-3.0 | 🟡 | Also bundles **MongoDB (SSPL)** internally — see databases. |
 | Mealie | [mealie](https://github.com/mealie-recipes/mealie) | AGPL-3.0 | 🟡 | |
-| NocoDB | [nocodb](https://github.com/nocodb/nocodb) | AGPL-3.0 | 🟡 | |
 | Ntfy | [ntfy](https://github.com/binwiederhier/ntfy) | Apache-2.0 / GPL-2.0 | 🟢 | |
 
 ## Storage
@@ -108,7 +105,6 @@ Bundled *inside* app stacks, not offered as standalone database services.
 |---|---|---|---|
 | PostgreSQL | PostgreSQL License | 🟢 | Permissive. |
 | MariaDB | GPL-2.0 | 🟢 | GPL — hosting imposes no obligations. |
-| MongoDB (via Lowcoder) | SSPL-1.0 | 🟡 | SSPL targets *offering the database as a service*. Here it's an internal component of Lowcoder, so the trigger is likely not hit — but don't expose it as a standalone DB product. |
 | Valkey (via Immich) | BSD-3 | 🟢 | The open Redis fork. |
 
 ## Compliance checklist
@@ -123,7 +119,7 @@ Bundled *inside* app stacks, not offered as standalone database services.
 ## Bottom line
 
 Most of the catalog is 🟢 and hostable without ceremony. The 🟡 AGPL apps (Nextcloud,
-Immich, Mealie, NocoDB, Lowcoder, Grafana/Loki, Firecrawl) are
+Immich, Mealie, Grafana/Loki, Firecrawl) are
 compliant as long as you run them unmodified and offer your tenants the source — the
 [Open Source Notices](./open-source-notices.md) page covers it. The only genuine 🔴 is
 **Open WebUI's branding clause**: keep their branding or buy an enterprise license. Resolve

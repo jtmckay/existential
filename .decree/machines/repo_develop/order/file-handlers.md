@@ -36,9 +36,9 @@ draft out of `to-process/` until it's ready), not something the stack guesses.
 - The decree skill's project notes tell Claude that "when a file like X changes, do Y" means
   a machine plus a handler, and to suggest a folder or pattern that keeps it from running on
   files the user isn't ready for.
-- The Nextcloud file-event path (`nextcloud_file_events`, through `file_router` and the file
-  processors) keeps working for uploads through Nextcloud, and docs describe Nextcloud as
-  optional sync, not the trigger. `CLAUDE.md`'s loop-break note describes the rule.
+- The watcher is the one file trigger: an upload through Nextcloud is a workspace change like
+  any other, and docs describe Nextcloud as optional sync, not the trigger. `CLAUDE.md`'s
+  loop-break note describes the rule.
 - **File advice** (`file_advise`, a default): each file added or changed outside `ai/` and
   hidden folders is read once, with the list of plugins, by Claude in plan mode when signed in,
   else the chat model. If a plugin that is off fits it, or a machine nobody has written would

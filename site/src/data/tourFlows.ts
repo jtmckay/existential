@@ -75,16 +75,6 @@ export const FLOWS: TourFlow[] = [
   },
   {
     tier: 'core',
-    title: 'The note you meant to come back to',
-    story:
-      'Each new note is checked for something worth doing. If there is, you get a draft of the ' +
-      'parts that can be done without you, and the questions only you can answer.',
-    runsOn: ['Decree', 'ntfy'],
-    needsModel: true,
-    docs: '/docs/flows/ideas#the-note-you-meant-to-come-back-to',
-  },
-  {
-    tier: 'core',
     title: 'Drop a file in a folder, and the next step happens',
     story:
       'Save a file where a routine is watching and it runs. Tell Claude in code-server ' +

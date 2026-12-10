@@ -26,10 +26,8 @@ See the blog post [Optimizing my life, now with Home Assistant](/blog/optimizing
    ```bash
    docker compose up -d homeassistant
    ```
-4. Log in at `https://homeassistant.EXIST_DOMAIN` with your `EXIST_USERNAME` login — the
-   `homeassistant-onboarding` decree migration creates the admin account for you (see
-   `services/homeassistant/.env` for the generated password), so there's no setup wizard to
-   click through
+4. Open `https://homeassistant.EXIST_DOMAIN` and create your account in Home Assistant's
+   own setup screens
 
 Home Assistant generates its own `configuration.yaml` on first boot inside the `homeassistant_data` volume — no manual pre-configuration needed.
 
@@ -88,17 +86,14 @@ spoken reply needs to land immediately anyway.
 
 ### Wiring it up
 
-The `homeassistant-voice` decree migration does this for you: both Wyoming
-integrations, a conversation-agent entry pointed at the stack's chat model (not raw
-OpenAI — HA's own built-in OpenAI Conversation integration has no custom-endpoint
-option, so this uses the `extended_openai_conversation` custom component that
-`exist.initial.sh` installs instead), and an Assist pipeline tying all three together
-as the preferred one. Nothing to click through.
-
-On a fresh install this all lands before HA's first boot. If you're adding it to an
-already-running instance, restart the `homeassistant` container once first — HA only
-picks up a new `custom_components/` folder on boot, and the migration fails loudly
-with that exact instruction if it isn't loaded yet.
+In Home Assistant's own screens: add the Wyoming Protocol integration twice (host
+`wyoming-whisper`, port `10300`; host `wyoming-piper`, port `10200`), add a conversation
+agent pointed at the stack's chat model, and tie the three together in an Assist pipeline
+(*Settings → Voice assistants*). HA's built-in OpenAI Conversation integration has no
+custom-endpoint option, so use the `extended_openai_conversation` custom component that
+`exist.initial.sh` installs, with your model's `/v1` address and key. HA picks up a new
+`custom_components/` folder only on boot: restart the `homeassistant` container once if you
+added it to a running instance.
 
 The STT/TTS models are the speech services' own settings:
 [wyoming-whisper](../ai/wyoming-whisper.md) and [wyoming-piper](../ai/wyoming-piper.md). The
@@ -115,8 +110,6 @@ Many integrations (HAwake, Tasker via TaskerHA, external scripts) need a long-li
 ## Automations
 
 HA automations are defined in YAML or via the UI under **Settings → Automations & Scenes**.
-
-See [HAwake → Home Assistant → Tasker](../backlog/hawake-homeassistant.md) for a complete example of using a custom wake word to trigger Tasker actions through HA.
 
 ## Services
 

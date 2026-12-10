@@ -160,8 +160,6 @@ plugin_sync() {
     if ! check="$( { decree install --no-color $names && decree install --no-color; } 2>&1)"; then rc=1; fi
     grep -v '^installed ' <<<"$check" || true
     plugin_state_links "$project"   # and each official plugin decree just added
-    ! ls .decree/cron/*.md >/dev/null 2>&1 ||
-        echo "plugin: .decree/cron/ is not read (decree 0.6): a schedule of yours is a plugin with only cron: files, offered and accepted"
     plugin_extras "$dir" "$wanted" "$project"
     [[ -z "$mine" ]] || plugin_extras .decree/plugins "$mine" "$project"
     # One of yours whose file you deleted: its handlers go too.
@@ -202,15 +200,8 @@ plugin_turn() {
 # project has no such mount, so its state/ is a folder, as decree makes it.
 plugin_state_links() {  # <project>
     local f n
+    [[ "$1" != host ]] || return 0
     mkdir -p .decree/store
-    if [[ "$1" == host ]]; then   # decree 0.5 kept a machine's state in store/<name>/: it moves, once
-        for f in .decree/plugins/*.md; do
-            n="$(basename "$f" .md)"
-            [[ -d ".decree/store/${n}" && ! -e ".decree/machines/${n}/state" ]] || continue
-            mkdir -p ".decree/machines/${n}"; mv ".decree/store/${n}" ".decree/machines/${n}/state"
-        done
-        return 0
-    fi
     for f in .decree/plugins/*.md; do
         [[ -f "$f" ]] || continue
         n="$(basename "$f" .md)"

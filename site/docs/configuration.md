@@ -173,7 +173,7 @@ What it changes, in `src/generate-compose.ts`:
   once. Enter gives `admin` and a generated 24-character
   password, which is never printed. A typed password must be 8+ characters of `A-Za-z0-9._-`
   (it's written unquoted into many files).
-- **`EXIST_EMAIL`**: blank until an add-on that needs one (Open WebUI, NocoDB, Appsmith) is first
+- **`EXIST_EMAIL`**: blank until an add-on that needs one (Open WebUI, Immich) is first
   enabled, then asked once.
 - **`EXIST_PUID` / `EXIST_PGID`**: the user and group every container runs as, so files in volumes
   stay yours. Detected from `id -u` / `id -g` on the first run.
@@ -227,7 +227,5 @@ Generated on render, shared between services:
   gets the controller's Loki instead, which relays to its ntfy; any other address naming a
   service that is off here gets the controller's domain. See
   [Controller and Workers](./hosting/controller-and-workers.md#services-a-host-has-off).
-- **`EXIST_DECREE_FILES_WEBHOOK_AUTH_TOKEN`**: what Nextcloud's file-event webhooks send to
-  `/files`. See [File Processor](./plugins/file-change-processing.md#setup).
 - **`EXIST_NEXTCLOUD_DOMAIN`, `_USER`, `_APP_PASSWORD`, `_WORKSPACE_DIR`**: the Nextcloud
   `workspace/` syncs with. See [Syncing with a Nextcloud](./flows/one-place.md#the-workspace-on-your-other-devices).

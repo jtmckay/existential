@@ -154,7 +154,7 @@ if [ "$NUM_CTX" -eq 0 ]; then
 elif [ "$NUM_CTX" -lt "$EXPECT_CTX" ]; then
     fail "num_ctx >= ${EXPECT_CTX} (tier)" \
          "num_ctx=${NUM_CTX} but the configured tier asks for ${EXPECT_CTX}" \
-         "The Modelfile did not apply. Re-run ./existential.sh run ollama"
+         "The Modelfile did not apply. Re-run ./existential.sh run ollama pull-models"
 elif [ "$NUM_CTX" -lt "$AGENT_CTX_WANT" ]; then
     fail "num_ctx >= ${AGENT_CTX_WANT} (agent floor)" \
          "num_ctx=${NUM_CTX} matches the tier, but an agent's tool loop is truncated below ${AGENT_CTX_WANT}" \

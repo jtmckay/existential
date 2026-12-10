@@ -37,7 +37,7 @@ rule that can be checked is. This is the ground every other order builds on.
   (`src/test/unit/validate-conventions.ts`) and template drift. A checkable claim in the docs
   gets a check.
 - **The repo's own decree project** is its `.decree/`: `repo_develop` (decree's
-  `decree_develop` with this repo's gate and conventions) and `repo_qa`, host plugins that are
+  `decree_develop` with this repo's gate and conventions), a host plugin that is
   off until a person turns them on on the computer they develop from. Its order files, one per
   concern (infrastructure first, numbered; then one per feature), are the desired state of the
   repository; only `machines/repo_develop/order/`, `machines/repo_develop/state/order.git.txt`

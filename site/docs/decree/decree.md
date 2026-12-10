@@ -18,7 +18,6 @@ sidebar_position: 1
 | Write your own automation | [Writing a Plugin](../plugins/writing-a-plugin.md) — machines, scripts, triggers, chaining |
 | Run something when a file changes | [File Handlers](../plugins/file-handlers.md) |
 | Hand a task to a specific agent profile | [Routing to Departments](../plugins/routing.md) |
-| See it all assembled on a real problem | [Note → Action](../plugins/note-to-action.md) |
 | Reach the stack from outside over HTTP | [Over HTTP](../plugins/http.md) |
 
 ## Running Decree
@@ -96,7 +95,5 @@ Gmail and rclone have interactive setup scripts: [Integrations](../integrations/
 
 ## File events
 
-- A change matching a handler in `workspace/.decree/handlers.yml` runs its machine:
-  [File Handlers](../plugins/file-handlers.md).
-- Nextcloud uploads can post to the webhook's `/files` endpoint:
-  [File Change Processing](../plugins/file-change-processing.md).
+A change matching a handler in `workspace/.decree/handlers.yml` runs its machine:
+[File Handlers](../plugins/file-handlers.md).

@@ -240,8 +240,7 @@ drop_checks() {
 
     # Wait for the order files first. `decree_order` runs the next file only once the
     # inbox is empty, so a check dropped now would run ahead of the setup it
-    # verifies — 10-file-processing before nextcloud-file-events has
-    # registered the webhook it probes.
+    # verifies.
     log "Waiting for order files to finish (up to ${E2E_CHECK_TIMEOUT:-900}s)..."
     _wait_settled "${E2E_CHECK_TIMEOUT:-900}" || return 1
 
@@ -451,7 +450,7 @@ run_unit() {
     # 10. The checks, dropped now and not earlier: a check asks whether the
     #     stack WORKS, and that question is only meaningful once it has finished
     #     starting. Run as order files (during decree's boot) they failed open-webui,
-    #     appsmith, lowcoder, nocodb and nextcloud on stacks the health gate
+    #     nextcloud on stacks the health gate
     #     then found healthy. An unhealthy container does not skip them — the
     #     rest still have results worth collecting.
     drop_checks "$WORK" || checks_rc=1

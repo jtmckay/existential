@@ -55,7 +55,7 @@ scripts:
     set -euo pipefail
 
     TSX=/workspace/.decree/lib/node_modules/.bin/tsx
-    [ -x "$TSX" ] || { echo "tsx not installed — run: ./existential.sh run actual-budget" >&2; exit 1; }
+    [ -x "$TSX" ] || { echo "tsx not installed — run: ./existential.sh run actual-budget setup" >&2; exit 1; }
 
     parse_script="$DECREE_DATA_PARSE_SCRIPT"
     account_id="$DECREE_DATA_ACCOUNT_ID"

@@ -177,9 +177,6 @@ Everything else is an add-on: a service (`./existential.sh service on <slug>`) o
 |---|---|
 | [Immich](https://existential.company/docs/services/immich) | Photos and video |
 | [Mealie](https://existential.company/docs/services/mealie) | Recipes and meal planning |
-| [NocoDB](https://existential.company/docs/services/nocodb) | Database as a spreadsheet |
-| [Appsmith](https://existential.company/docs/services/appsmith) | Internal tool builder |
-| [Lowcoder](https://existential.company/docs/services/lowcoder) | Customer-facing app builder |
 | [IT-Tools](https://existential.company/docs/services/it-tools) | Developer odds and ends |
 | [pi-hole](https://existential.company/docs/hosting/pihole) | LAN DNS and ad blocking |
 | [Portainer](https://existential.company/docs/hosting/portainer) | Container management |
@@ -193,7 +190,6 @@ Considered and rejected alternatives, with reasons:
 One page per problem, each with the lines that turn it on:
 
 - [Pick Up the Thread](https://existential.company/docs/flows/pick-up-the-thread) — yesterday every morning, the week and the year in review, the note you already wrote
-- [Ideas That Get Followed Up](https://existential.company/docs/flows/ideas) — a thought worth chasing gets chased, and comes back with the right questions
 - [Tell It Once](https://existential.company/docs/flows/tell-it-once) — write "next time…", and it offers to automate it
 - [Voice and Photos](https://existential.company/docs/flows/voice-and-photos) — recordings and photos become searchable text
 

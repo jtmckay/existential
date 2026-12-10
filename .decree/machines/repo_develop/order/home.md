@@ -12,9 +12,8 @@ An order file does it once the service answers, so turning one on is one line.
 
 - `immich_setup` makes Immich's admin from `EXIST_EMAIL` and `EXIST_PASSWORD` and adds the NAS
   photos as a read-only External Library.
-- `homeassistant_onboarding` finishes Home Assistant's onboarding with an admin from
-  `EXIST_USERNAME`; `homeassistant_voice` wires Wyoming speech-to-text and text-to-speech, and
-  the chat model as the conversation agent, into the Assist pipeline.
+- Home Assistant's account and voice pipeline are the person's, in its own screens; the Guide
+  gives the steps (the Wyoming hosts and ports).
 - `nextcloud_richdocuments` installs richdocuments and points it at Collabora, with the WOPI
   allowlist set to the exist bridge.
 - Each is an order, waiting on its service in a first `wait_for_<service>` state.

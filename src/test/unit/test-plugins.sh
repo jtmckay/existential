@@ -63,9 +63,10 @@ assert_eq "its machine is installed" "yes" "$(is_file "${D}/machines/newsletter/
 assert_eq "...and its cron" "yes" "$(is_file "${D}/machines/newsletter/cron/newsletter.md")"
 assert_eq "...and what it needs (model, rss)" "yes" "$( [[ -f "${D}/lib/model.sh" && -f "${D}/lib/rss.ts" ]] && echo yes || echo no)"
 assert_eq "...and what is yours in its store, once" "yes" "$(is_file "${D}/store/newsletter/feeds.txt")"
-plug on nextcloud_file_events >/dev/null
-assert_eq "what a plugin needs comes with it (file_router)" "yes" "$(is_file "${D}/machines/file_router/machine.yml")"
-assert_eq "...and its order files" "yes" "$(is_file "${D}/machines/nextcloud_file_events/order/27-nextcloud-file-events.md")"
+plug on router >/dev/null
+assert_eq "what a plugin needs comes with it (agent_task)" "yes" "$(is_file "${D}/machines/agent_task/machine.yml")"
+plug on immich_setup >/dev/null
+assert_eq "a plugin's order files come with it" "yes" "$(is_file "${D}/machines/immich_setup/order/28-immich-setup.md")"
 assert_eq "...and decree_order, which runs them" "yes" "$(is_file "${D}/machines/decree_order/machine.yml")"
 assert_eq "an unknown plugin fails" "1" "$(plug on nope >/dev/null; echo $?)"
 plug on pull_existential >/dev/null
@@ -79,7 +80,7 @@ echo ""; echo "=== list ==="
 out="$(plug list)"; rc=$?
 assert_eq "list changes nothing (exit 3)" "3" "$rc"
 assert_has "a plugin you turned on is marked on" "$(grep ' newsletter ' <<<"$out")" "on"
-assert_has "one on because something needs it is marked +" "$(grep ' file_router ' <<<"$out")" "+"
+assert_has "one on because something needs it is marked +" "$(grep ' agent_task ' <<<"$out")" "+"
 assert_lacks "one that is off is not" "$(grep ' check_versions ' <<<"$out" | cut -c1-6)" "on"
 
 echo ""; echo "=== off ==="
@@ -87,8 +88,8 @@ plug off newsletter >/dev/null
 assert_lacks "off takes it out of the list" "$(on_list)" "newsletter"
 assert_eq "...and removes its machine and cron" "no" "$( [[ -e "${D}/machines/newsletter/machine.yml" || -e "${D}/machines/newsletter/cron/newsletter.md" ]] && echo yes || echo no)"
 assert_eq "...but not what is yours" "yes" "$(is_file "${D}/store/newsletter/feeds.txt")"
-plug off nextcloud_file_events >/dev/null
-assert_eq "a need nothing on needs goes with it" "no" "$(is_file "${D}/machines/file_router/machine.yml")"
+plug off router >/dev/null; plug off immich_setup >/dev/null
+assert_eq "a need nothing on needs goes with it" "no" "$(is_file "${D}/machines/agent_task/machine.yml")"
 plug off service_health >/dev/null
 assert_eq "a default goes off the same way" "no" "$(is_file "${D}/machines/service_health/machine.yml")"
 assert_eq "...and stays off" "no" "$(plug sync automation >/dev/null; is_file "${D}/machines/service_health/machine.yml")"
@@ -102,7 +103,7 @@ echo ""; echo "=== yours ==="
 printf -- '---\nname: mine\nneeds:\n  - transcribe\nmachine:\n  description: Mine.\n  initial: a\n  states:\n    a: {final: true}\n---\n# mine\n' > "${D}/plugins/mine.md"
 plug sync automation >/dev/null
 assert_eq "a plugin file of yours stays" "yes" "$(is_file "${D}/plugins/mine.md")"
-assert_eq "...and gets the repo plugin it needs (transcribe's lib)" "yes" "$(is_file "${D}/lib/file-processors/whisperx-transcribe.sh")"
+assert_eq "...and gets the repo plugin it needs (transcribe's lib)" "yes" "$(is_file "${D}/lib/whisperx-transcribe.ts")"
 assert_lacks "...and is not in file_advise's list of the repo's" "$(cut -f1 "${D}/plugins.tsv")" "mine"
 printf -- '---\nname: mine\nmachine:\n  description: Mine.\n  initial: a\n  states:\n    a: {final: true}\nx-exist-skills:\n  my-skill: |\n    ---\n    name: my-skill\n    description: Mine.\n    ---\n---\n# mine\n' > "${D}/plugins/mine.md"
 plug sync automation >/dev/null

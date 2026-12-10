@@ -75,28 +75,21 @@ the same tree, and its desktop and phone apps sync it.
 
 ## Files from your phone
 
-Upload a file through Nextcloud, from its phone app's auto-upload or anywhere else, and every
-routine whose pattern matches it runs: the text of a photo, the transcript of a recording
-([Voice and Photos](./voice-and-photos.md)), or your own.
+Upload a file into the workspace through Nextcloud's phone app (its auto-upload, pointed at a
+folder in `workspace`), and every routine whose pattern matches it runs: the text of a photo,
+the transcript of a recording ([Voice and Photos](./voice-and-photos.md)), or your own.
 
 ```bash
-./existential.sh service on nextcloud automation-webhook
-./existential.sh plugin on nextcloud_file_events
+./existential.sh service on nextcloud
 ```
 
 Log in to the Nextcloud app at `https://nextcloud.<domain>` with the admin login in
-`nas/nextcloud/.env`. A file saved straight into `workspace/` needs none of this: the stack sees
+`nas/nextcloud/.env`. Any other way a file reaches `workspace/` works the same: the stack sees
 every change there ([File Handlers](../plugins/file-handlers.md)).
 
-## Email and calendar
+## Email
 
 - **Gmail:** new mail every 15 minutes, for routines to act on. Grant read-only access once in a
   browser, `./existential.sh run automation gmail-sync`, then `./existential.sh plugin on gmail_sync`.
   More: [Gmail](../integrations/gmail.md).
-- **Your calendar, readable by agents:** Nextcloud's calendar, every event mirrored into the
-  workspace as a note. `./existential.sh service on nextcloud`, then
-  `./existential.sh plugin on calendar_extract`, and set `CALENDAR_EXTRACT_TZ` in
-  `machines/calendar_extract/cron/calendar-extract.md` to your time zone.
-- **Notes to Dropbox:** every 10 minutes, your Nextcloud notes compiled, indexed and pushed to
-  Dropbox. Add the Dropbox remote once (`./existential.sh run rclone`), then
-  `./existential.sh plugin on notes`.
+

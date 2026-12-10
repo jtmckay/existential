@@ -93,25 +93,6 @@ check "an edited schedule is kept (decree installs a plugin's cron files once)" 
 
 check "skill writes decree's skill to the workspace root, not this project's" "grep -qxF '/workspace/.claude/skills/decree' '${P}/machines/skill/scripts/dirs'"
 
-# gpu_lease is decree's decree_lease with this stack's rules and swap, which run from
-# the installed copy with its scripts read-only (decree installs code that way); a
-# client's release reaches a gpu_lease run and nothing else.
-G="${TMP}/gl"; mkdir -p "${G}"
-( cd "${G}" && git init -q && source "${REPO_DIR}/automation/lib/plugin.sh" && plugin_unpack gpu_lease "${G}" ) >/dev/null 2>&1
-check "gpu_lease installs on decree_lease, with gpu_release" "[[ -f '${G}/.decree/machines/decree_lease/machine.yml' && -x '${G}/.decree/machines/gpu_lease/scripts/swap/gpu.sh' && -f '${G}/.decree/machines/gpu_release/machine.yml' ]]"
-chmod -R a-w "${G}/.decree/machines/gpu_lease/scripts" "${G}/.decree/machines/decree_lease/scripts"
-_id="$(cd "${G}" && echo | decree emit --machine gpu_lease --param resource=gpu --param mode=llm --param holder=box)"
-( cd "${G}" && timeout 120 decree daemon --once >"${TMP}/gl.log" 2>&1 ) & _pid=$!
-_st() { jq -r '.state // ""' "${G}/.decree/machines/gpu_lease/state/status/leases/${_id}.json" 2>/dev/null; }
-for _i in $(seq 60); do [[ "$(_st)" == held ]] && break; sleep 1; done
-check "a lease is held, its swap run from the read-only copy" "[[ '$(_st)' == held ]] && ls '${G}'/.decree/runs/${_id}/*-swap.log >/dev/null 2>&1"
-( cd "${G}" && echo | decree emit --machine gpu_release --param lease=nope >/dev/null
-  echo | decree emit --machine gpu_release --param lease="${_id}" >/dev/null )
-wait "${_pid}"
-check "...and released by gpu_release" "[[ '$(_st)' == released ]]"
-check "...which answers nothing that is not a gpu_lease run" "grep -q 'nope is no GPU lease' '${TMP}/gl.log'"
-chmod -R u+w "${G}"
-
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
 
 echo ""

@@ -1,66 +1,56 @@
 ---
 name: transcribe
 x-exist-project: automation
-x-exist-lib:
-  file-processors/whisperx-transcribe.sh: |
+# A recording you add anywhere in the workspace but ai/ (what automations write).
+x-exist-handlers:
+  - match: "**/*.[Mm][Pp]3"
+    changes: [created, modified]
+    quiet: 30
+  - match: "**/*.[Mm]4[Aa]"
+    changes: [created, modified]
+    quiet: 30
+  - match: "**/*.[Ww][Aa][Vv]"
+    changes: [created, modified]
+    quiet: 30
+machine:
+  description: Transcribe a recording added to the workspace with WhisperX, each speaker labelled, to workspace/ai/text/<the recording's path>.txt, where search and every agent find it.
+  data:
+    path: {type: string, default: ""}
+    change: {type: string, default: ""}
+  initial: transcribe
+  states:
+    transcribe:
+      invoke: transcribe
+      transitions: {done: done}
+    done: {final: true}
+    failed: {final: true}
+scripts:
+  transcribe.sh: |
     #!/usr/bin/env bash
-    # shellcheck disable=SC2034  # PATTERN and IS_PRE_SIGNED are this file's contract with
-    # file-processor, which sources it and reads them. Nothing here consumes them.
-    # Transcribe audio files via WhisperX (with speaker diarization).
-    #
-    # Matches mp3, mp4, and wav (case-insensitive). Skips the local download and instead
-    # hands WhisperX a pre-signed URL to fetch the audio itself. Saves the diarized,
-    # speaker-labelled transcript to the same rclone key with FILE_SUFFIX appended.
-    PATTERN='\.[Mm][Pp][34]$|\.[Ww][Aa][Vv]$'
-    IS_PRE_SIGNED=true
-
-    # Configuration — override via env or message frontmatter
-    FILE_SUFFIX="${FILE_SUFFIX:-.transcript.txt}"
-    OUTPUT_RCLONE="${OUTPUT_RCLONE:-nextcloud}"
-    export WHISPERX_MODEL="${WHISPERX_MODEL:-}"
-    # Optional diarization speaker bounds (leave empty to auto-detect).
-    export WHISPERX_MIN_SPEAKERS="${WHISPERX_MIN_SPEAKERS:-}"
-    export WHISPERX_MAX_SPEAKERS="${WHISPERX_MAX_SPEAKERS:-}"
-
-    # Env vars from file-processor:
-    #   FILE_SOURCE     full rclone source path
-    #   FILE_KEY        path after "remote:"        e.g. "bucket/recordings/meeting.mp3"
-    #   FILE_ACTION     "created" or "removed"
-    #   FILE_PATH       empty (IS_PRE_SIGNED=true skips download)
-    #   PRE_SIGNED_URL  signed URL for the audio file
+    # transcribe — a recording, by WhisperX with speaker labels, to ai/text/<its path>.txt.
+    # Optional env: WHISPERX_MODEL, WHISPERX_MIN_SPEAKERS, WHISPERX_MAX_SPEAKERS (whisperx-transcribe.ts).
     set -euo pipefail
+    path="${DECREE_DATA_PATH:?run by the file handler, with a path}"
+    case "$path" in ai/*) echo "transcribe: $path is the stack's own; skipped"; exit 0 ;; esac
+    [ -f "$path" ] || { echo "transcribe: $path is gone"; exit 0; }
 
-    if [ "$FILE_ACTION" = "removed" ]; then
-        echo "Delete event for $FILE_KEY — nothing to transcribe."
-        exit 0
-    fi
-
-    if [ -z "$PRE_SIGNED_URL" ]; then
-        echo "PRE_SIGNED_URL is empty — cannot transcribe."
-        exit 1
-    fi
-
-    _output_path="${OUTPUT_RCLONE}:${FILE_KEY}${FILE_SUFFIX}"
-    echo "Transcribing: $FILE_SOURCE"
-
-    _transcription=$(.decree/lib/node_modules/.bin/tsx .decree/lib/whisperx-transcribe.ts)
-
-    printf '%s' "$_transcription" | rclone rcat "$_output_path" \
-        --config /secrets/rclone/rclone.conf
-
-    echo "Saved: $_output_path"
+    text="$(FILE_PATH="$path" .decree/lib/node_modules/.bin/tsx .decree/lib/whisperx-transcribe.ts)"
+    out="ai/text/${path}.txt"
+    mkdir -p "$(dirname "$out")"
+    printf '%s\n' "$text" > "$out"
+    echo "transcribe: $out"
+x-exist-lib:
   whisperx-transcribe.ts: |
     // Transcribes an audio file via WhisperX-FastAPI with speaker diarization and
-    // prints a speaker-labelled transcript to stdout. Called by the
-    // whisperx-transcribe file processor.
+    // prints a speaker-labelled transcript to stdout. Called by the transcribe machine.
     //
-    // WhisperX-FastAPI is asynchronous: POST the pre-signed URL to /speech-to-text-url
+    // WhisperX-FastAPI is asynchronous: upload the file to /speech-to-text
     // (which runs the full transcribe → align → diarize pipeline), then poll
     // /task/{id} until it completes. Diarization (pyannote) requires the service's
     // HF_TOKEN to be set — without it the task fails.
     //
     // Required env:
-    //   PRE_SIGNED_URL        signed URL for the audio file (set by the file-processor)
+    //   FILE_PATH             the audio file, read here and uploaded
     //
     // Optional env:
     //   WHISPERX_URL          base URL (default http://whisperx:8000)
@@ -72,11 +62,14 @@ x-exist-lib:
     //   WHISPERX_TIMEOUT_SEC  max seconds to wait for the task (default 1800)
     //   WHISPERX_POLL_SEC     poll interval in seconds (default 5)
 
+    import { readFileSync } from "node:fs";
+    import { basename } from "node:path";
+
     type Segment = { start: number; end: number; text: string | null; speaker: string | null };
 
     const env = process.env;
     const base = (env.WHISPERX_URL ?? "http://whisperx:8000").replace(/\/$/, "");
-    const preSignedUrl = env.PRE_SIGNED_URL ?? "";
+    const filePath = env.FILE_PATH ?? "";
     const model = env.WHISPERX_MODEL || env.WHISPER_MODEL || "large-v3";
     const language = env.WHISPERX_LANGUAGE || "en";
     const timeoutSec = Number(env.WHISPERX_TIMEOUT_SEC ?? 1800);
@@ -128,21 +121,21 @@ x-exist-lib:
     }
 
     (async () => {
-      if (!preSignedUrl) {
-        console.error("PRE_SIGNED_URL is required");
+      if (!filePath) {
+        console.error("FILE_PATH is required");
         process.exit(1);
       }
 
       // Kick off the async diarized pipeline. model/language/device/compute_type and
-      // the speaker bounds are query params; the audio URL is the multipart form field.
+      // the speaker bounds are query params; the audio is the multipart form's file.
       const qs = new URLSearchParams({ model, language, device, compute_type: computeType });
       if (env.WHISPERX_MIN_SPEAKERS) qs.set("min_speakers", env.WHISPERX_MIN_SPEAKERS);
       if (env.WHISPERX_MAX_SPEAKERS) qs.set("max_speakers", env.WHISPERX_MAX_SPEAKERS);
 
       const form = new FormData();
-      form.append("url", preSignedUrl);
+      form.append("file", new Blob([readFileSync(filePath)]), basename(filePath));
 
-      const submit = await fetch(`${base}/speech-to-text-url?${qs.toString()}`, {
+      const submit = await fetch(`${base}/speech-to-text?${qs.toString()}`, {
         method: "POST",
         body: form,
       });
@@ -189,4 +182,5 @@ x-exist-lib:
 ---
 # transcribe
 
-A file processor: a recording synced to the workspace is transcribed by WhisperX, the transcript beside it (file-processors/whisperx-transcribe.sh, with whisperx-transcribe.ts).
+A recording you add to the workspace (outside `ai/`) is transcribed by WhisperX, each speaker
+labelled, to `workspace/ai/text/<the recording's path>.txt`.

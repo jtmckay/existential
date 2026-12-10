@@ -44,12 +44,13 @@ runs it: `automation`, `backup` (automation-backup) or `host` (a list when more 
 Each project's `.decree/plugins/` is written from these, and `decree install` installs them into
 `.decree/machines/<name>/`; neither is committed, the repo's own `.decree` included. A plugin
 carries its own cron and order files; one with no machine is lib others need (`model`, `pi`,
-`agent`, `fleet`, a file processor). **A flow is not a file here: it is a section of a
+`agent`, `fleet`). **A flow is not a file here: it is a section of a
 Guide page in `site/docs/flows/`** (one page per problem), the services and plugins one job
 turns on and what is left for a person. decree's official plugins are `decree_*` (`decree_order`, `decree_ai`,
 `decree_prune`, `decree_lease`...), which a plugin here `needs:` and decree adds, and which are
 never edited: **to change one, a plugin here `extends:` it under its own name** and holds only
-what it changes (`gpu_lease`, `lease_gpu`, `skill`, `repo_develop`, `repo_qa`); a `needs:` entry
+what it changes (`lease_gpu`, `skill`, `repo_develop`; a `machine:` replaces the base's whole,
+so `lease_gpu` carries `decree_lease`'s with one change); a `needs:` entry
 `{<need>: <plugin>}` meets the base's need with another plugin. Never fork an official plugin's
 scripts into a plugin here. All automation code lives in plugins: `automation/lib/` is only the
 plugin system's own, and a project's `.decree/lib/` (ours: decree 0.6 has none) is that plus
@@ -134,14 +135,13 @@ by qmd (read-only; `.gitignore`d and hidden paths never indexed). **Every change
 `automation`), but only a handler in `workspace/.decree/handlers.yml` turns one into a run, and a
 `.gitignore`'d path or anything in `.git/` never does. The loop break is the handlers' patterns:
 an automation writes where its own handler does not match (agent output in `workspace/ai/`).
-Nextcloud's file events are an optional second path. User-facing detail:
+It is the only file trigger: an upload through Nextcloud is a workspace change like any other. User-facing detail:
 `site/docs/plugins/file-handlers.md`.
 
 - `.decree/` = the **host's** decree project, run by a decree daemon on the host. **Not part of
   Core:** nothing Core turns on is tagged for it, and `./existential.sh` leaves it alone until
-  something is on in its list (`.decree/plugins/.on`). Host plugins like `pull_existential` and `report_host`, and the machines that develop this repo (`repo_develop` and
-  `repo_qa`, extending `decree_develop` and `decree_qa`: host plugins too, off until turned
-  on). Tracked there: only `machines/repo_develop/order/` (the repo's migrations, as order
+  something is on in its list (`.decree/plugins/.on`). Host plugins like `pull_existential` and `report_host`, and the machine that develops this repo (`repo_develop`,
+  extending `decree_develop`: a host plugin too, off until turned on). Tracked there: only `machines/repo_develop/order/` (the repo's migrations, as order
   files), `machines/repo_develop/state/order.git.txt` (which ran) and `.gitignore`.
   `repo_develop` is `decree_develop` (implement → gate → fix → verify) whose gate is
   `.githooks/pre-push` and whose `conventions.md` is this file's rules.

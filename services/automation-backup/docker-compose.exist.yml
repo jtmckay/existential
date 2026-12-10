@@ -65,7 +65,7 @@ services:
       # notes_pull's source when your vault is a NAS folder: NOTES_PULL_SOURCE=/notes-nas/.
       - notes_share:/notes-nas:ro
       # Triage's backoff state and status report live at /data/triage — the same
-      # volume `automation` mounts for /data/notes and /data/dropbox. Disjoint
+      # volume `automation` mounts at /data. Disjoint
       # subtrees, one volume.
       - decree_data:/data:z
       # The repo, read-only, so triage can run each enabled service's own

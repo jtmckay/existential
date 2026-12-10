@@ -14,8 +14,7 @@ A plugin is all three in one file, `automation/plugins/<name>.md`, so it can be 
 on and kept current like every automation the stack ships. The engine is
 [decree](https://github.com/jtmckay/decree) 0.6, and a plugin is
 [decree's plugin file](https://github.com/jtmckay/decree/blob/main/docs/reference/plugins.md), with
-this stack's own keys named `x-exist-…`. This page is how this stack uses it. Worked
-example: [Note → Action](./note-to-action.md).
+this stack's own keys named `x-exist-…`. This page is how this stack uses it.
 
 ## The file
 
@@ -157,19 +156,11 @@ To change one later, offer the plugin again with the new file and accept it.
 into a message. The plugin's `x-exist-endpoints` are added while it is installed; one of your own goes
 in `workspace/.decree/decree-go.yml`. No restart. See [Over HTTP](./http.md).
 
-### A file landing in Nextcloud — when a file shows up
+### A file in the workspace — when a file shows up
 
-Upload event → webhook → `file_router` → your **file processor**, a script in
-`workspace/.decree/lib/file-processors/` that declares what it matches:
-
-```bash
-PATTERN="^nextcloud:workspace/.*\.md$"
-CRITERIA="an open question the author has not resolved"
-```
-
-`PATTERN` is a path regex; optional `CRITERIA` adds a one-call model check on the content. No
-restart needed. To ship one, put it in a plugin's `x-exist-lib` (`ocr` and `transcribe` are examples).
-See [File Change Processing](./file-change-processing.md).
+A plugin's `x-exist-handlers` (or a line of your own in `workspace/.decree/handlers.yml`) names a
+glob, and each matching change runs the machine with `path` and `change`. `ocr` and
+`transcribe` are examples. See [File Handlers](./file-handlers.md).
 
 ### By hand — for testing, and for one-offs
 
@@ -239,7 +230,6 @@ Why a job seems to do nothing:
 ## Where to go next
 
 - [Plugins](./index.md): every key, which ones you have, sharing between stacks
-- [Note → Action](./note-to-action.md): four machines in one flow
-- [File Change Processing](./file-change-processing.md): the file trigger
+- [File Handlers](./file-handlers.md): the file trigger
 - [Routing to Departments](./routing.md): sending work to a department
 - [Over HTTP](./http.md): the contract for reaching the stack from outside

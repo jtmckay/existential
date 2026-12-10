@@ -96,8 +96,7 @@ services:
       # Postgres — db: true. Backed up logically by the mealie-db-backup crons.
       - mealie_pg_data:/var/lib/postgresql/data
     # mealie exits on a failed connect rather than retrying, so without this it
-    # restart-loops through the ~30s initdb takes on a cold volume. Same shape
-    # as nocodb-postgres.
+    # restart-loops through the ~30s initdb takes on a cold volume.
     healthcheck:
       test: 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
       interval: 10s

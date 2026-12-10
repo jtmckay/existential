@@ -64,10 +64,3 @@ Say "when a PDF lands in `inbox/`, file it by vendor" in code-server's terminal 
 offers the machine and its handler as one plugin. The workspace's `existential` skill carries this page's
 rules, and it suggests a folder or pattern that keeps the handler off files you are not ready
 for.
-
-## Nextcloud's file events
-
-With Nextcloud in the stack, every upload through it, anywhere in Nextcloud and not only the
-workspace, can also post a file event to automation-webhook. That older path keeps working;
-see [File Processor](./file-change-processing.md). For files in the workspace, a handler is all
-you need, and Nextcloud is optional sync.

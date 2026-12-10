@@ -119,12 +119,6 @@ actual-budget.{$CADDY_DOMAIN} {
   reverse_proxy actual-budget:5006
 }
 
-appsmith.{$CADDY_DOMAIN} {
-  import internal_tls
-  import error_handling
-  reverse_proxy appsmith:80
-}
-
 code-server.{$CADDY_DOMAIN} {
   import internal_tls
   import error_handling
@@ -161,12 +155,6 @@ it-tools.{$CADDY_DOMAIN} {
   reverse_proxy it-tools:80
 }
 
-lowcoder.{$CADDY_DOMAIN} {
-  import internal_tls
-  import error_handling
-  reverse_proxy lowcoder-frontend:3000
-}
-
 mealie.{$CADDY_DOMAIN} {
   import internal_tls
   import error_handling
@@ -177,12 +165,6 @@ ntfy.{$CADDY_DOMAIN} {
   import internal_tls
   import error_handling
   reverse_proxy ntfy:80
-}
-
-nocodb.{$CADDY_DOMAIN} {
-  import internal_tls
-  import error_handling
-  reverse_proxy nocodb:8080
 }
 
 # ── hosting ─────────────────────────────────────────────────────────────────
