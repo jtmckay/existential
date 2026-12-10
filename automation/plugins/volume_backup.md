@@ -60,6 +60,12 @@ scripts:
 
     DATE=$(date -u +%Y%m%dT%H%M%SZ)
     rclone_cmd() { rclone --config "$RCLONE_CONFIG" "$@"; }
+    # A live volume changes while it is read (the workspace's own .decree runs);
+    # GNU tar then exits 1 with a whole archive, which is a backup, not a failure.
+    tar_vol() {
+        tar czf - -C "$1" --warning=no-file-changed --warning=no-file-removed \
+            --warning=no-file-ignored . || [ $? -eq 1 ]
+    }
 
     # ── Run each volume from $VOLUMES ────────────────────────────────────────────
     # Second column (consumers) is intentionally ignored here — it's used by the
@@ -84,7 +90,7 @@ scripts:
         fi
         target="${REMOTE}/${TIER}/volumes/${vol}/${vol}-${DATE}.tar.gz"
         echo "tar    $vol → $target"
-        if tar czf - -C "$src" . 2>/dev/null | rclone_cmd rcat "$target"; then
+        if tar_vol "$src" | rclone_cmd rcat "$target"; then
             # Verify the uploaded file is non-empty
             uploaded_size=$(rclone_cmd size "$target" --json 2>/dev/null | grep -o '"bytes":[0-9]*' | cut -d: -f2 || echo 0)
             if [ "${uploaded_size:-0}" -lt 100 ]; then
