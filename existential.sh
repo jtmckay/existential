@@ -175,7 +175,7 @@ _migrate_plugins() {
     # The offers moved from Loki to the controller's fleet_registry: a report_host or fleet lib
     # from before is replaced once with the catalog's, if it is a copy the repo shipped (one
     # changed by hand stays, and is named each run). Nothing else updates a plugin unasked.
-    local stale=""
+    local stale="" n
     if [[ -f "${r}/.decree/plugins/report_host.md" ]] && ! grep -q '/fleet/offer/' "${r}/.decree/plugins/report_host.md"; then
         stale="report_host"
     fi
@@ -183,9 +183,16 @@ _migrate_plugins() {
         if [[ -f "${d}/plugins/fleet.md" ]] && ! grep -q '_fleet_url' "${d}/plugins/fleet.md" && [[ " ${stale} " != *" fleet "* ]]; then
             stale="${stale} fleet"
         fi
+        # tmx moved out of services/automation/decree/ (boot_services sourced it there).
+        for f in "${d}"/plugins/*.md; do
+            n="$(basename "$f" .md)"
+            if [[ -f "$f" ]] && grep -q 'services/automation/decree/tmx\.sh' "$f" && [[ " ${stale} " != *" ${n} "* ]]; then
+                stale="${stale} ${n}"
+            fi
+        done
     done
     if [[ -n "$stale" ]]; then
-        echo "The fleet's offers are the controller's fleet_registry now: updating ${stale# } (once)..."
+        echo "Plugins from before services/automation and the fleet_registry: updating ${stale# } (once)..."
         # shellcheck disable=SC2086  # names
         if ! _worker_only && adhoc_find_runtime; then
             ensure_adhoc_built; run_adhoc env REPO_DIR=/repo bash /src/plugins.sh update --shipped $stale </dev/null || true
@@ -1199,7 +1206,9 @@ _stage_images() {
     local compose=(compose -f "${SCRIPT_DIR}/docker-compose.yml") out
     echo ""
     echo "Fetching images (running containers are left alone)..."
-    if ! out="$($DOCKER_CMD "${compose[@]}" pull --quiet --ignore-buildable 2>&1)"; then
+    if ! out="$($DOCKER_CMD "${compose[@]}" pull --quiet --ignore-buildable 2>&1)" &&
+        # podman-compose takes neither flag: a plain pull, whose miss on an image built here is expected.
+        { [[ "$out" != *"unrecognized arguments"* ]] || ! out="$($DOCKER_CMD "${compose[@]}" pull 2>&1)"; }; then
         printf '%s\n' "$out" | tail -5
         echo "  ⚠ Some images could not be pulled; docker compose up -d tries again."
     fi
