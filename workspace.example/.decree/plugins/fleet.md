@@ -149,7 +149,7 @@ x-exist-lib:
                 if kill -0 "${t%%.*}" 2>/dev/null; then busy=1; else rm -f "$d/inflight/$t"; fi
             done
             if [ -z "$busy" ] && [ "$svc" = comfy ] &&
-                curl --proto =http,https -fsS --max-time 5 "$(cat "$d/url")/queue" 2>/dev/null |
+                curl --proto =http,https -fsS --max-time 5 -H "$(_fleet_auth)" "$(cat "$d/url")/queue" 2>/dev/null |
                     jq -e '(.queue_running + .queue_pending) | length > 0' >/dev/null 2>&1; then
                 busy=1; date +%s > "$d/last"
             fi

@@ -206,9 +206,10 @@ async function toBox(req: http.IncomingMessage, res: http.ServerResponse, kind: 
   if (!base) return fail(res, 404, `${host} offers no ${kind === 'box' ? 'GPU lease' : 'ComfyUI'} now`);
   const up = http.request(new URL(base.replace(/\/$/, '') + (kind === 'box' ? rest : '/queue')), {
     method: kind === 'box' ? req.method : 'GET', timeout: 10_000,
-    headers: kind === 'box' ? { authorization: `Bearer ${SECRET}` } : {},
+    headers: { authorization: `Bearer ${SECRET}` },  // the box's API, or its ComfyUI behind lease_gpu's gate
   }, upRes => {
-    res.writeHead(upRes.statusCode ?? 502, { 'content-type': upRes.headers['content-type'] ?? 'application/json', 'cache-control': 'no-store' });
+    // A box's 401 is the gateway's misconfiguration, not the page's key: never pass it on as one.
+    res.writeHead(upRes.statusCode === 401 ? 502 : upRes.statusCode ?? 502, { 'content-type': upRes.headers['content-type'] ?? 'application/json', 'cache-control': 'no-store' });
     upRes.pipe(res);
   });
   up.on('timeout', () => up.destroy(new Error('no answer in 10s')));

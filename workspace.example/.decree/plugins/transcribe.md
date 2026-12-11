@@ -146,8 +146,11 @@ x-exist-lib:
       const form = new FormData();
       form.append("file", new Blob([readFileSync(filePath)]), basename(filePath));
 
+      // The fleet secret: a GPU box's WhisperX is behind its gate (lease_gpu), which asks for it.
+      const headers: Record<string, string> = env.EXIST_FLEET_SECRET ? { authorization: `Bearer ${env.EXIST_FLEET_SECRET}` } : {};
       const submit = await fetch(`${base}/speech-to-text?${qs.toString()}`, {
         method: "POST",
+        headers,
         body: form,
       });
       if (!submit.ok) {
@@ -163,13 +166,13 @@ x-exist-lib:
       // Poll until the task finishes or we hit the timeout.
       // The task, and its transcript, are deleted from WhisperX's database once read: the
       // transcript lives in ai/text/, so nothing piles up on the host that ran it.
-      const forget = () => fetch(`${base}/task/${identifier}/delete`, { method: "DELETE" }).catch(() => {});
+      const forget = () => fetch(`${base}/task/${identifier}/delete`, { method: "DELETE", headers }).catch(() => {});
 
       const deadline = Date.now() + timeoutSec * 1000;
       while (Date.now() < deadline) {
         await sleep(pollSec);
         // A busy server can drop a poll's connection (loading a model holds its loop): ask again.
-        const poll = await fetch(`${base}/task/${identifier}`).catch(() => null);
+        const poll = await fetch(`${base}/task/${identifier}`, { headers }).catch(() => null);
         if (!poll) continue;
         if (!poll.ok) {
           console.error(`WhisperX poll error (${poll.status}): ${await poll.text()}`);

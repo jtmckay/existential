@@ -76,7 +76,8 @@ scripts:
     # What anyone may read (GET /comfy/run/<id>, the id the POST answered with), in
     # $DECREE_STATE_DIR/status/runs/<id>.json: {state: waiting|running|done|failed, type,
     # prompt_id, files: [{filename, subfolder, type, url}], error}, each url ComfyUI's
-    # /view of one output, to download it from.
+    # /view of one output, to download it from (on a GPU box, behind its gate: send
+    # `Authorization: Bearer <EXIST_FLEET_SECRET>`).
     status() {  # <state> [<more JSON>]
         [ -n "${DECREE_STATE_DIR:-}" ] && [ -n "${DECREE_MESSAGE_ID:-}" ] || return 0
         local f="${DECREE_STATE_DIR}/status/runs/${DECREE_MESSAGE_ID}.json" more="${2:-}"
@@ -168,7 +169,7 @@ scripts:
     # is held meanwhile, as it is until ComfyUI's queue is empty.
     base="${api_url%/api/prompt}" deadline=$(( $(date +%s) + ${COMFY_WAIT:-7200} ))
     echo "=== Waiting for $prompt_id ==="
-    until entry=$(curl -fsS --max-time 15 "${base}/history/${prompt_id}" 2>/dev/null |
+    until entry=$(curl -fsS --max-time 15 ${EXIST_FLEET_SECRET:+-H "Authorization: Bearer ${EXIST_FLEET_SECRET}"} "${base}/history/${prompt_id}" 2>/dev/null |
             jq -ce --arg p "$prompt_id" '.[$p] // empty' 2>/dev/null); do
         if [ "$(date +%s)" -ge "$deadline" ]; then
             status failed "$(jq -cn --arg p "$prompt_id" '{prompt_id: $p, error: "timed out waiting for ComfyUI"}')"
@@ -215,7 +216,9 @@ x-exist-lib:
         fi
 
         local response
+        # The fleet secret: a GPU box's ComfyUI is behind its gate (lease_gpu), which asks for it.
         response=$(curl -s -w "\n%{http_code}" -X POST "$api_url" \
+          ${EXIST_FLEET_SECRET:+-H "Authorization: Bearer ${EXIST_FLEET_SECRET}"} \
           -H 'Content-Type: application/json' \
           --data-raw "$payload")
 

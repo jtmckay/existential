@@ -38,9 +38,20 @@ decree reply <lease id> release
 
 Only work that asks takes part. A chat request or a ComfyUI prompt sent straight to the box
 still loads its model, so keep llama.cpp at `--models-max 1` (loading a model unloads the last)
-and check `nvidia-smi` when a request fails for memory. `lease_gpu` needs Linux (`flock`), and it
-reads `.decree/.env` on the box: `AI_BOX_LLAMA_URL` and `AI_BOX_COMFYUI_URL` when they are not on
-`localhost:8080` and `localhost:8188`, and `AI_BOX_TTS_COMMAND` (below).
+and check `nvidia-smi` when a request fails for memory. `lease_gpu` needs Linux (`flock`) and
+podman or docker: **every GPU service on the box is a container `lease_gpu` runs itself**
+(`scripts/containers.sh`), nothing else. ComfyUI and llama.cpp run all the time and are freed by
+unloading their models; TTS, Strata and WhisperX run only for their lease. Each pulls its newer
+code when its container is made. It reads `.decree/.env` on the box, each section below naming
+its keys; `AI_BOX_LLAMA_URL`, `AI_BOX_COMFYUI_URL` and `AI_BOX_TTS_URL` set the ports, when not
+`localhost:8080`, `:8188` and `:8000`. It runs in [`automation-host`](./host-daemon.md), which
+reaches the box's engine through its socket and its `localhost` at `host.docker.internal`.
+
+None of these servers asks for a key, so none publishes a port: they share the `ai-box`
+network behind **`ai-box-gate`**, a Caddy container that publishes each one's port and lets a
+request through only with the fleet secret, `Authorization: Bearer <EXIST_FLEET_SECRET>`. The
+stack's own calls send it. In a browser (ComfyUI's page), sign in as `fleet` with the secret as
+the password. The gate is made again when what it serves or the secret changes.
 
 ### From another host
 
@@ -88,12 +99,13 @@ step after a driver upgrade.
 
 Started with no `-m`, `llama-server` runs as a **router**. It loads the model each request
 names, from a preset file, in a child process of its own. Every model then sits behind one
-OpenAI-compatible `/v1`. The image already listens on every interface, on port 8080:
+OpenAI-compatible `/v1`. `lease_gpu` runs it as `ai-box-llama`, from a folder holding `models/`
+and `presets.ini`, pulling the `server-cuda` image again each time it makes the container:
 
 ```bash
-podman run -d --name llama --device nvidia.com/gpu=all -p 8080:8080 \
-  -v ~/models:/models:ro ghcr.io/ggml-org/llama.cpp:server-cuda \
-  --models-preset /models/presets.ini --models-max 1
+# .decree/.env on <ai-box>
+AI_BOX_LLAMA_DIR=<home>/llama                 # a full path, ~ is not expanded: models/ and presets.ini
+AI_BOX_LLAMA_ARGS=-ngl 99 -fa on --models-max 1   # the router's own flags (this is the default)
 ```
 
 The presets are an INI file. Each section is a model name, and its keys are `llama-server`
@@ -133,25 +145,28 @@ floor included. Only ollama enforces them for you, so here they are yours to kee
 
 ## ComfyUI
 
-ComfyUI runs on the box itself, from its own checkout, in a tmux session the host daemon starts.
-Install it once (PyTorch first, for your card; ComfyUI's README names the wheel index for each
-GPU):
+ComfyUI runs on the box from its own checkout, in `lease_gpu`'s container `ai-box-comfyui`
+(a CUDA base with Python and git). Each start pulls the checkout, installs its requirements
+(and each custom node's) when they change, and runs it: so a restart is an update. Its venv is
+`volumes/comfyui_venv`, made on the first start with PyTorch for the card
+(`AI_BOX_TORCH_INDEX`, default CUDA 13.0's wheels). `models/`, `input/`, `output/`, `user/` and
+`custom_nodes/` stay in the checkout, where they were. Clone it once and name it:
 
 ```bash
 git clone https://github.com/Comfy-Org/ComfyUI.git ~/ComfyUI
-cd ~/ComfyUI
-python3.12 -m venv .venv
-.venv/bin/pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu130
-.venv/bin/pip install -r requirements.txt
+# .decree/.env on <ai-box>
+AI_BOX_COMFYUI_DIR=<home>/ComfyUI
+AI_BOX_COMFYUI_ARGS=                      # extra flags for main.py, if any
 ```
 
-Then start it at boot with `boot_services` (`./existential.sh plugin on boot_services`): one line in
-`.decree/boot.sh`, which runs once each time the host daemon starts.
+Create ComfyUI's and llama.cpp's containers once; both restart always, so the container engine
+brings them back after every reboot, and ComfyUI updates itself as it starts:
 
 ```bash
-# .decree/boot.sh on <ai-box>
-tmx -d comfyui 'cd ~/ComfyUI && exec .venv/bin/python main.py --listen 0.0.0.0 --port 8188'
+docker exec automation-host bash .decree/machines/lease_gpu/scripts/containers.sh up
 ```
+
+Run it again after removing either container, to recreate it (llama.cpp then pulls a newer image).
 
 On another port, set `AI_BOX_COMFYUI_URL` in `.decree/.env`. The other hosts lease it; on
 each, `EXIST_IS_AI_COMFYUI=false` keeps a local one from starting.
@@ -203,29 +218,23 @@ the task on the box once it has the transcript. `transcribe` labels speakers, so
 ## TTS, a lease like the others
 
 Qwen3-TTS needs most of the card while it runs, so it runs only under a `tts` lease. The lease
-stops everything else, then runs `AI_BOX_TTS_COMMAND` in a tmux session named `tts`
-(`tmux attach -t tts` watches it), and is granted once the server answers on
-`AI_BOX_TTS_URL` (default `http://localhost:8000`). If it exits, it starts again; any other
-mode ends the session. Released, it stays up until another mode needs the card, so the next
-TTS lease is granted at once.
+frees everything else, then starts the `ai-box-tts` container, which installs the package from
+its source into `volumes/tts_venv` (again when its commit changes) and runs
+`AI_BOX_TTS_COMMAND` from there; it is granted once the server answers on `AI_BOX_TTS_URL`
+(default `http://localhost:8000`). Any other mode stops the container. Released, it stays up
+until another mode needs the card, so the next TTS lease is granted at once.
 
-Install it once, in an environment of its own (Python 3.12, as its README asks):
-
-```bash
-conda create -n qwen3-tts python=3.12 -y
-conda run -n qwen3-tts pip install -U qwen-tts
-```
-
-The model downloads from Hugging Face the first time the server starts (a few GB, into
-`~/.cache/huggingface`), so that first start is slow; run it once by hand to see it through.
-FlashAttention 2 (`pip install -U flash-attn --no-build-isolation`) saves VRAM but is optional;
-without it, keep `--no-flash-attn`. Then name the command in `.decree/.env`, by the full path of
-the environment's `qwen-tts-demo` (`conda run -n qwen3-tts which qwen-tts-demo`), since the
-daemon does not activate conda:
+Clone it once and name it, the command without a path (it runs from the venv) and with its
+port matching `AI_BOX_TTS_URL`'s. The model downloads to `AI_BOX_HF_CACHE` (default
+`volumes/huggingface`; your `~/.cache/huggingface`, by its full path, to share one you have)
+the first time the server starts (a few GB), so that first lease is slow. Without FlashAttention 2, keep
+`--no-flash-attn`.
 
 ```bash
+git clone https://github.com/QwenLM/Qwen3-TTS.git ~/Qwen3-TTS
 # .decree/.env on <ai-box>
-AI_BOX_TTS_COMMAND=~/miniconda3/envs/qwen3-tts/bin/qwen-tts-demo Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign --device cuda:0 --dtype bfloat16 --no-flash-attn --ip 0.0.0.0 --port 8000
+AI_BOX_TTS_DIR=<home>/Qwen3-TTS
+AI_BOX_TTS_COMMAND=qwen-tts-demo Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign --device cuda:0 --dtype bfloat16 --no-flash-attn --ip 0.0.0.0 --port 8000
 ```
 
 `VoiceDesign` makes a voice from a description; the README's other models are `CustomVoice`
@@ -261,14 +270,14 @@ calls Qwen3-TTS leases it and uses the box's address directly.
 
 ## Checking it works
 
-With the host daemon running and `lease_gpu` on:
+With `automation-host` running and `lease_gpu` on:
 
 1. `id=$(./existential.sh run peers lease <ai-box> tts check)` returns once TTS answers:
-   `tmux has-session -t =tts` on the box, and `curl -I http://<ai-box>:8000/`.
+   `podman ps` on the box lists `ai-box-tts`, and `curl -I http://<ai-box>:8000/` answers.
 2. `jq . .decree/machines/lease_gpu/state/status/resources/gpu.json` shows mode `tts` and one
    holder.
 3. `./existential.sh run peers release <ai-box> tts "$id"`: the holders list is empty. A lease
-   in another mode ends the session, and `nvidia-smi` shows the memory back.
+   in another mode stops the container, and `nvidia-smi` shows the memory back.
 
 A run that failed is in `decree status`, its log under `.decree/runs/<id>/`.
 

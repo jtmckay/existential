@@ -119,149 +119,278 @@ scripts:
     # starts tts, strata and whisperx. Up to four leases share the card in one mode;
     # another mode waits for all of them.
     gpu     4h         5s      30m       llm,comfy,tts,strata,whisperx,free  4
-  swap/gpu.sh: |
+  containers.sh: |
     #!/usr/bin/env bash
-    # gpu.sh <from> <to>: free the card for <to> by stopping every other GPU user. <to> loads
-    # on demand (llama.cpp, ComfyUI) or, for tts, strata and whisperx, is started here: each loads its
-    # model when it starts, so the lease owns it, and the lease is granted once it answers.
-    # A service that does not answer holds nothing. Addresses and the session name: .decree/.env.
+    # containers.sh — every GPU service on this box, each in a container this plugin runs (no
+    # compose, whose `up -d` would start one again behind the lease; nothing else starts them).
+    # Sourced by swap/gpu.sh; `containers.sh up` creates the long-running ones (ComfyUI,
+    # llama.cpp), which restart always, so the engine brings them back at boot. ComfyUI pulls its
+    # newer code each time it starts, llama.cpp its newer image when it is created. Settings:
+    # .decree/.env, read by the daemon.
+    #   ComfyUI   AI_BOX_COMFYUI_DIR, a ComfyUI checkout: run from it (git pull on start), its
+    #             models/, input/, output/, user/ and custom_nodes/ where they are. Long-running;
+    #             freed by unloading its models.
+    #   llama     AI_BOX_LLAMA_DIR (models/ and presets.ini), AI_BOX_LLAMA_ARGS. Long-running;
+    #             freed by unloading its models.
+    #   tts       AI_BOX_TTS_DIR, a Python package's source; AI_BOX_TTS_COMMAND, its server's
+    #             command and args, port included. Started for its lease, stopped after.
+    #   strata, whisperx  the ai/<name> service's image. Started for its lease, stopped after.
+    # A DIR left unset: that service is your own, at its AI_BOX_*_URL, and only freed here.
+    # Every path here is the host's: automation-host, which runs this, has the checkout at the
+    # same path, and the engine it hands them to is the host's.
+    #
+    # None of them publishes a port: each is on the ai-box network, behind ai-box-gate (Caddy),
+    # which publishes each one's port and lets through only the fleet secret: `Authorization:
+    # Bearer <EXIST_FLEET_SECRET>`, or, from a browser, user `fleet` and that secret as the
+    # password. None of these servers checks a key of its own (but Strata, with the same one).
     set -euo pipefail
-    to="$2"
-    llm="${AI_BOX_LLAMA_URL:-http://localhost:8080}"
-    comfy="${AI_BOX_COMFYUI_URL:-http://localhost:8188}"
-    tts="${AI_BOX_TTS_SESSION:-tts}"
-    tts_url="${AI_BOX_TTS_URL:-http://localhost:8000}"
+    # localhost is this host; from automation-host it is EXIST_HOST_ADDRESS (host.docker.internal).
+    here() { local h="${EXIST_HOST_ADDRESS:-}"; [[ -z "$h" ]] && echo "$1" || sed -E "s#//(localhost|127\.0\.0\.1)([:/]|\$)#//${h}\2#" <<<"$1"; }
+    llm="$(here "${AI_BOX_LLAMA_URL:-http://localhost:8080}")"
+    comfy="$(here "${AI_BOX_COMFYUI_URL:-http://localhost:8188}")"
+    tts_url="$(here "${AI_BOX_TTS_URL:-http://localhost:8000}")"
+    engine="$(command -v podman || command -v docker || true)"
+    # The card (podman: CDI), and the gate's network, a bridge (a plain rootless run's pasta
+    # resets the IPv6 that localhost and the hostname resolve to first).
+    net=ai-box
+    gpu=(--gpus all --network "$net"); [[ "$engine" == *podman ]] && gpu=(--device nvidia.com/gpu=all --network "$net")
+    # The fleet secret: what the gate asks of every caller, these scripts included.
+    key="$(sed -n 's/^EXIST_FLEET_SECRET=//p' .env.shared 2>/dev/null | head -n 1)"
+    auth=(-H "Authorization: Bearer ${key}")
+    port_of() { local p="${1##*:}"; echo "${p%%/*}"; }  # <url>
+    running() { [[ -n "$engine" ]] && [[ -n "$("$engine" ps -q --filter "name=^${1}\$" 2>/dev/null)" ]]; }
+    stop() {  # <container> [<seconds>]
+        running "$1" || return 0
+        "$engine" stop -t "${2:-60}" "$1" >/dev/null
+        "$engine" rm -f "$1" >/dev/null 2>&1 || true
+        echo "${1}: stopped"
+    }
+    run() {  # <container> <run args>...: started, unless it runs; restarted if it crashes
+        # (restart=always for a long-running one: podman's podman-restart.service then starts it at
+        # boot, while a leased one waits for its lease); exist.watch=false, since it comes and goes
+        # with its lease; --init, so a server that is PID 1 (which ignores SIGTERM) still stops.
+        local name="$1"; shift
+        [[ -n "$engine" ]] || { echo "${name}: no podman or docker here" >&2; return 1; }
+        running "$name" && return 0
+        "$engine" rm -f "$name" >/dev/null 2>&1 || true
+        "$engine" run -d --init --restart "${restart:-on-failure}" --label exist.watch=false --name "$name" "${gpu[@]}" \
+            --security-opt label=disable "$@" >/dev/null
+        echo "${name}: started"
+    }
+    answers() {  # <container> <url>: wait until it answers; its first start installs or downloads
+        until [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${auth[@]}" "$2" 2>/dev/null)" =~ ^[23] ]]; do
+            running "$1" || { echo "${1}: stopped while starting (${engine##*/} logs ${1})" >&2; return 1; }
+            sleep 5
+        done
+        echo "${1}: serving"
+    }
+    # The CUDA base for what runs from source (ComfyUI, tts): Python and git; each keeps its own
+    # venv in volumes/, with torch for the card's CUDA (AI_BOX_TORCH_INDEX).
+    python_image() {
+        local img=localhost/ai-box-python:latest ctx
+        "$engine" image inspect "$img" >/dev/null 2>&1 && { echo "$img"; return; }
+        ctx="$(mktemp -d)"  # an empty context: the Dockerfile copies nothing in
+        printf '%s\n' \
+            "FROM docker.io/nvidia/cuda:${AI_BOX_CUDA:-13.0.2}-base-ubuntu24.04" \
+            'RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv python3-dev build-essential git curl ca-certificates ffmpeg libsndfile1 sox libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*' \
+            | "$engine" build -q -t "$img" -f - "$ctx" >/dev/null
+        rmdir "$ctx"
+        echo "$img"
+    }
+    torch="${AI_BOX_TORCH_INDEX:-https://download.pytorch.org/whl/cu130}"
+    venv='[ -x /venv/bin/python ] || { python3 -m venv /venv && /venv/bin/pip install -q torch torchvision torchaudio --index-url "$TORCH"; } || exit 1'
+
+    # ComfyUI: its checkout, updated on each start, its requirements installed when they change.
+    comfy_c="${AI_BOX_COMFYUI_CONTAINER:-ai-box-comfyui}"
+    run_comfy() {
+        [[ -n "${AI_BOX_COMFYUI_DIR:-}" ]] || return 0
+        running "$comfy_c" && return 0
+        mkdir -p volumes/comfyui_venv
+        restart=always run "$comfy_c" -e TORCH="$torch" -e COMFYUI_ARGS="${AI_BOX_COMFYUI_ARGS:-}" \
+            -v "${AI_BOX_COMFYUI_DIR}:/app" -v "$(pwd)/volumes/comfyui_venv:/venv" "$(python_image)" bash -c "$venv"'
+            cd /app; timeout 120 git pull --ff-only || echo "comfyui: not updated, starting the code on disk"
+            want="$(cat requirements.txt custom_nodes/*/requirements.txt 2>/dev/null | sha256sum)"
+            if [ "$want" != "$(cat /venv/.installed 2>/dev/null)" ]; then
+                /venv/bin/pip install -q -r requirements.txt || exit 1
+                for r in custom_nodes/*/requirements.txt; do [ -f "$r" ] && /venv/bin/pip install -q -r "$r"; done
+                echo "$want" > /venv/.installed
+            fi
+            exec /venv/bin/python main.py --listen 0.0.0.0 --port 8188 ${COMFYUI_ARGS:-}'
+    }
+    start_comfy() { run_comfy; [[ -z "${AI_BOX_COMFYUI_DIR:-}" ]] || answers "$comfy_c" "${comfy}/system_stats"; }
+    free_comfy() {  # its queue empties, then its models are unloaded
+        curl -fsS --max-time 5 "${auth[@]}" "${comfy}/queue" >/dev/null 2>&1 || { echo "comfy: no answer at ${comfy}"; return 0; }
+        until curl -fsS --max-time 5 "${auth[@]}" "${comfy}/queue" | jq -e '(.queue_running + .queue_pending) | length == 0' >/dev/null; do sleep 5; done
+        curl -fsS --max-time 60 "${auth[@]}" -X POST "${comfy}/free" -H 'Content-Type: application/json' \
+            -d '{"unload_models": true, "free_memory": true}' >/dev/null
+        echo "comfy: models unloaded"
+    }
+
+    # llama.cpp: the router, loading a model of presets.ini on its first request.
+    llm_c="${AI_BOX_LLAMA_CONTAINER:-ai-box-llama}"
+    run_llm() {
+        [[ -n "${AI_BOX_LLAMA_DIR:-}" ]] || return 0
+        running "$llm_c" && return 0
+        local image="${AI_BOX_LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}"
+        "$engine" pull -q "$image" >/dev/null 2>&1 || echo "llm: not updated, starting the image on disk"
+        # shellcheck disable=SC2086  # its args
+        restart=always run "$llm_c" -e LLAMA_CACHE=/models \
+            -v "${AI_BOX_LLAMA_DIR}/models:/models" -v "${AI_BOX_LLAMA_DIR}/presets.ini:/presets.ini:ro" \
+            "$image" ${AI_BOX_LLAMA_ARGS:--ngl 99 -fa on --models-max 1} --models-preset /presets.ini --host 0.0.0.0 --port 8080
+    }
+    start_llm() { run_llm; [[ -z "${AI_BOX_LLAMA_DIR:-}" ]] || answers "$llm_c" "${llm}/models"; }
     free_llm() {  # unload every model the llama.cpp router has loaded or is loading
         local models m
-        models="$(curl -fsS --max-time 10 "${llm}/models" 2>/dev/null |
+        models="$(curl -fsS --max-time 10 "${auth[@]}" "${llm}/models" 2>/dev/null |
             jq -r '.data[] | select(.status.value == "loaded" or .status.value == "loading") | .id')" ||
             { echo "llm: no answer at ${llm}"; return 0; }
         for m in $models; do
             jq -nc --arg m "$m" '{model: $m}' |
-                curl -fsS --max-time 120 -X POST "${llm}/models/unload" -H 'Content-Type: application/json' -d @- >/dev/null
+                curl -fsS --max-time 120 "${auth[@]}" -X POST "${llm}/models/unload" -H 'Content-Type: application/json' -d @- >/dev/null
             echo "llm: unloaded ${m}"
         done
     }
-    free_comfy() {  # its queue empties, then its models are unloaded
-        curl -fsS --max-time 5 "${comfy}/queue" >/dev/null 2>&1 || { echo "comfy: no answer at ${comfy}"; return 0; }
-        until curl -fsS --max-time 5 "${comfy}/queue" | jq -e '(.queue_running + .queue_pending) | length == 0' >/dev/null; do sleep 5; done
-        curl -fsS --max-time 60 -X POST "${comfy}/free" -H 'Content-Type: application/json' \
-            -d '{"unload_models": true, "free_memory": true}' >/dev/null
-        echo "comfy: models unloaded"
-    }
-    # TTS: AI_BOX_TTS_COMMAND in a tmux session, run again if it exits: the swap runs only
-    # when the mode changes, so nothing else would.
+
+    # TTS: a Python package from its source, installed again when its commit changes; its
+    # models download to AI_BOX_HF_CACHE (volumes/huggingface; your ~/.cache/huggingface, to share it).
+    tts_c="${AI_BOX_TTS_CONTAINER:-ai-box-tts}"
     start_tts() {
-        : "${AI_BOX_TTS_COMMAND:?tts: set AI_BOX_TTS_COMMAND in .decree/.env, the command that runs your TTS server}"
-        tmux has-session -t "=${tts}" 2>/dev/null ||
-            tmux new-session -d -s "$tts" "cd ~ && while :; do ${AI_BOX_TTS_COMMAND}; sleep 5; done"
-        # Held once it answers: a first start downloads the model.
-        until [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$tts_url" 2>/dev/null)" != 000 ]]; do
-            tmux has-session -t "=${tts}" 2>/dev/null || { echo "tts: the session ended while loading (tmux attach -t ${tts})" >&2; return 1; }
-            sleep 5
-        done
-        echo "tts: serving"
+        : "${AI_BOX_TTS_DIR:?tts: set AI_BOX_TTS_DIR in .decree/.env, the source of your TTS server}"
+        : "${AI_BOX_TTS_COMMAND:?tts: set AI_BOX_TTS_COMMAND in .decree/.env, the command that runs it}"
+        local hf="${AI_BOX_HF_CACHE:-$(pwd)/volumes/huggingface}"
+        mkdir -p volumes/tts_venv; [[ "$hf" != "$(pwd)"/* ]] || mkdir -p "$hf"
+        run "$tts_c" -e TORCH="$torch" -e TTS_COMMAND="$AI_BOX_TTS_COMMAND" \
+            -v "${AI_BOX_TTS_DIR}:/src:ro" -v "$(pwd)/volumes/tts_venv:/venv" -v "${hf}:/root/.cache/huggingface" \
+            "$(python_image)" bash -c "$venv"'
+            want="$(git -C /src rev-parse HEAD 2>/dev/null || sha256sum < /src/pyproject.toml)"
+            if [ "$want" != "$(cat /venv/.installed 2>/dev/null)" ]; then
+                cp -r /src /tmp/src && /venv/bin/pip install -q /tmp/src && echo "$want" > /venv/.installed || exit 1
+            fi
+            exec /venv/bin/$TTS_COMMAND'
+        answers "$tts_c" "$tts_url"
     }
-    free_tts() {  # its tmux session ends, and its CUDA context a moment after
-        tmux has-session -t "=${tts}" 2>/dev/null || return 0
-        tmux kill-session -t "=${tts}"
-        for _ in $(seq 1 30); do tmux has-session -t "=${tts}" 2>/dev/null || break; sleep 1; done
-        sleep 3
-        echo "tts: stopped"
-    }
-    # Strata: the ai/strata service's image and model pack, in a container of the lease's own
-    # (not compose, whose `up -d` would start it again behind the lease). Its downloads are
+    free_tts() { stop "$tts_c" 30; }
+
+    # Strata: the ai/strata service's image and model pack. Its downloads are
     # volumes/strata_cache, the service's, so a pack is fetched once.
-    engine="$(command -v podman || command -v docker || true)"
     strata="${AI_BOX_STRATA_CONTAINER:-ai-box-strata}"
-    strata_key="$(sed -n 's/^EXIST_FLEET_SECRET=//p' .env.shared 2>/dev/null | head -n 1)"
-    strata_url="http://127.0.0.1:${AI_BOX_STRATA_PORT:-8081}"
-    strata_up() { [[ -n "$engine" ]] && [[ -n "$("$engine" ps -q --filter "name=^${strata}\$" 2>/dev/null)" ]]; }
-    free_strata() {
-        strata_up || return 0
-        "$engine" stop -t 120 "$strata" >/dev/null
-        "$engine" rm -f "$strata" >/dev/null 2>&1 || true
-        echo "strata: stopped"
-    }
+    strata_url="$(here "http://127.0.0.1:${AI_BOX_STRATA_PORT:-8081}")"
     start_strata() {
-        local image gpu
-        [[ -n "$engine" ]] || { echo "strata: no podman or docker here" >&2; return 1; }
+        local image mem mib=""
         [[ -n "${AI_BOX_STRATA_FAMILY:-}" ]] || { echo "strata: set AI_BOX_STRATA_FAMILY (and AI_BOX_STRATA_MODEL) in .decree/.env" >&2; return 1; }
-        if ! strata_up; then
-            image="${AI_BOX_STRATA_IMAGE:-$(sed -n 's/^ *image: *\(ghcr\.io\/niko1221\/strata:[^ ]*-cuda[0-9]*\).*/\1/p' ai/strata/docker-compose.exist.yml | head -n 1)}"
-            # podman: CDI for the card, and its bridge network, as compose uses (a plain rootless
-            # run's pasta resets the IPv6 that localhost and the hostname resolve to first).
-            gpu=(--gpus all); [[ "$engine" == *podman ]] && gpu=(--device nvidia.com/gpu=all --network podman)
-            mkdir -p volumes/strata_cache
-            # Its RAM cap, and the engine told it too, so it plans within it: Strata fills the RAM
-            # it is given with cached experts. 64g serves the full context at full speed on a 24 GB card.
-            mem="${AI_BOX_STRATA_MEMORY:-64g}" mib=""
-            case "$mem" in *g|*G) mib=$(( ${mem%[gG]} * 1024 )) ;; *m|*M) mib="${mem%[mM]}" ;; esac
-            "$engine" rm -f "$strata" >/dev/null 2>&1 || true
-            # Restarted if it crashes: the swap runs only when the mode changes, so nothing else would.
-            # exist.watch=false: it comes and goes with its lease, so its stopping is no alert.
-            "$engine" run -d --restart on-failure --label exist.watch=false --name "$strata" "${gpu[@]}" --security-opt label=disable \
-                --ulimit memlock=-1:-1 --shm-size 2g --memory "$mem" ${mib:+-e STRATA_MEMORY_LIMIT_MIB="$mib"} \
-                -p "${AI_BOX_STRATA_PORT:-8081}:8080" -v "$(pwd)/volumes/strata_cache:/data" \
-                -e FAMILY="$AI_BOX_STRATA_FAMILY" -e MODEL="${AI_BOX_STRATA_MODEL:-}" -e API_KEY="$strata_key" \
-                -e CONTEXT="${AI_BOX_STRATA_CONTEXT:-65536}" "$image" >/dev/null
-            echo "strata: started ${image}"
-        fi
+        image="${AI_BOX_STRATA_IMAGE:-$(sed -n 's/^ *image: *\(ghcr\.io\/niko1221\/strata:[^ ]*-cuda[0-9]*\).*/\1/p' ai/strata/docker-compose.exist.yml | head -n 1)}"
+        mkdir -p volumes/strata_cache
+        # Its RAM cap, and the engine told it too, so it plans within it: Strata fills the RAM
+        # it is given with cached experts. 64g serves the full context at full speed on a 24 GB card.
+        mem="${AI_BOX_STRATA_MEMORY:-64g}"
+        case "$mem" in *g|*G) mib=$(( ${mem%[gG]} * 1024 )) ;; *m|*M) mib="${mem%[mM]}" ;; esac
+        run "$strata" --ulimit memlock=-1:-1 --shm-size 2g --memory "$mem" ${mib:+-e STRATA_MEMORY_LIMIT_MIB="$mib"} \
+            -v "$(pwd)/volumes/strata_cache:/data" \
+            -e FAMILY="$AI_BOX_STRATA_FAMILY" -e MODEL="${AI_BOX_STRATA_MODEL:-}" -e API_KEY="$key" \
+            -e CONTEXT="${AI_BOX_STRATA_CONTEXT:-65536}" "$image"
         # Held once it serves a model: a load takes minutes, a first download much longer.
-        until curl -fsS --max-time 10 -H "Authorization: Bearer ${strata_key}" "${strata_url}/v1/models" 2>/dev/null |
+        until curl -fsS --max-time 10 "${auth[@]}" "${strata_url}/v1/models" 2>/dev/null |
                 jq -e '.data | length > 0' >/dev/null 2>&1; do
-            strata_up || { echo "strata: the container stopped while loading (${engine##*/} logs ${strata})" >&2; return 1; }
+            running "$strata" || { echo "${strata}: stopped while loading (${engine##*/} logs ${strata})" >&2; return 1; }
             sleep 5
         done
         # What it serves, for offers.sh while it is stopped.
-        curl -fsS --max-time 10 -H "Authorization: Bearer ${strata_key}" "${strata_url}/v1/models" \
+        curl -fsS --max-time 10 "${auth[@]}" "${strata_url}/v1/models" \
             > .decree/machines/lease_gpu/state/strata-models.json || true
-        echo "strata: serving"
+        echo "${strata}: serving"
     }
-    # WhisperX: the ai/whisperx service's image, in a container of the lease's own, as Strata's.
-    # Its models download to volumes/whisperx_cache, its tasks to volumes/whisperx_db_data.
+    free_strata() { stop "$strata" 120; }
+
+    # WhisperX: the ai/whisperx service's image. Its models download to volumes/whisperx_cache,
+    # its tasks to volumes/whisperx_db_data.
     whisperx="${AI_BOX_WHISPERX_CONTAINER:-ai-box-whisperx}"
-    whisperx_url="http://127.0.0.1:${AI_BOX_WHISPERX_PORT:-8002}"
-    whisperx_up() { [[ -n "$engine" ]] && [[ -n "$("$engine" ps -q --filter "name=^${whisperx}\$" 2>/dev/null)" ]]; }
-    free_whisperx() {
-        whisperx_up || return 0
-        "$engine" stop -t 60 "$whisperx" >/dev/null
-        "$engine" rm -f "$whisperx" >/dev/null 2>&1 || true
-        echo "whisperx: stopped"
-    }
     start_whisperx() {
-        local image gpu
-        [[ -n "$engine" ]] || { echo "whisperx: no podman or docker here" >&2; return 1; }
-        if ! whisperx_up; then
-            image="${AI_BOX_WHISPERX_IMAGE:-$(sed -n 's/^ *image: *\([^ ]*whisperx[^ ]*\).*/\1/p' ai/whisperx/docker-compose.exist.yml | head -n 1)}"
-            gpu=(--gpus all); [[ "$engine" == *podman ]] && gpu=(--device nvidia.com/gpu=all --network podman)
-            mkdir -p volumes/whisperx_cache volumes/whisperx_db_data
-            "$engine" rm -f "$whisperx" >/dev/null 2>&1 || true
-            # AI_BOX_WHISPERX_HF_TOKEN: transcribe labels speakers, which fails without it (ai/whisperx/.env.exist).
-            "$engine" run -d --restart on-failure --label exist.watch=false --name "$whisperx" "${gpu[@]}" --security-opt label=disable \
-                --memory "${AI_BOX_WHISPERX_MEMORY:-8g}" -p "${AI_BOX_WHISPERX_PORT:-8002}:8000" \
-                -v "$(pwd)/volumes/whisperx_cache:/root/.cache" -v "$(pwd)/volumes/whisperx_db_data:/data/db" \
-                -e WHISPER_MODEL="${AI_BOX_WHISPERX_MODEL:-large-v3}" -e DEVICE=cuda -e COMPUTE_TYPE="${AI_BOX_WHISPERX_COMPUTE_TYPE:-float16}" \
-                -e DEFAULT_LANG=en -e HF_TOKEN="${AI_BOX_WHISPERX_HF_TOKEN:-}" -e DB_URL=sqlite:////data/db/records.db \
-                -e PYANNOTE_METRICS_ENABLED=false -e HF_HUB_DISABLE_TELEMETRY=1 -e ENVIRONMENT=production -e DEV=false \
-                "$image" >/dev/null
-            echo "whisperx: started ${image}"
-        fi
+        local image
+        image="${AI_BOX_WHISPERX_IMAGE:-$(sed -n 's/^ *image: *\([^ ]*whisperx[^ ]*\).*/\1/p' ai/whisperx/docker-compose.exist.yml | head -n 1)}"
+        mkdir -p volumes/whisperx_cache volumes/whisperx_db_data
+        # AI_BOX_WHISPERX_HF_TOKEN: transcribe labels speakers, which fails without it (ai/whisperx/.env.exist).
+        run "$whisperx" --memory "${AI_BOX_WHISPERX_MEMORY:-8g}" \
+            -v "$(pwd)/volumes/whisperx_cache:/root/.cache" -v "$(pwd)/volumes/whisperx_db_data:/data/db" \
+            -e WHISPER_MODEL="${AI_BOX_WHISPERX_MODEL:-large-v3}" -e DEVICE=cuda -e COMPUTE_TYPE="${AI_BOX_WHISPERX_COMPUTE_TYPE:-float16}" \
+            -e DEFAULT_LANG=en -e HF_TOKEN="${AI_BOX_WHISPERX_HF_TOKEN:-}" -e DB_URL=sqlite:////data/db/records.db \
+            -e PYANNOTE_METRICS_ENABLED=false -e HF_HUB_DISABLE_TELEMETRY=1 -e ENVIRONMENT=production -e DEV=false \
+            "$image"
         # Held once it answers: it loads a model per task, so a first pull is the only wait.
-        until curl -fsS --max-time 5 "${whisperx_url}/health" >/dev/null 2>&1; do
-            whisperx_up || { echo "whisperx: the container stopped while starting (${engine##*/} logs ${whisperx})" >&2; return 1; }
-            sleep 5
-        done
-        echo "whisperx: serving"
+        answers "$whisperx" "$(here "http://127.0.0.1:${AI_BOX_WHISPERX_PORT:-8002}")/health"
     }
+    free_whisperx() { stop "$whisperx" 60; }
+
+    # The gate: Caddy, the one container here that publishes a port, one per service this box
+    # runs (<its port> <container> <port inside>), each to that container by name. Made again
+    # when what it routes or the secret changes; a container of an earlier version that
+    # published its own port is removed first, and made again behind it by its start.
+    gate_c=ai-box-gate
+    routes() {
+        [[ -z "${AI_BOX_COMFYUI_DIR:-}" ]] || echo "$(port_of "$comfy") ${comfy_c} 8188"
+        [[ -z "${AI_BOX_LLAMA_DIR:-}" ]] || echo "$(port_of "$llm") ${llm_c} 8080"
+        [[ -z "${AI_BOX_TTS_DIR:-}" ]] || echo "$(port_of "$tts_url") ${tts_c} $(port_of "$tts_url")"
+        [[ -z "${AI_BOX_STRATA_FAMILY:-}" ]] || echo "${AI_BOX_STRATA_PORT:-8081} ${strata} 8080"
+        echo "${AI_BOX_WHISPERX_PORT:-8002} ${whisperx} 8000"
+    }
+    run_gate() {
+        [[ -n "$engine" ]] || { echo "${gate_c}: no podman or docker here" >&2; return 1; }
+        [[ ${#key} -ge 32 ]] || { echo "${gate_c}: no EXIST_FLEET_SECRET in .env.shared: nothing is served without it" >&2; return 1; }
+        local cf ports=() port c inner sum image live=""
+        # One of an earlier version that published its own port: a leased one is removed (its
+        # start makes it again, behind the gate); a long-running one only by `containers.sh up`
+        # (GATE_TAKEOVER), never by a swap: until then it is left as it is, and not routed.
+        while read -r port c inner; do
+            if [[ -n "$("$engine" port "$c" 2>/dev/null)" ]]; then
+                case " ${comfy_c} ${llm_c} " in
+                    *" ${c} "*) if [[ -z "${GATE_TAKEOVER:-}" ]]; then
+                                    echo "${c}: publishes its own port, so it is not behind ${gate_c} (containers.sh up puts it there)" >&2
+                                    continue
+                                fi ;;
+                esac
+                "$engine" rm -f "$c" >/dev/null; echo "${c}: removed, to start again behind ${gate_c}"
+            fi
+            live+="${port} ${c} ${inner}"$'\n'
+        done < <(routes)
+        cf=$'{\n\tadmin off\n\tauto_https off\n\tpersist_config off\n}'
+        while read -r port c inner; do
+            [[ -n "$port" ]] || continue
+            ports+=(-p "${port}:${port}")
+            cf+=$'\n'":${port} {"$'\n\t'"@key header Authorization \"Bearer {\$KEY}\""
+            cf+=$'\n\t'"handle @key {"$'\n\t\t'"reverse_proxy ${c}:${inner}"$'\n\t'"}"
+            cf+=$'\n\t'"handle {"$'\n\t\t'"basic_auth {"$'\n\t\t\t'"fleet {\$HASH}"$'\n\t\t'"}"
+            cf+=$'\n\t\t'"reverse_proxy ${c}:${inner}"$'\n\t'"}"$'\n'"}"
+        done <<<"$live"
+        sum="$(printf '%s\n%s\n' "$cf" "$key" | sha256sum | cut -c1-16)"
+        running "$gate_c" && [[ "$("$engine" inspect -f '{{index .Config.Labels "exist.gate"}}' "$gate_c" 2>/dev/null)" == "$sum" ]] && return 0
+        "$engine" network inspect "$net" >/dev/null 2>&1 || "$engine" network create "$net" >/dev/null
+        "$engine" rm -f "$gate_c" >/dev/null 2>&1 || true
+        image="docker.io/library/$(sed -n 's/^ *image: *\(caddy:[^ ]*\).*/\1/p' hosting/caddy/docker-compose.exist.yml | head -n 1)"
+        "$engine" run -d --restart always --init --name "$gate_c" --network "$net" --memory 128m \
+            --label exist.gate="$sum" --label exist.watch=false "${ports[@]}" -e KEY="$key" -e CADDYFILE="$cf" \
+            "$image" sh -c 'HASH="$(caddy hash-password --plaintext "$KEY")" && export HASH &&
+                printf "%s\n" "$CADDYFILE" > /etc/caddy/Caddyfile && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile' >/dev/null
+        echo "${gate_c}: started (ports $(cut -d' ' -f1 <<<"$live" | xargs))"
+    }
+
+    if [[ "${BASH_SOURCE[0]}" == "$0" && "${1:-}" == up ]]; then GATE_TAKEOVER=1 run_gate; run_comfy; run_llm; fi
+  swap/gpu.sh: |
+    #!/usr/bin/env bash
+    # gpu.sh <from> <to>: free the card for <to> by freeing every other GPU user, then start
+    # <to> (containers.sh): the lease is granted once it answers.
+    set -euo pipefail
+    to="$2"
+    # shellcheck source=/dev/null
+    . "$(dirname "$0")/../containers.sh"
+    run_gate
     [[ "$to" == llm ]] || free_llm
     [[ "$to" == comfy ]] || free_comfy
     [[ "$to" == tts ]] || free_tts
     [[ "$to" == strata ]] || free_strata
     [[ "$to" == whisperx ]] || free_whisperx
-    [[ "$to" != strata ]] || start_strata
-    [[ "$to" != tts ]] || start_tts
-    [[ "$to" != whisperx ]] || start_whisperx
+    case "$to" in
+        llm) start_llm ;; comfy) start_comfy ;; tts) start_tts ;;
+        strata) start_strata ;; whisperx) start_whisperx ;;
+    esac
     echo "lease_gpu: the GPU is free for ${to}"
   offers.sh: |
     #!/usr/bin/env bash
@@ -291,7 +420,9 @@ scripts:
     }
     # llama.cpp's router lists every model it can load, with the --ctx-size each starts with.
     llm_models() {
-        curl -fsS --max-time 5 "${llm}/v1/models" 2>/dev/null | jq -c '[.data[] | {id,
+        local u="$llm"; [[ -z "${EXIST_HOST_ADDRESS:-}" ]] || u="$(sed -E "s#//(localhost|127\.0\.0\.1)#//${EXIST_HOST_ADDRESS}#" <<<"$llm")"
+        printf 'Authorization: Bearer %s\n' "$(sed -n 's/^EXIST_FLEET_SECRET=//p' .env.shared 2>/dev/null | head -n 1)" |
+            curl -fsS --max-time 5 -H @- "${u}/v1/models" 2>/dev/null | jq -c '[.data[] | {id,
             context: ((.status.args // []) as $a | ($a | index("--ctx-size")) as $i
                 | if $i then ($a[$i + 1] | tonumber) else null end)}]' 2>/dev/null || echo '[]'
     }
@@ -345,7 +476,6 @@ scripts:
     command   flock
     command   jq
     command   curl
-    command   tmux
 x-exist-endpoints:
   # Ask for the card, from another host: the answer's id is the lease. Ten minutes, renewed
   # by its holder while it works, so a holder that dies frees the card soon after.
@@ -382,9 +512,10 @@ x-exist-endpoints:
 
 The card on a separate AI box, as decree's `decree_lease` with one resource, `gpu`, in mode
 `llm`, `comfy`, `tts`, `strata`, `whisperx` or `free` (none of them). A lease in one mode stops the others first: the llama.cpp
-router unloads its models, ComfyUI finishes its queue and unloads, the TTS session ends,
-Strata's and WhisperX's containers stop. A `tts`, `strata` or `whisperx` lease starts its server
-and is granted once it answers. It runs in the host daemon, so it reaches the services on `localhost` directly.
+router unloads its models, ComfyUI finishes its queue and unloads, the TTS, Strata and WhisperX
+containers stop. A `tts`, `strata` or `whisperx` lease starts its server
+and is granted once it answers. It runs in `automation-host`, which reaches the services
+`localhost` names here at `host.docker.internal`, and the host's container engine through its socket.
 
 With a decree-go in front of the host's `.decree`, another host asks over HTTP:
 `POST /gpu/<mode>/<client>` (the answer's `id` is the lease), `GET /gpu/lease/<id>` until its
@@ -399,7 +530,13 @@ Ask on the host with
 and give it back with `decree reply <lease id> release`. Only work that asks takes part: a
 model call or a ComfyUI prompt that does not ask uses the card anyway.
 
-Linux only (decree_lease needs `flock`). Set `AI_BOX_LLAMA_URL`, `AI_BOX_COMFYUI_URL` and
-`AI_BOX_TTS_URL` in `.decree/.env` when they are not on `localhost:8080`, `:8188` and `:8000`,
-and `AI_BOX_TTS_COMMAND` to the command that runs the TTS server. WhisperX serves on
-`AI_BOX_WHISPERX_PORT` (8002), and needs `AI_BOX_WHISPERX_HF_TOKEN` for `transcribe`, which labels speakers.
+Linux only (decree_lease needs `flock`). Every service runs in a container of the plugin's own
+(`scripts/containers.sh`, which says what each reads from `.decree/.env`): ComfyUI
+(`AI_BOX_COMFYUI_DIR`, its checkout, updated on each start) and llama.cpp (`AI_BOX_LLAMA_DIR`)
+run all the time and are freed by unloading their models: create them once with
+`docker exec automation-host bash .decree/machines/lease_gpu/scripts/containers.sh up`, and they
+restart always, so the container engine brings them back at boot; TTS (`AI_BOX_TTS_DIR`,
+`AI_BOX_TTS_COMMAND`; models in `AI_BOX_HF_CACHE`), Strata and WhisperX run only for their lease. Addresses are
+`AI_BOX_LLAMA_URL`, `AI_BOX_COMFYUI_URL` and `AI_BOX_TTS_URL` (`localhost:8080`, `:8188`, `:8000`)
+and `AI_BOX_WHISPERX_PORT` (8002); WhisperX needs `AI_BOX_WHISPERX_HF_TOKEN` for `transcribe`,
+which labels speakers.

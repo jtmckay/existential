@@ -22,8 +22,10 @@ so the card is taken in turns.
   - GPU containers under rootless podman with CDI;
   - llama.cpp's router-mode command and presets, including why the V-cache type sits per
     model in the preset rather than on the command line;
-  - ComfyUI, Strata and TTS, each a lease like the others, started at boot by `boot_services`
-    (`.decree/boot.sh`, one `tmx` line per process);
+  - every GPU service a container `lease_gpu` runs from `automation-host` through the engine's
+    socket: ComfyUI and llama.cpp long-running (restart always, so the engine brings them back
+    at boot; ComfyUI pulls its checkout as it starts), TTS, Strata and WhisperX per lease; none
+    publishes a port: `ai-box-gate` (Caddy) does, letting through only the fleet secret;
   - checking it works, GLiNER on CPU, and which stack keys to set (`AI_BOX_*` in the box's
     `.decree/.env`; the stack reaches models through the controller's offers, `04-models.md`).
 - The guide links from the hosting docs, Configuration's model endpoints, and Controller and
