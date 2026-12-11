@@ -1,0 +1,47 @@
+# A separate AI box (lease_gpu, site/docs/hosting/ai-box.md). Its GPU services are containers
+# lease_gpu runs itself, on the ai-box network: they come and go with the card's leases, and
+# compose's `up -d` would start one behind a lease. This is the one that stays up: the gate,
+# Caddy, the only container there that publishes a port, one per GPU service, letting a
+# request through only with the fleet secret (the Bearer header, or user `fleet` and the
+# secret as the password in a browser). A route to a service not running answers 502.
+# A port taken by something else on the box: change it here, in the rendered docker-compose.yml.
+services:
+  ai-box-gate:
+    container_name: ai-box-gate
+    image: caddy:2.11.9
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    restart: unless-stopped
+    init: true
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    networks:
+      - ai-box
+      - exist
+    ports:
+      - "8188:8188"   # ComfyUI
+      - "8080:8080"   # llama.cpp
+      - "8000:8000"   # TTS
+      - "8090:8090"   # GLiNER
+      - "8081:8081"   # Strata
+      - "8002:8002"   # WhisperX
+    environment:
+      - KEY=${EXIST_FLEET_SECRET:-}
+      # It keeps nothing (admin, autosave and HTTPS off); Caddy still wants somewhere to write.
+      - XDG_DATA_HOME=/tmp
+      - XDG_CONFIG_HOME=/tmp
+    volumes:
+      - ./ai-box-gate.Caddyfile:/etc/caddy/Caddyfile:ro
+    # Without the secret nothing is served: a blank one would let "Bearer " through.
+    entrypoint:
+      - sh
+      - -c
+      - '[ "$${#KEY}" -ge 32 ] || { echo "ai-box-gate: no EXIST_FLEET_SECRET in .env.shared: nothing is served without it" >&2; exit 1; }; HASH="$$(caddy hash-password --plaintext "$$KEY")" && export HASH && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile'
+
+# Made by exist.initial.sh, before compose: lease_gpu's containers join it too, and an
+# external network that is missing would fail the whole `up`.
+networks:
+  ai-box:
+    name: ai-box
+    external: true

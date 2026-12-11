@@ -138,10 +138,10 @@ scripts:
     # Every path here is the host's: automation-host, which runs this, has the checkout at the
     # same path, and the engine it hands them to is the host's.
     #
-    # None of them publishes a port: each is on the ai-box network, behind ai-box-gate (Caddy),
-    # which publishes each one's port and lets through only the fleet secret: `Authorization:
-    # Bearer <EXIST_FLEET_SECRET>`, or, from a browser, user `fleet` and that secret as the
-    # password. None of these servers checks a key of its own (but Strata, with the same one).
+    # None of them publishes a port: each is on the ai-box network, behind ai-box-gate, the
+    # ai/ai-box compose service (Caddy), which publishes each one's port and lets through only
+    # the fleet secret, and routes to each by the container name here. None of these servers
+    # checks a key of its own (but Strata, with the same one).
     set -euo pipefail
     # localhost is this host; from automation-host it is EXIST_HOST_ADDRESS (host.docker.internal).
     here() { local h="${EXIST_HOST_ADDRESS:-}"; [[ -z "$h" ]] && echo "$1" || sed -E "s#//(localhost|127\.0\.0\.1)([:/]|\$)#//${h}\2#" <<<"$1"; }
@@ -149,14 +149,13 @@ scripts:
     comfy="$(here "${AI_BOX_COMFYUI_URL:-http://localhost:8188}")"
     tts_url="$(here "${AI_BOX_TTS_URL:-http://localhost:8000}")"
     engine="$(command -v podman || command -v docker || true)"
-    # The card (podman: CDI), and the gate's network, a bridge (a plain rootless run's pasta
-    # resets the IPv6 that localhost and the hostname resolve to first).
+    # The card (podman: CDI), and the gate's network, a bridge that ai/ai-box makes (a plain
+    # rootless run's pasta resets the IPv6 that localhost and the hostname resolve to first).
     net=ai-box
     gpu=(--gpus all --network "$net"); [[ "$engine" == *podman ]] && gpu=(--device nvidia.com/gpu=all --network "$net")
     # The fleet secret: what the gate asks of every caller, these scripts included.
     key="$(sed -n 's/^EXIST_FLEET_SECRET=//p' .env.shared 2>/dev/null | head -n 1)"
     auth=(-H "Authorization: Bearer ${key}")
-    port_of() { local p="${1##*:}"; echo "${p%%/*}"; }  # <url>
     running() { [[ -n "$engine" ]] && [[ -n "$("$engine" ps -q --filter "name=^${1}\$" 2>/dev/null)" ]]; }
     stop() {  # <container> [<seconds>]
         running "$1" || return 0
@@ -171,6 +170,8 @@ scripts:
         local name="$1"; shift
         [[ -n "$engine" ]] || { echo "${name}: no podman or docker here" >&2; return 1; }
         running "$name" && return 0
+        "$engine" network inspect "$net" >/dev/null 2>&1 ||
+            { echo "${name}: no ${net} network: turn on ai/ai-box (its gate serves this box), ./existential.sh, docker compose up -d" >&2; return 1; }
         "$engine" rm -f "$name" >/dev/null 2>&1 || true
         "$engine" run -d --init --restart "${restart:-on-failure}" --label exist.watch=false --name "$name" "${gpu[@]}" \
             --security-opt label=disable "$@" >/dev/null
@@ -205,7 +206,7 @@ scripts:
 
     # ComfyUI: ai/comfyui's image; /root is the whole install (code, models, custom_nodes,
     # input/, output/, user/), volumes/comfyui_data.
-    comfy_c="${AI_BOX_COMFYUI_CONTAINER:-ai-box-comfyui}"
+    comfy_c=ai-box-comfyui
     run_comfy() {
         ours comfy || return 0
         running "$comfy_c" && return 0
@@ -226,7 +227,7 @@ scripts:
 
     # llama.cpp: ai/llama's image, the router, loading a model of ai/llama/presets.ini (made
     # from presets.exist.ini when missing) on its first request; GGUFs in volumes/llama_models_cache.
-    llm_c="${AI_BOX_LLAMA_CONTAINER:-ai-box-llama}"
+    llm_c=ai-box-llama
     run_llm() {
         ours llm || return 0
         running "$llm_c" && return 0
@@ -254,7 +255,7 @@ scripts:
     # TTS: ai/qwen3-tts's image (built there: Qwen3-TTS at a pinned commit), serving on 8000;
     # AI_BOX_TTS_COMMAND, when set, replaces its command (keep --port 8000). Models in
     # volumes/qwen3_tts_cache.
-    tts_c="${AI_BOX_TTS_CONTAINER:-ai-box-tts}"
+    tts_c=ai-box-tts
     start_tts() {
         local image; image="$(ai_image qwen3-tts)" || return 1
         mkdir -p volumes/qwen3_tts_cache
@@ -265,8 +266,8 @@ scripts:
     free_tts() { stop "$tts_c" 30; }
 
     # GLiNER: ai/gliner's image, a CPU classifier (decree's typed router), so never leased: it
-    # runs all the time, behind the gate on AI_BOX_GLINER_PORT (8090). Model in volumes/gliner_cache.
-    gliner_c="${AI_BOX_GLINER_CONTAINER:-ai-box-gliner}"
+    # runs all the time, behind the gate on :8090. Model in volumes/gliner_cache.
+    gliner_c=ai-box-gliner
     run_gliner() {
         ours gliner || return 0
         running "$gliner_c" && return 0
@@ -278,7 +279,7 @@ scripts:
 
     # Strata: the ai/strata service's image and model pack. Its downloads are
     # volumes/strata_cache, the service's, so a pack is fetched once.
-    strata="${AI_BOX_STRATA_CONTAINER:-ai-box-strata}"
+    strata=ai-box-strata
     strata_url="$(here "http://127.0.0.1:${AI_BOX_STRATA_PORT:-8081}")"
     start_strata() {
         local image mem mib=""
@@ -308,7 +309,7 @@ scripts:
 
     # WhisperX: the ai/whisperx service's image. Its models download to volumes/whisperx_cache,
     # its tasks to volumes/whisperx_db_data.
-    whisperx="${AI_BOX_WHISPERX_CONTAINER:-ai-box-whisperx}"
+    whisperx=ai-box-whisperx
     start_whisperx() {
         local image
         image="${AI_BOX_WHISPERX_IMAGE:-$(sed -n 's/^ *image: *\([^ ]*whisperx[^ ]*\).*/\1/p' ai/whisperx/docker-compose.exist.yml | head -n 1)}"
@@ -325,60 +326,7 @@ scripts:
     }
     free_whisperx() { stop "$whisperx" 60; }
 
-    # The gate: Caddy, the one container here that publishes a port, one per service this box
-    # runs (<its port> <container> <port inside>), each to that container by name. Made again
-    # when what it routes or the secret changes; a container of an earlier version that
-    # published its own port is removed first, and made again behind it by its start.
-    gate_c=ai-box-gate
-    routes() {
-        ! ours comfy || echo "$(port_of "$comfy") ${comfy_c} 8188"
-        ! ours llm || echo "$(port_of "$llm") ${llm_c} 8080"
-        ! ours tts || echo "$(port_of "$tts_url") ${tts_c} 8000"
-        ! ours gliner || echo "${AI_BOX_GLINER_PORT:-8090} ${gliner_c} 8090"
-        [[ -z "${AI_BOX_STRATA_FAMILY:-}" ]] || echo "${AI_BOX_STRATA_PORT:-8081} ${strata} 8080"
-        echo "${AI_BOX_WHISPERX_PORT:-8002} ${whisperx} 8000"
-    }
-    run_gate() {
-        [[ -n "$engine" ]] || { echo "${gate_c}: no podman or docker here" >&2; return 1; }
-        [[ ${#key} -ge 32 ]] || { echo "${gate_c}: no EXIST_FLEET_SECRET in .env.shared: nothing is served without it" >&2; return 1; }
-        local cf ports=() port c inner sum image live=""
-        # One of an earlier version that published its own port: a leased one is removed (its
-        # start makes it again, behind the gate); a long-running one only by `containers.sh up`
-        # (GATE_TAKEOVER), never by a swap: until then it is left as it is, and not routed.
-        while read -r port c inner; do
-            if [[ -n "$("$engine" port "$c" 2>/dev/null)" ]]; then
-                case " ${comfy_c} ${llm_c} ${gliner_c} " in
-                    *" ${c} "*) if [[ -z "${GATE_TAKEOVER:-}" ]]; then
-                                    echo "${c}: publishes its own port, so it is not behind ${gate_c} (containers.sh up puts it there)" >&2
-                                    continue
-                                fi ;;
-                esac
-                "$engine" rm -f "$c" >/dev/null; echo "${c}: removed, to start again behind ${gate_c}"
-            fi
-            live+="${port} ${c} ${inner}"$'\n'
-        done < <(routes)
-        cf=$'{\n\tadmin off\n\tauto_https off\n\tpersist_config off\n}'
-        while read -r port c inner; do
-            [[ -n "$port" ]] || continue
-            ports+=(-p "${port}:${port}")
-            cf+=$'\n'":${port} {"$'\n\t'"@key header Authorization \"Bearer {\$KEY}\""
-            cf+=$'\n\t'"handle @key {"$'\n\t\t'"reverse_proxy ${c}:${inner}"$'\n\t'"}"
-            cf+=$'\n\t'"handle {"$'\n\t\t'"basic_auth {"$'\n\t\t\t'"fleet {\$HASH}"$'\n\t\t'"}"
-            cf+=$'\n\t\t'"reverse_proxy ${c}:${inner}"$'\n\t'"}"$'\n'"}"
-        done <<<"$live"
-        sum="$(printf '%s\n%s\n' "$cf" "$key" | sha256sum | cut -c1-16)"
-        running "$gate_c" && [[ "$("$engine" inspect -f '{{index .Config.Labels "exist.gate"}}' "$gate_c" 2>/dev/null)" == "$sum" ]] && return 0
-        "$engine" network inspect "$net" >/dev/null 2>&1 || "$engine" network create "$net" >/dev/null
-        "$engine" rm -f "$gate_c" >/dev/null 2>&1 || true
-        image="docker.io/library/$(sed -n 's/^ *image: *\(caddy:[^ ]*\).*/\1/p' hosting/caddy/docker-compose.exist.yml | head -n 1)"
-        "$engine" run -d --restart always --init --name "$gate_c" --network "$net" --memory 128m \
-            --label exist.gate="$sum" --label exist.watch=false "${ports[@]}" -e KEY="$key" -e CADDYFILE="$cf" \
-            "$image" sh -c 'HASH="$(caddy hash-password --plaintext "$KEY")" && export HASH &&
-                printf "%s\n" "$CADDYFILE" > /etc/caddy/Caddyfile && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile' >/dev/null
-        echo "${gate_c}: started (ports $(cut -d' ' -f1 <<<"$live" | xargs))"
-    }
-
-    if [[ "${BASH_SOURCE[0]}" == "$0" && "${1:-}" == up ]]; then GATE_TAKEOVER=1 run_gate; run_comfy; run_llm; run_gliner; fi
+    if [[ "${BASH_SOURCE[0]}" == "$0" && "${1:-}" == up ]]; then run_comfy; run_llm; run_gliner; fi
   swap/gpu.sh: |
     #!/usr/bin/env bash
     # gpu.sh <from> <to>: free the card for <to> by freeing every other GPU user, then start
@@ -387,7 +335,6 @@ scripts:
     to="$2"
     # shellcheck source=/dev/null
     . "$(dirname "$0")/../containers.sh"
-    run_gate
     [[ "$to" == llm ]] || free_llm
     [[ "$to" == comfy ]] || free_comfy
     [[ "$to" == tts ]] || free_tts
@@ -536,6 +483,10 @@ Ask on the host with
 and give it back with `decree reply <lease id> release`. Only work that asks takes part: a
 model call or a ComfyUI prompt that does not ask uses the card anyway.
 
+None of them publishes a port: **turn on `ai/ai-box` on the box** (`EXIST_IS_AI_AI_BOX=true`),
+whose compose service `ai-box-gate` publishes each one's port (8188, 8080, 8000, 8090, 8081,
+8002) behind the fleet secret, and whose `exist.initial.sh` makes the `ai-box` network they share.
+
 Linux only (decree_lease needs `flock`). Every service runs in a container of the plugin's own
 (`scripts/containers.sh`, which says what each reads from `.decree/.env`), from its `ai/<name>`
 folder's image, its data in `volumes/`: nothing outside the checkout. ComfyUI (`ai/comfyui`),
@@ -546,5 +497,6 @@ restart always, so the container engine brings them back at boot; TTS (`ai/qwen3
 `AI_BOX_TTS_COMMAND` optional), Strata and WhisperX run only for their lease. `AI_BOX_SERVICES`
 (default `llm,comfy,tts`) says which this box runs: add `gliner`, `strata`, `whisperx`. Addresses are
 `AI_BOX_LLAMA_URL`, `AI_BOX_COMFYUI_URL` and `AI_BOX_TTS_URL` (`localhost:8080`, `:8188`, `:8000`)
-and `AI_BOX_WHISPERX_PORT` (8002); WhisperX needs `AI_BOX_WHISPERX_HF_TOKEN` for `transcribe`,
+and `AI_BOX_WHISPERX_PORT` (8002), the gate's ports (a port changed in `ai/ai-box`'s rendered
+`docker-compose.yml` is changed here too); WhisperX needs `AI_BOX_WHISPERX_HF_TOKEN` for `transcribe`,
 which labels speakers.

@@ -211,6 +211,7 @@ image_exists() {
 declare -a CHECKS=(
     "actual-budget	services/actual-budget/docker-compose.exist.yml	actualbudget/actual-server	github	actualbudget/actual	bare"
     "caddy	hosting/caddy/docker-compose.exist.yml	caddy	hub_clean	library/caddy	bare"
+    "ai-box-gate	ai/ai-box/docker-compose.exist.yml	caddy	hub_clean	library/caddy	bare"
     "chatterbox	ai/chatterbox/docker-compose.exist.yml	ghcr.io/devnen/chatterbox-tts-server	github	devnen/chatterbox-tts-server	v"
     # Three rows, one per GPU vendor: the body pins the nvidia tag and the
     # x-exist-gpu overlays pin the amd and cpu ones, and all three must move

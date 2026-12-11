@@ -1,0 +1,44 @@
+# ai-box-gate: each GPU service lease_gpu runs, by its container's name on the ai-box network,
+# behind the fleet secret: KEY (EXIST_FLEET_SECRET), HASH its bcrypt for the browser's login.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+(gate) {
+	@key header Authorization "Bearer {$KEY}"
+	handle @key {
+		reverse_proxy {args[0]}
+	}
+	handle {
+		basic_auth {
+			fleet {$HASH}
+		}
+		reverse_proxy {args[0]}
+	}
+}
+
+:8188 {
+	import gate ai-box-comfyui:8188
+}
+
+:8080 {
+	import gate ai-box-llama:8080
+}
+
+:8000 {
+	import gate ai-box-tts:8000
+}
+
+:8090 {
+	import gate ai-box-gliner:8090
+}
+
+:8081 {
+	import gate ai-box-strata:8080
+}
+
+:8002 {
+	import gate ai-box-whisperx:8000
+}

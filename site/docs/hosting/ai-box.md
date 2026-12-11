@@ -1,4 +1,5 @@
 ---
+service: ai/ai-box
 sidebar_position: 13
 ---
 
@@ -9,8 +10,8 @@ can run on another box, `<ai-box>` below, and the stack reaches them over a URL.
 through one real setup: a single 24 GB card, rootless podman with NVIDIA CDI, llama.cpp in
 router mode, ComfyUI, Qwen3-TTS, and a GLiNER classifier on CPU.
 
-Nothing on `<ai-box>` is part of the stack. It runs no existential compose file, and the stack
-only ever sees the addresses below. Which keys exist and how they fall back is in
+On `<ai-box>` the stack runs only what serves the card: `automation-host` (the lease) and
+`ai-box-gate` (`ai/ai-box`, below); the rest of the stack only ever sees the addresses below. Which keys exist and how they fall back is in
 [Configuration → Endpoints](../configuration.md#endpoints--where-model-calls-go).
 
 ## One card, taken in turns
@@ -48,10 +49,19 @@ its keys; `AI_BOX_LLAMA_URL`, `AI_BOX_COMFYUI_URL` and `AI_BOX_TTS_URL` set the 
 reaches the box's engine through its socket and its `localhost` at `host.docker.internal`.
 
 None of these servers asks for a key, so none publishes a port: they share the `ai-box`
-network behind **`ai-box-gate`**, a Caddy container that publishes each one's port and lets a
-request through only with the fleet secret, `Authorization: Bearer <EXIST_FLEET_SECRET>`. The
-stack's own calls send it. In a browser (ComfyUI's page), sign in as `fleet` with the secret as
-the password. The gate is made again when what it serves or the secret changes.
+network behind **`ai-box-gate`**, the `ai/ai-box` service, a Caddy container that publishes
+each one's port (8188, 8080, 8000, 8090, 8081, 8002) and lets a request through only with the
+fleet secret, `Authorization: Bearer <EXIST_FLEET_SECRET>`. The stack's own calls send it. In a
+browser (ComfyUI's page), sign in as `fleet` with the secret as the password. Turn it on on the
+box, with the network it shares with the lease's containers:
+
+```bash
+./existential.sh service on ai-box   # EXIST_IS_AI_AI_BOX=true
+docker compose up -d ai-box-gate
+```
+
+A port something else on the box already uses: change it in `ai/ai-box/docker-compose.yml`
+(rendered) and in the address key below that names it.
 
 ### From another host
 
@@ -281,7 +291,7 @@ A run that failed is in `decree status`, its log under `.decree/runs/<id>/`.
 The [GLiNER](../ai/gliner.md) classifier runs on the CPU, so it uses no VRAM and can stay up
 next to everything else. A decree machine can use it as a typed router, a classifier that picks
 one of the labels it is given. Add `gliner` to `AI_BOX_SERVICES` and `containers.sh up` runs it
-as `ai-box-gliner`, behind the gate on `:8090` (`AI_BOX_GLINER_PORT`), its model in
+as `ai-box-gliner`, behind the gate on `:8090`, its model in
 `volumes/gliner_cache`. Like TTS, it has no stack key.
 
 ## Summary of stack keys
