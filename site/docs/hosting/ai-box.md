@@ -20,9 +20,9 @@ is there: llama.cpp does not unload for ComfyUI, ComfyUI does not free memory fo
 service that cannot get its VRAM fails on its first request. `lease_gpu` makes the switch
 for you. Turn it on in the box's own checkout (`./existential.sh plugin on lease_gpu`), and its host
 daemon gets `lease_gpu`, decree's `decree_lease` with one resource, `gpu`, in mode `llm`,
-`comfy`, `tts`, `strata` or `free` (none of them: the card is yours). A lease in one mode frees
+`comfy`, `tts`, `strata`, `whisperx` or `free` (none of them: the card is yours). A lease in one mode frees
 the card first: the llama.cpp router unloads its models, ComfyUI finishes its queue and
-unloads, TTS and Strata stop. A `tts` or `strata` lease then starts its server. Up to four
+unloads, TTS, Strata and WhisperX stop. A `tts`, `strata` or `whisperx` lease then starts its server. Up to four
 leases share it in one mode; another mode waits for them, and after 30 minutes in one mode a
 lease for another is next. A busy card is a wait, never an error: a lease waits its turn
 however long it takes, and switching away from ComfyUI waits (up to 12 hours) for its queue,
@@ -49,7 +49,7 @@ lease is served over HTTP too, each call with the bearer secret:
 
 | Call | What it does |
 |---|---|
-| `POST /gpu/<mode>/<client>` | Ask for the card in mode `llm`, `comfy`, `tts` or `strata`; the answer's `id` is the lease |
+| `POST /gpu/<mode>/<client>` | Ask for the card in mode `llm`, `comfy`, `tts`, `strata` or `whisperx`; the answer's `id` is the lease |
 | `POST /gpu/hold/<mode>/<duration>` | A person's hold, as holder `manual`: `30m`, `1h`, `2h` or `4h` in any mode, `free` too, unless released. The controller's [GPUs page](../ai/model-gateway.md#the-gpus-page) is its button |
 | `GET /gpu/lease/<id>` | The lease's status: its `state` is `granted` or `held` once it holds the card |
 | `POST /gpu/lease/<id>/release` | Give it back (`/renew`: keep it for its duration again) |
@@ -189,6 +189,16 @@ it. A lease that starts Strata is granted once it serves a model, which takes mi
 new pack first (`ai/strata`'s own `docker compose up -d strata` on the box, then stop it) so a
 download never runs inside a lease. A host whose model calls should go to Strata sets its
 `EXIST_MODEL_CHAT` to the id Strata serves (`./existential.sh run peers strata --json` lists it).
+
+## WhisperX, for transcription
+
+With `whisperx` in `AI_BOX_SERVICES`, the box transcribes for every host: a `whisperx` lease stops
+everything else and starts the `ai/whisperx` service's image in a container of the lease's own
+(`ai-box-whisperx`, on `AI_BOX_WHISPERX_PORT`, default 8002), so leave the `whisperx` service off
+on the box. Any other mode stops it. Its models download to `volumes/whisperx_cache` on the first
+task. [`transcribe`](../flows/voice-and-photos.md) on any host leases it, uploads the recording, and deletes
+the task on the box once it has the transcript. `transcribe` labels speakers, so the box needs
+`AI_BOX_WHISPERX_HF_TOKEN` (the token `ai/whisperx` documents): without it every task fails.
 
 ## TTS, a lease like the others
 

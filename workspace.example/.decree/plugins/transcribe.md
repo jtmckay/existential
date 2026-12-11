@@ -1,6 +1,8 @@
 ---
 name: transcribe
 x-exist-project: automation
+needs:
+  - fleet
 # A recording you add anywhere in the workspace but ai/ (what automations write).
 x-exist-handlers:
   - match: "**/*.[Mm][Pp]3"
@@ -33,6 +35,18 @@ scripts:
     path="${DECREE_DATA_PATH:?run by the file handler, with a path}"
     case "$path" in ai/*) echo "transcribe: $path is the stack's own; skipped"; exit 0 ;; esac
     [ -f "$path" ] || { echo "transcribe: $path is gone"; exit 0; }
+
+    # The host that offers whisperx, under its lease: the recording is uploaded to it, and the
+    # task it leaves there is deleted once read (whisperx-transcribe.ts). No fleet: this host's own.
+    # shellcheck source=/dev/null
+    source .decree/lib/fleet.sh
+    rc=0; fleet_use whisperx || rc=$?
+    case "$rc" in
+      0) export WHISPERX_URL="$FLEET_URL" WHISPERX_DEVICE=cuda ;;
+      3) ;;
+      *) echo "transcribe: no host that offers whisperx would lease it" >&2; exit 1 ;;
+    esac
+    trap 'fleet_done whisperx' EXIT
 
     text="$(FILE_PATH="$path" .decree/lib/node_modules/.bin/tsx .decree/lib/whisperx-transcribe.ts)"
     out="ai/text/${path}.txt"
@@ -80,12 +94,9 @@ x-exist-lib:
     // is a query param with a hardcoded default (device=cuda, compute_type=float16),
     // so not sending them means a GPU-less host fails every task with "CUDA driver
     // version is insufficient for CUDA runtime version" while /health still says ok.
-    // Mirrors resolveGpuVendor in src/generate-compose.ts: the vendor is authoritative,
-    // a blank vendor falls back to what VRAM implied, and both blank means the question
-    // was never asked (fresh clone / CI / e2e) — which is CPU.
+    // As in src/generate-compose.ts: only nvidia is cuda; a blank vendor (never asked) is CPU.
     const vendor = (env.EXIST_GPU_VENDOR ?? "").trim().toLowerCase();
-    const vram = (env.EXIST_VRAM_GB ?? "").trim();
-    const isNvidia = vendor ? vendor === "nvidia" : vram !== "" && vram !== "0";
+    const isNvidia = vendor === "nvidia";
     // CTranslate2 has CUDA and CPU backends and no ROCm one, so amd is CPU here too —
     // the same reason ai/whisperx/docker-compose.exist.yml's x-exist-gpu.amd sets DEVICE=cpu.
     const device = env.WHISPERX_DEVICE || (isNvidia ? "cuda" : "cpu");
@@ -150,10 +161,16 @@ x-exist-lib:
       }
 
       // Poll until the task finishes or we hit the timeout.
+      // The task, and its transcript, are deleted from WhisperX's database once read: the
+      // transcript lives in ai/text/, so nothing piles up on the host that ran it.
+      const forget = () => fetch(`${base}/task/${identifier}/delete`, { method: "DELETE" }).catch(() => {});
+
       const deadline = Date.now() + timeoutSec * 1000;
       while (Date.now() < deadline) {
         await sleep(pollSec);
-        const poll = await fetch(`${base}/task/${identifier}`);
+        // A busy server can drop a poll's connection (loading a model holds its loop): ask again.
+        const poll = await fetch(`${base}/task/${identifier}`).catch(() => null);
+        if (!poll) continue;
         if (!poll.ok) {
           console.error(`WhisperX poll error (${poll.status}): ${await poll.text()}`);
           process.exit(1);
@@ -167,10 +184,12 @@ x-exist-lib:
         if (task.status === "completed") {
           const segments = task.result?.segments ?? task.result?.transcript?.segments ?? [];
           process.stdout.write(formatTranscript(segments));
+          await forget();
           return;
         }
         if (task.status === "failed") {
           console.error(`WhisperX task failed: ${task.error ?? "unknown error"}`);
+          await forget();
           process.exit(1);
         }
         // queued | processing → keep polling
@@ -183,4 +202,7 @@ x-exist-lib:
 # transcribe
 
 A recording you add to the workspace (outside `ai/`) is transcribed by WhisperX, each speaker
-labelled, to `workspace/ai/text/<the recording's path>.txt`.
+labelled, to `workspace/ai/text/<the recording's path>.txt`. With a fleet, it runs on the host
+that offers `whisperx` (a GPU box's `lease_gpu`), under its lease: the recording is uploaded to
+it, and the task is deleted there once the transcript is read. With none, this host's own
+`ai/whisperx`.

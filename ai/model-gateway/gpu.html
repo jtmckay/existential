@@ -79,7 +79,7 @@
 // (/gpu/box/<host>/..., /gpu/comfy/<host>), since an HTTPS page cannot call a host on plain HTTP.
 document.querySelectorAll('nav a').forEach(a => { a.href = a.dataset.to; });
 const MODES = { llm: ['Language models', 'llama.cpp'], comfy: ['Images', 'ComfyUI'], tts: ['Speech', 'Text to speech'],
-  strata: ['Strata', 'Large models'], free: ['Free', 'Nothing on the card'] };
+  strata: ['Strata', 'Large models'], whisperx: ['Transcription', 'WhisperX'], free: ['Free', 'Nothing on the card'] };
 const HOUR = 3600e3, SPANS = { '30m': HOUR / 2, '1h': HOUR, '2h': 2 * HOUR, '4h': 4 * HOUR };
 let span = SPANS[localStorage.getItem('gpuSpan')] ? localStorage.getItem('gpuSpan') : '1h';
 // The bar's 100%: the hold's own length when its status says, never less than what is left.
@@ -118,7 +118,7 @@ async function call(path, method) {
 // card, who holds it and who waits (each lease's holder from its own status: the card names only
 // lease ids), and ComfyUI's own queue when it offers one: busy with no comfy lease is work sent
 // to ComfyUI straight (its own page, most often).
-const HOLD_MODES = ['llm', 'comfy', 'tts', 'strata', 'free'];
+const HOLD_MODES = ['llm', 'comfy', 'tts', 'strata', 'whisperx', 'free'];
 async function status() {
   const fresh = Date.now() / 1000 - 900, by = new Map();
   for (const o of await call('/gpu/fleet/offers')) {

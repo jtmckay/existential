@@ -187,9 +187,9 @@ x-exist-skills:
     # GPU leasing: one card, taken in turns
 
     A GPU box serves several things on one card: the llama.cpp models (`llm`), ComfyUI
-    (`comfy`), TTS (`tts`) and Strata (`strata`). Only one fits at a time, so every user of
+    (`comfy`), TTS (`tts`), Strata (`strata`) and WhisperX (`whisperx`). Only one fits at a time, so every user of
     the card takes a **lease** first, and the box frees the card for that mode (it unloads the
-    models, waits for ComfyUI's queue, stops TTS or Strata). Work that does not ask uses the
+    models, waits for ComfyUI's queue, stops TTS, Strata or WhisperX). Work that does not ask uses the
     card anyway and collides with whoever holds it: **never call a GPU service on another host
     without its lease.**
 

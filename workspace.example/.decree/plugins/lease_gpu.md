@@ -115,13 +115,14 @@ scripts:
     # A separate AI box's one card: one GPU-heavy service at a time.
     #   name  max_lease  linger  max_wait  modes         holders
     # Modes: llm (the llama.cpp router), comfy (ComfyUI), tts (the TTS server), strata
-    # (Strata) and free (none of them: the card is a person's); the swap starts tts and strata. Up to four leases share the card in one mode;
+    # (Strata), whisperx (WhisperX) and free (none of them: the card is a person's); the swap
+    # starts tts, strata and whisperx. Up to four leases share the card in one mode;
     # another mode waits for all of them.
-    gpu     4h         5s      30m       llm,comfy,tts,strata,free  4
+    gpu     4h         5s      30m       llm,comfy,tts,strata,whisperx,free  4
   swap/gpu.sh: |
     #!/usr/bin/env bash
     # gpu.sh <from> <to>: free the card for <to> by stopping every other GPU user. <to> loads
-    # on demand (llama.cpp, ComfyUI) or, for tts and strata, is started here: each loads its
+    # on demand (llama.cpp, ComfyUI) or, for tts, strata and whisperx, is started here: each loads its
     # model when it starts, so the lease owns it, and the lease is granted once it answers.
     # A service that does not answer holds nothing. Addresses and the session name: .decree/.env.
     set -euo pipefail
@@ -217,12 +218,50 @@ scripts:
             > .decree/machines/lease_gpu/state/strata-models.json || true
         echo "strata: serving"
     }
+    # WhisperX: the ai/whisperx service's image, in a container of the lease's own, as Strata's.
+    # Its models download to volumes/whisperx_cache, its tasks to volumes/whisperx_db_data.
+    whisperx="${AI_BOX_WHISPERX_CONTAINER:-ai-box-whisperx}"
+    whisperx_url="http://127.0.0.1:${AI_BOX_WHISPERX_PORT:-8002}"
+    whisperx_up() { [[ -n "$engine" ]] && [[ -n "$("$engine" ps -q --filter "name=^${whisperx}\$" 2>/dev/null)" ]]; }
+    free_whisperx() {
+        whisperx_up || return 0
+        "$engine" stop -t 60 "$whisperx" >/dev/null
+        "$engine" rm -f "$whisperx" >/dev/null 2>&1 || true
+        echo "whisperx: stopped"
+    }
+    start_whisperx() {
+        local image gpu
+        [[ -n "$engine" ]] || { echo "whisperx: no podman or docker here" >&2; return 1; }
+        if ! whisperx_up; then
+            image="${AI_BOX_WHISPERX_IMAGE:-$(sed -n 's/^ *image: *\([^ ]*whisperx[^ ]*\).*/\1/p' ai/whisperx/docker-compose.exist.yml | head -n 1)}"
+            gpu=(--gpus all); [[ "$engine" == *podman ]] && gpu=(--device nvidia.com/gpu=all --network podman)
+            mkdir -p volumes/whisperx_cache volumes/whisperx_db_data
+            "$engine" rm -f "$whisperx" >/dev/null 2>&1 || true
+            # AI_BOX_WHISPERX_HF_TOKEN: transcribe labels speakers, which fails without it (ai/whisperx/.env.exist).
+            "$engine" run -d --restart on-failure --label exist.watch=false --name "$whisperx" "${gpu[@]}" --security-opt label=disable \
+                --memory "${AI_BOX_WHISPERX_MEMORY:-8g}" -p "${AI_BOX_WHISPERX_PORT:-8002}:8000" \
+                -v "$(pwd)/volumes/whisperx_cache:/root/.cache" -v "$(pwd)/volumes/whisperx_db_data:/data/db" \
+                -e WHISPER_MODEL="${AI_BOX_WHISPERX_MODEL:-large-v3}" -e DEVICE=cuda -e COMPUTE_TYPE="${AI_BOX_WHISPERX_COMPUTE_TYPE:-float16}" \
+                -e DEFAULT_LANG=en -e HF_TOKEN="${AI_BOX_WHISPERX_HF_TOKEN:-}" -e DB_URL=sqlite:////data/db/records.db \
+                -e PYANNOTE_METRICS_ENABLED=false -e HF_HUB_DISABLE_TELEMETRY=1 -e ENVIRONMENT=production -e DEV=false \
+                "$image" >/dev/null
+            echo "whisperx: started ${image}"
+        fi
+        # Held once it answers: it loads a model per task, so a first pull is the only wait.
+        until curl -fsS --max-time 5 "${whisperx_url}/health" >/dev/null 2>&1; do
+            whisperx_up || { echo "whisperx: the container stopped while starting (${engine##*/} logs ${whisperx})" >&2; return 1; }
+            sleep 5
+        done
+        echo "whisperx: serving"
+    }
     [[ "$to" == llm ]] || free_llm
     [[ "$to" == comfy ]] || free_comfy
     [[ "$to" == tts ]] || free_tts
     [[ "$to" == strata ]] || free_strata
+    [[ "$to" == whisperx ]] || free_whisperx
     [[ "$to" != strata ]] || start_strata
     [[ "$to" != tts ]] || start_tts
+    [[ "$to" != whisperx ]] || start_whisperx
     echo "lease_gpu: the GPU is free for ${to}"
   offers.sh: |
     #!/usr/bin/env bash
@@ -238,6 +277,7 @@ scripts:
     comfy="${AI_BOX_COMFYUI_URL:-http://localhost:8188}"
     tts="${AI_BOX_TTS_URL:-http://localhost:8000}"
     strata="http://localhost:${AI_BOX_STRATA_PORT:-8081}"
+    whisperx="http://localhost:${AI_BOX_WHISPERX_PORT:-8002}"
     rest=.decree/decree-go.yml api=""
     if [[ -f "$rest" ]] && grep -q 'path: /gpu/{mode}/{client}' "$rest"; then
         api="http://localhost:$(sed -n 's/^listen:[[:space:]]*[^#]*:\([0-9][0-9]*\).*/\1/p' "$rest" | head -n 1)"
@@ -279,7 +319,7 @@ scripts:
         echo '[]'
     }
     # AI_BOX_SERVICES: what this box offers (default llm,comfy,tts; add strata to offer it,
-    # with AI_BOX_STRATA_FAMILY set). Taking one out moves it off
+    # with AI_BOX_STRATA_FAMILY set, and whisperx). Taking one out moves it off
     # this box: its next report drops it, leases held now run out, and new ones go elsewhere.
     on() { [[ ",${AI_BOX_SERVICES:-llm,comfy,tts}," == *",$1,"* ]]; }
     if [[ -n "$api" ]]; then
@@ -293,6 +333,7 @@ scripts:
         fi
         if on tts; then offer tts "$tts" "$(tts_models)" lease "${api}/gpu/tts" api "$api"; fi
         if on strata; then offer strata "${strata}/v1" "$(strata_models)" lease "${api}/gpu/strata" api "$api"; fi
+        if on whisperx; then offer whisperx "$whisperx" "" lease "${api}/gpu/whisperx" api "$api"; fi
     else
         if on llm; then offer llm "${llm}/v1" "$(llm_models)"; fi
         if on comfy; then offer comfy "$comfy" ""; fi
@@ -309,7 +350,7 @@ x-exist-endpoints:
   # Ask for the card, from another host: the answer's id is the lease. Ten minutes, renewed
   # by its holder while it works, so a holder that dies frees the card soon after.
   - path: /gpu/{mode}/{client}
-    patterns: {mode: "llm|comfy|tts|strata", client: "[a-z0-9_-]{1,40}"}
+    patterns: {mode: "llm|comfy|tts|strata|whisperx", client: "[a-z0-9_-]{1,40}"}
     body: optional
     message:
       machine: lease_gpu
@@ -322,7 +363,7 @@ x-exist-endpoints:
   # A person's hold, from the controller's GPU page: 30m to 4h (max_lease) in one mode (free:
   # nothing on the card), unless given back sooner, then the card is shared again as it is left.
   - path: /gpu/hold/{mode}/{duration}
-    patterns: {mode: "llm|comfy|tts|strata|free", duration: "30m|1h|2h|4h"}
+    patterns: {mode: "llm|comfy|tts|strata|whisperx|free", duration: "30m|1h|2h|4h"}
     body: optional
     message:
       machine: lease_gpu
@@ -340,10 +381,10 @@ x-exist-endpoints:
 # lease_gpu
 
 The card on a separate AI box, as decree's `decree_lease` with one resource, `gpu`, in mode
-`llm`, `comfy`, `tts`, `strata` or `free` (none of them). A lease in one mode stops the others first: the llama.cpp
+`llm`, `comfy`, `tts`, `strata`, `whisperx` or `free` (none of them). A lease in one mode stops the others first: the llama.cpp
 router unloads its models, ComfyUI finishes its queue and unloads, the TTS session ends,
-Strata's container stops. A `tts` or `strata` lease starts its server and is granted once it
-answers. It runs in the host daemon, so it reaches the services on `localhost` directly.
+Strata's and WhisperX's containers stop. A `tts`, `strata` or `whisperx` lease starts its server
+and is granted once it answers. It runs in the host daemon, so it reaches the services on `localhost` directly.
 
 With a decree-go in front of the host's `.decree`, another host asks over HTTP:
 `POST /gpu/<mode>/<client>` (the answer's `id` is the lease), `GET /gpu/lease/<id>` until its
@@ -360,4 +401,5 @@ model call or a ComfyUI prompt that does not ask uses the card anyway.
 
 Linux only (decree_lease needs `flock`). Set `AI_BOX_LLAMA_URL`, `AI_BOX_COMFYUI_URL` and
 `AI_BOX_TTS_URL` in `.decree/.env` when they are not on `localhost:8080`, `:8188` and `:8000`,
-and `AI_BOX_TTS_COMMAND` to the command that runs the TTS server.
+and `AI_BOX_TTS_COMMAND` to the command that runs the TTS server. WhisperX serves on
+`AI_BOX_WHISPERX_PORT` (8002), and needs `AI_BOX_WHISPERX_HF_TOKEN` for `transcribe`, which labels speakers.
