@@ -232,6 +232,22 @@ pull_existential` runs `git pull`, `./existential.sh` and `docker compose up -d`
 On a host with neither docker nor podman, `plugin` works the same, with the host's own tools,
 and the update leaves out `docker compose`. See [Updates](./updates.md).
 
+## Fleet orders
+
+`fleet_order`, a host plugin on every host, runs the controller's orders: bash scripts in the
+controller's `.decree/machines/fleet_order/state/orders/`, in name order. Every five minutes
+each host lists them at `GET /fleet/orders` (decree-go reads the folder, no run; workers through
+`https://model-gateway.<domain>/fleet/*`, the controller at its own `automation-host-api`), fetches
+each, and runs the ones whose sha256 is not in its `ran.txt` as `done` or `failed`. A failed
+order fails that run once and is not retried until edited; deleting its line from a host's
+`ran.txt` runs it again there as it is. A `# hosts:` line limits an order to the hosts it names
+(as `hostname -s` gives them, the `host` label in Loki).
+
+Only `automation-host` can read the orders: both endpoints take `EXIST_FLEET_REPORT_SECRET`, not
+the fleet secret that `automation` has. No endpoint writes one: an order is a file a person puts
+on the controller, so nothing in the workspace, and nothing a prompt can steer, orders the fleet.
+An order runs with all `automation-host` reaches: the checkout and the container engine.
+
 ## What each host reports
 
 The `report_host` plugin sends one push to Loki every 5 minutes, labelled `job="exist"` and

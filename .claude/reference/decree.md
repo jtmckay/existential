@@ -251,6 +251,10 @@ an offer whose `at` is over 15 minutes old: the fleet lib's `fleet_offers` (in c
 at `https://model-gateway.<domain>/fleet/*`, which Caddy sends to the host API. It is a host
 plugin because offers decide where every host's model calls and the fleet secret go: nothing
 `automation` can write may change them. Offers are not in Loki.
+**Fleet orders** go the other way, by the same route: `fleet_order` (a host plugin on every host,
+cron every five minutes) lists the controller's `state/orders/*.sh` at `GET /fleet/orders` and runs
+each whose sha256 its `ran.txt` lacks (bash, from the checkout); both read endpoints take
+`EXIST_FLEET_REPORT_SECRET` (`secret_env`), so only `automation-host` reads them, and none writes one.
 The controller's model gateway serves the fleet lib as a plain decree plugin
 (`GET https://model-gateway.<domain>/plugins/fleet_gpu.md`, built from the repo's
 `workspace.example/.decree/plugins/fleet.md` it mounts read-only; nothing of the host's `.decree` is read), so a decree project of your own

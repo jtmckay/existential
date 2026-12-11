@@ -60,6 +60,16 @@ turn on.
 
 Without them, upgrading is `git pull && ./existential.sh && docker compose up -d`.
 
+## One command, every host
+
+Something every host should do once, like updating a plugin after a release, is one file on
+the controller, not a terminal on each host. Write a bash script in
+`.decree/machines/fleet_order/state/orders/<name>.sh` there, and within five minutes each host
+runs it once, from its own checkout, and again when you edit it. A `# hosts: taylor5` line keeps
+one to the hosts it names. Each host's run is in Grafana like any other, and a failed order
+tells you once. On every host, the controller too: `./existential.sh plugin on fleet_order`
+([Fleet orders](../hosting/controller-and-workers.md#fleet-orders)).
+
 ## What your other hosts would change
 
 A host that runs into something the stack should do differently, on its own or in an agent's
