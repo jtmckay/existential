@@ -36,7 +36,7 @@ No registry, no plugin system. `EXIST_IS_<CATEGORY>_<SLUG>` is derived from the 
 *adding a service is adding a folder*. If a change makes that sentence less true, it is probably
 the wrong change. User-facing version: `site/docs/how-it-works.md`. `services/automation` is
 decree, the glue (Core everywhere, not in `service`'s picker): four containers, two of them
-(`automation-backup`, `automation-host-api`) under a flag of their own,
+(`automation-host`, `automation-host-api`) under a flag of their own,
 `EXIST_IS_SERVICES_AUTOMATION_<CONTAINER>`, which a container named for it follows.
 
 **Every decree machine the repo ships is in one place, the catalog,
@@ -44,8 +44,8 @@ decree, the glue (Core everywhere, not in `service`'s picker): four containers, 
 plugin file** (decree's `name`, `extends`, `machine`, `scripts`, `cron`, `state`, `order`,
 `needs`) with existential's own keys beside them, always `x-exist-<key>` (lib, handlers,
 endpoints, skills), and its **`x-exist-project`** tag says where it is copied: `automation`
-(`workspace/.decree`), or the repo's own `.decree`, where `automation-backup` runs those tagged
-`backup` and the host's daemon the rest (`host`); a list when more than one. A plugin carries its
+(`workspace/.decree`), or `host`, the repo's own `.decree`, which `automation-host` runs; a list
+when more than one. A plugin carries its
 own cron and order files; one with no machine is lib others need (`model`, `pi`, `agent`,
 `fleet`). **A flow is not a file here: it is a section of a Guide page in `site/docs/flows/`**
 (one page per problem), the services and plugins one job turns on and what is left for a person.
@@ -65,10 +65,10 @@ it `needs:` from the catalog into each project it is tagged for, adds what decre
 touched; `off` undoes it. A new workspace gets `PLUGIN_DEFAULTS` once. **Nothing changes an
 installed plugin unasked:** `./existential.sh` never does, and `plugin update [name]` shows the
 catalog's diff and replaces it when told (decree archives the old copy). **The tag is a wall:**
-nothing `automation` can write (the workspace) decides or changes what `backup` or the host runs.
+nothing `automation` can write (the workspace) decides or changes what the host runs.
 
 **Your own plugins are written in the workspace.** `workspace/.decree` is writable in every
-container that mounts it (`automation`, code-server, Nextcloud, `automation-backup`): a machine of
+container that mounts it (`automation`, code-server, Nextcloud, `automation-host`): a machine of
 your own is a plugin file in `workspace/.decree/plugins/<name>.md`, installed with `decree install
 <name>` from there (`plugin on <name>` adds what decree does not). What the stack builds on its
 own (`develop` from a note, another stack) is an **offer** in `workspace/ai/proposed/<name>.md`,
@@ -142,9 +142,8 @@ an automation writes where its own handler does not match (agent output in `work
 It is the only file trigger: an upload through Nextcloud is a workspace change like any other. User-facing detail:
 `site/docs/plugins/file-handlers.md`.
 
-- `.decree/` = the repo's own decree project, run by a decree daemon on the host
-  (`src/lib/host-daemon.sh run`) and by `automation-backup`, which runs the plugins tagged
-  `backup`, the host's daemon the rest. **Not part of Core:** nothing Core turns on is tagged
+- `.decree/` = the repo's own decree project, run by `automation-host` (on a host with no
+  container engine, a daemon on the host: `src/lib/host-daemon.sh`). **Not part of Core:** nothing Core turns on is tagged
   for it, and it is empty until something is turned on in it. Host plugins like `pull_existential` and `report_host`, and the machine that develops this repo (`repo_develop`,
   extending `decree_develop`: a host plugin too, off until turned on). Tracked there: only `machines/repo_develop/order/` (the repo's migrations, as order
   files), `machines/repo_develop/state/order.git.txt` (which ran) and `.gitignore`.
@@ -212,13 +211,15 @@ rendered compose file whose service `image:` differs from its template's is list
 when its build context changed) without touching running containers, so the next `up -d` gets
 them. No run changes an installed plugin: `plugin update` does, when asked. The
 optional `pull_existential` plugin pulls, re-runs and `up -d`s on its own, `report_host`
-reports the host to its controller, `boot_services` runs `.decree/boot.sh` once when that daemon
-starts, `check_versions` says weekly which pinned images are behind, `update_ubuntu` patches an
-Ubuntu host, and `lease_gpu` (a `decree_lease`) has a GPU box's llama.cpp, ComfyUI and TTS take
-turns on its card (with `comfy` on there too, the box runs ComfyUI workflows for any host behind
-its `automation-host-api`); all six are host plugins (`x-exist-project: host`), run by a decree daemon in
-the repo's own `.decree`, started now and at every boot by `./existential.sh run host-daemon install`
-(a systemd user unit with linger, or a LaunchAgent), which every run offers while none runs.
+reports the host to its controller, `check_versions` says weekly which pinned images are
+behind, and `lease_gpu` (a `decree_lease`) has a GPU box's llama.cpp, ComfyUI, TTS, Strata and
+WhisperX, each a container it runs, take turns on its card (with `comfy` on there too, the box runs ComfyUI workflows for any host behind
+its `automation-host-api`); all are host plugins (`x-exist-project: host`), run by `automation-host`
+in the repo's own `.decree`, turned on by `./existential.sh run host-daemon install`, which every run
+offers while it is off (with no container engine: a daemon on the host, in a systemd user unit or a
+LaunchAgent). **Nothing of the stack's runs on the host itself:** a host plugin reaches the host
+through `automation-host`'s mounts (the engine's socket, the checkout at its own path, `/` read-only
+at `/host`) and its ports at `host.docker.internal`; Ubuntu patches itself (`unattended-upgrades`).
 `reset` archives every rendered file to `archive/<timestamp>/` so the next run renders
 fresh. → `setup.md`
 
@@ -360,12 +361,14 @@ covers how existential uses it. The rules worth keeping here:
 **Two decree projects, each plugin copied in by its `x-exist-project` tag, not one per
 service:** `automation` (`workspace/.decree`) runs everything that reasons, routes or reaches a
 service API, including every order file, and serves the automation API (decree-go,
-`automation.<domain>`). The repo's own `.decree` (above) is run by the host's daemon and by
-`automation-backup` (off by default: backups are not Core), which runs only the plugins tagged
-`backup`, read-only: it mounts `volumes/` wholesale, **the repo read-only**, and takes the master `.env`. It runs the backups plus
-anything else that needs that bulk access and makes no AI call (`triage`, `notes_pull`,
-`workspace_sync`).
-**`/repo` is mounted there and nowhere else**: `automation` puts what it reads in front of a
+`automation.<domain>`). The repo's own `.decree` (above) is run by `automation-host` (off by
+default: nothing Core is tagged for it): it mounts `volumes/` wholesale, **the repo** (read-write
+at its own path, read-only at `/repo`), the host engine's socket, and takes the master `.env`.
+**It shares nothing `automation` can write** (its own `decree_host_data` and `secrets-host/`, no
+Claude config): with docker's socket it is root on the host. It
+runs everything that looks after the host and makes no AI call: the backups, `triage`,
+`notes_pull`, `workspace_sync`, the updates, the reports, the GPU leases.
+**The repo is mounted there and nowhere else**: `automation` puts what it reads in front of a
 model, so what that container can read is what a prompt injection can read.
 `automation` mounts none of the repo but `/secrets`: not the catalog, not the repo's `.decree`.
 Nothing secret goes under `workspace/`: secrets stay in `services/automation/` (`.env`, `secrets/`). A service gets **no** `*-decree` sidecar; a new
@@ -379,7 +382,7 @@ builds, in `ai/proposed/`.
 **A plugin is the unit:** `workspace.example/.decree/plugins/<name>.md`, one machine (one state until a run
 shows the need for more) and its scripts, snake_case, with its `x-exist-project`. Change one live, then `./existential.sh
 plugin export <name>` writes it back to commit, read from the most privileged project that runs
-it (host, backup, automation), never from the workspace for a plugin another project runs. Params a message passes must be declared in the
+it (host, then automation), never from the workspace for a plugin another project runs. Params a message passes must be declared in the
 machine's `data:`. Chaining is `decree emit` with `emits:` on the state, and `needs:` names what a
 plugin emits to. A project has only the plugins it has on.
 

@@ -56,7 +56,7 @@ check "lib/ holds the lib of plugins that are on (note-to-automation: model)" "[
 check "...and no plugin's lib that is not on" "[[ ! -e '${P}/lib/comfy' ]]"
 check "no secret lands under workspace/" "! grep -rqx 'secret' '${R}/workspace'"
 check "the catalog is not copied: only what is on is in plugins/" "[[ ! -e '${P}/plugins/newsletter.md' && -f '${P}/plugins/note_watch.md' ]]"
-check "nothing tagged for another project is installed (x-exist-project: backup, host)" "[[ ! -e '${P}/machines/triage/machine.yml' && ! -e '${P}/machines/pull_existential/machine.yml' ]]"
+check "nothing tagged for another project is installed (x-exist-project: host)" "[[ ! -e '${P}/machines/triage/machine.yml' && ! -e '${P}/machines/pull_existential/machine.yml' ]]"
 check "pi and the model are installed, for code-server's agents" "[[ -f '${P}/lib/pi.sh' && -f '${P}/lib/model.sh' ]]"
 check "the morning digest is on" "[[ -f '${P}/machines/you_were_here/cron/you-were-here.md' ]]"
 check "the look backs and capture are off until asked for" "[[ ! -e '${P}/machines/look_back/machine.yml' && ! -e '${P}/machines/capture/machine.yml' ]]"
@@ -87,6 +87,16 @@ rm "${N}"; run_init
 check "a deleted first note stays deleted (workspace.example/ is copied once)" "[[ ! -e '${N}' ]]"
 
 check "skill writes decree's skill to the workspace root, not this project's" "grep -qxF '/workspace/.claude/skills/decree' '${P}/machines/skill/scripts/dirs'"
+
+# automation-host's secrets leave secrets/, which automation (a model's reader) can write.
+S="${R}/services/automation"
+mkdir -p "${S}/secrets/notes-pull"; printf 'key\n' > "${S}/secrets/notes-pull/id_ed25519"
+IN_CONTAINER=1 EXIST_IS_SERVICES_AUTOMATION=true EXIST_IS_SERVICES_AUTOMATION_HOST=true bash "${S}/exist.initial.sh" >/dev/null 2>&1
+check "notes_pull's key moves to secrets-host/, out of automation's reach" "[[ -f '${S}/secrets-host/notes-pull/id_ed25519' && ! -e '${S}/secrets/notes-pull' ]]"
+check "...and the backups' rclone.conf is copied there" "[[ \"\$(cat '${S}/secrets-host/rclone/rclone.conf')\" == secret ]]"
+printf 'mine\n' > "${S}/secrets-host/rclone/rclone.conf"
+IN_CONTAINER=1 EXIST_IS_SERVICES_AUTOMATION=true EXIST_IS_SERVICES_AUTOMATION_HOST=true bash "${S}/exist.initial.sh" >/dev/null 2>&1
+check "...once: a later run leaves secrets-host/'s own alone" "[[ \"\$(cat '${S}/secrets-host/rclone/rclone.conf')\" == mine ]]"
 
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
 

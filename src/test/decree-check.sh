@@ -66,7 +66,7 @@ tagged() {  # <project>: every plugin copied into it (plugin_for)
 }
 
 # Each project, with every plugin tagged for it: the workspace's, and the repo's own
-# .decree, which backup and host share.
+# .decree, the host's.
 for project in automation host; do
     p="${TMP}/${project}"; mkdir -p "${p}/.decree"
     [[ "$project" != automation ]] || cp "${REPO}/workspace.example/.decree/decree-go.yml" "${p}/.decree/decree-go.yml"

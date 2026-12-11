@@ -23,7 +23,7 @@ stack to do, so nothing the stack runs may change them.
   when the decree version changes; files the person added there are kept.
 - code-server opens `/workspace` by default.
 - `workspace/.decree` is the `automation` project: writable in every container that mounts the
-  workspace (automation, code-server, Nextcloud, automation-backup); what is written there
+  workspace (automation, code-server, Nextcloud, automation-host); what is written there
   runs with no restart. Each installed machine's `graph.md` is mermaid, readable in the
   editor.
 - **No automation changes a note.** In the `automation` container `workspace/notes/` is

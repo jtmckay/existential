@@ -20,9 +20,9 @@ file_present "first note present" /repo/workspace/notes/my-first-note.md
 # entrypoint.sh writes it on the daemon's first start.
 file_present "decree skill for claude present" /repo/workspace/.claude/skills/decree/SKILL.md
 
-if [[ "${EXIST_IS_SERVICES_AUTOMATION_BACKUP:-false}" == true ]]; then
-    # Its project is the repo's own .decree; nothing in it runs until a backup plugin is on.
-    file_present "automation-backup inbox present" /repo/.decree/inbox
+if [[ "${EXIST_IS_SERVICES_AUTOMATION_HOST:-false}" == true ]]; then
+    # Its project is the repo's own .decree; nothing in it runs until a host plugin is on.
+    file_present "automation-host inbox present" /repo/.decree/inbox
 fi
 
 # ── 2. The automation API (automation-api) ─────────────────────────────────

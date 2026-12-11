@@ -2,7 +2,7 @@
 name: notify
 x-exist-project:
   - automation
-  - backup
+  - host
 machine:
   description: Send the message body to ntfy.
   data:

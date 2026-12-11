@@ -21,11 +21,11 @@ failure.
   are no-ops — it means "just tell me the service is up". The backup daemon sets it for
   everything it runs. **Triage clears it per test**, because the Caddy probe is what separates "service
   down" from "routing broken", and catching the latter is much of triage's value. Do not key
-  this off the daemon: triage runs in the backup daemon and wants the full check.
+  this off the daemon: triage runs in automation-host and wants the full check.
 - Suggested output: `[<slug>] <check>  OK|FAIL` with `observed:`/`fix:` lines.
 
 It is also what the health gates run: `triage` executes every enabled service's copy off the
-`automation-backup` daemon's read-only `/repo` mount every 5 minutes.
+`automation-host` daemon's read-only `/repo` mount every 5 minutes.
 
 ## End-to-end
 
@@ -66,7 +66,7 @@ Adding a check is adding a file. Full contract in that directory's `README.md`; 
   `scripts/`, so test code never lands in a user's project. It runs **inside a decree container**:
   `rclone`, `jq`, `yq`, `curl`, `tsx`, service credentials, a read-write `/secrets`, DNS to every
   container — but no Docker socket, and in `automation` no `/repo` either (that mount is
-  `automation-backup`'s). A script that needs the rendered stack either runs there or has its
+  `automation-host`'s). A script that needs the rendered stack either runs there or has its
   `.stage.sh` read the file host-side and leave the answer in `/secrets`.
 - **Messages, not order files, and dropped after them.** A failed order file stops every one
   after it, so order files would let one failure hide the rest. The reason that actually bit us is

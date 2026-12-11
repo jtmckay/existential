@@ -31,11 +31,27 @@ ARG CLAUDE_CODE_VERSION=2.1.310
 ARG PI_VERSION=1.4.0
 # opencode, the other agent code-server's terminal ships, on the stack's model.
 ARG OPENCODE_VERSION=1.19.6
+# The host's container engine, for automation-host, which reaches it through its socket
+# (entrypoint.sh puts the matching client on PATH): podman-remote and podman-compose for
+# podman, the same versions the stack's hosts run (podman-compose's labels must match the
+# ones that made the containers); the docker CLI and its compose plugin for docker.
+#   podman          https://github.com/containers/podman/releases/download/v<V>/shasums
+#   podman-compose  https://pypi.org/pypi/podman-compose/<V>/json (the wheel's sha256)
+#   docker          https://download.docker.com/linux/static/stable/x86_64/docker-<V>.tgz (sha256 of it)
+#   docker compose  https://github.com/docker/compose/releases/download/v<V>/docker-compose-linux-x86_64.sha256
+ARG PODMAN_VERSION=6.1.3
+ARG PODMAN_SHA256=23ee4f71873810a864389b78ffe0d7536296432bb96d0c2acfbbfc7d50ee9c1b
+ARG PODMAN_COMPOSE_VERSION=1.6.0
+ARG PODMAN_COMPOSE_SHA256=98e48af25d44c10ecef948163bfcca002e32aa8bbb7e66593fbd4faff7270c30
+ARG DOCKER_VERSION=29.10.2
+ARG DOCKER_SHA256=6813af07af22b513006ef8c5a06ce9de8e19342274fdd300999ebd11ef5501d9
+ARG DOCKER_COMPOSE_VERSION=5.8.1
+ARG DOCKER_COMPOSE_SHA256=cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         poppler-utils curl jq dnsutils xz-utils fzf rsync openssh-client \
         postgresql-client default-mysql-client sqlite3 gnupg ca-certificates \
-        git python3 tmux \
+        git python3 python3-yaml python3-dotenv tmux \
     && curl -fsSL "https://github.com/rclone/rclone/releases/download/v${RCLONE_VERSION}/rclone-v${RCLONE_VERSION}-linux-amd64.deb" \
         -o /tmp/rclone.deb \
     && echo "${RCLONE_SHA256}  /tmp/rclone.deb" | sha256sum -c - \
@@ -66,6 +82,31 @@ RUN apt-get update \
         -o /tmp/decree-install.sh \
     && XDG_BIN_HOME=/usr/local/bin sh /tmp/decree-install.sh "${DECREE_TAG}" \
     && rm /tmp/decree-install.sh \
+    && mkdir -p /usr/local/lib/exist/podman /usr/local/lib/exist/docker /usr/local/lib/docker/cli-plugins \
+    && curl -fsSL "https://github.com/containers/podman/releases/download/v${PODMAN_VERSION}/podman-remote-static-linux_amd64.tar.gz" \
+        -o /tmp/podman.tgz \
+    && echo "${PODMAN_SHA256}  /tmp/podman.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/podman.tgz -C /tmp \
+    && install -m 0755 /tmp/bin/podman-remote-static-linux_amd64 /usr/local/lib/exist/podman/podman \
+    && rm -rf /tmp/podman.tgz /tmp/bin \
+    && curl -fsSL "https://files.pythonhosted.org/packages/py3/p/podman-compose/podman_compose-${PODMAN_COMPOSE_VERSION}-py3-none-any.whl" \
+        -o /tmp/podman_compose.whl \
+    && echo "${PODMAN_COMPOSE_SHA256}  /tmp/podman_compose.whl" | sha256sum -c - \
+    && python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract("podman_compose.py", sys.argv[2])' \
+        /tmp/podman_compose.whl /usr/local/lib/exist/podman \
+    && printf '#!/usr/bin/python3\nimport sys\nsys.path.insert(0, "/usr/local/lib/exist/podman")\nfrom podman_compose import main\nsys.exit(main())\n' \
+        > /usr/local/lib/exist/podman/podman-compose \
+    && chmod 0755 /usr/local/lib/exist/podman/podman-compose \
+    && rm /tmp/podman_compose.whl \
+    && curl -fsSL "https://download.docker.com/linux/static/stable/x86_64/docker-${DOCKER_VERSION}.tgz" -o /tmp/docker.tgz \
+    && echo "${DOCKER_SHA256}  /tmp/docker.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/docker.tgz -C /tmp docker/docker \
+    && install -m 0755 /tmp/docker/docker /usr/local/lib/exist/docker/docker \
+    && rm -rf /tmp/docker.tgz /tmp/docker \
+    && curl -fsSL "https://github.com/docker/compose/releases/download/v${DOCKER_COMPOSE_VERSION}/docker-compose-linux-x86_64" \
+        -o /usr/local/lib/docker/cli-plugins/docker-compose \
+    && echo "${DOCKER_COMPOSE_SHA256}  /usr/local/lib/docker/cli-plugins/docker-compose" | sha256sum -c - \
+    && chmod 0755 /usr/local/lib/docker/cli-plugins/docker-compose \
     && rm -rf /var/lib/apt/lists/*
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml /opt/decree/
 # Reproducible, integrity-checked install via pnpm (version pinned by package.json's
@@ -98,6 +139,13 @@ ENV HOME=/home/decree \
 ENV PATH=/home/decree/.npm-global/bin:$PATH
 RUN mkdir -p /home/decree/.npm /home/decree/.npm-global \
     && chmod -R 0777 /home/decree
+# The host engine's client, linked here by entrypoint.sh (whichever socket is mounted), so a
+# `docker exec` shell finds it too. World-writable for the same reason as above.
+RUN mkdir -p /usr/local/lib/exist/bin && chmod 0777 /usr/local/lib/exist/bin
+ENV PATH=/usr/local/lib/exist/bin:$PATH
+# `podman compose` is podman-compose, which made the stack's containers: left to choose, it
+# takes the docker compose plugin, which does not know them and fails on their names.
+ENV PODMAN_COMPOSE_PROVIDER=/usr/local/lib/exist/podman/podman-compose PODMAN_COMPOSE_WARNING_LOGS=false
 # /etc/passwd has no entry for EXIST_PUID (unknown at build time, same reason
 # as the 0777 above) — OpenSSH's getpwuid() lookup hard-refuses to run at all
 # without one ("No user exists for uid N"), which breaks notes-pull's
@@ -117,10 +165,10 @@ COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY file-handlers.ts attention-notify.sh /usr/local/lib/exist/
 RUN chmod +x /usr/local/bin/entrypoint.sh
 # A daemon service runs from the folder holding its .decree/ (no DECREE_DIR), or it
-# dies with "not inside a decree project": automation-backup from /work,
-# automation from /workspace (its working_dir).
+# dies with "not inside a decree project": automation-host from the checkout (its
+# working_dir), automation from /workspace.
 WORKDIR /work
-# Liveness for the no-network decree daemons (automation, automation-backup).
+# Liveness for the no-network decree daemons (automation, automation-host).
 # After entrypoint.sh `exec decree daemon`, PID 1's comm is "decree". A stale
 # or mis-built image (no ENTRYPOINT → base CMD "bash") fails this check, and a
 # dead daemon stops being PID 1 — both surface as (unhealthy) in `docker ps`.

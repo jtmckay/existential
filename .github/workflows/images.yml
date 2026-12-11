@@ -1,4 +1,4 @@
-# Images — publishes the decree image (code-server, automation, automation-backup and the
+# Images — publishes the decree image (code-server, automation, automation-host and the
 # adhoc container all run it) to GHCR, tagged with its build context's checksum
 # (adhoc_context_hash, src/utils/adhoc.sh). ensure_adhoc_built pulls that exact tag, so a
 # fresh clone of main pulls instead of building for minutes; a checkout whose context

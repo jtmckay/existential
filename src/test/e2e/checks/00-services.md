@@ -1,7 +1,7 @@
 ---
 machine: triage
 e2e_check: 00-services
-requires: EXIST_IS_AUTOMATION EXIST_IS_AUTOMATION_BACKUP
+requires: EXIST_IS_AUTOMATION EXIST_IS_AUTOMATION_HOST
 params:
   TRIAGE_ALWAYS: true
   TRIAGE_STRICT: true

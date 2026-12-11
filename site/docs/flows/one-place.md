@@ -52,9 +52,9 @@ Then list your feeds, one RSS or Atom URL per line, in
 - **Simplest:** keep the vault inside `workspace/`, and open it in [Obsidian](../services/obsidian.md)
   through a sync.
 - **Kept somewhere else:** `./existential.sh plugin on notes_pull` pulls it in every 15 minutes
-  over SSH. It runs in [automation-backup](../decree/automation-backup.md): set `NOTES_PULL_SOURCE`
+  over SSH. It runs in [automation-host](../hosting/host-daemon.md): set `NOTES_PULL_SOURCE`
   (`user@nas:/path/to/vault/`) in `.decree/machines/notes_pull/cron/notes-pull.md`
-  and put an SSH key at `services/automation/secrets/notes-pull/id_ed25519`. Until then each run fails and
+  and put an SSH key at `services/automation/secrets-host/notes-pull/id_ed25519`. Until then each run fails and
   says so.
 
 ## The workspace on your other devices
@@ -64,7 +64,7 @@ sides keeps the newer edit, and a sync that would delete more than half of one s
 asks you first.
 
 ```bash
-./existential.sh service on automation-backup
+./existential.sh service on automation-host
 ./existential.sh plugin on workspace_sync
 ```
 

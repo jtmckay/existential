@@ -11,7 +11,7 @@ Where the stack runs, beyond the one computer [Getting Started](../getting-start
 - [Controller and Workers](./controller-and-workers.md): one host keeps your notes, the others
   report to it and lend it what they have.
 - [A Separate AI Box](./ai-box.md): llama.cpp, ComfyUI and TTS taking turns on one GPU box.
-- [The Host Daemon](./host-daemon.md): the plugins that run on the host itself.
+- [The Host Daemon](./host-daemon.md): `automation-host`, the plugins that look after the host.
 - [Updates](./updates.md): following the release, pinned images, patching Ubuntu.
 
 Services on more than one box are [complementary](../how-it-works.md#core-vs-complementary-services),

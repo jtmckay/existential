@@ -12,8 +12,8 @@ pulled into `workspace/notes/`, where everything else already looks.
 
 - `notes_pull` rsyncs an external vault (`user@nas:/path/to/vault/` in its cron file) into
   `workspace/notes/` every 15 minutes, one way, without `--delete` unless asked, with its own SSH
-  key in `services/automation/secrets/notes-pull/`.
-- It runs in `automation-backup` (`x-exist-project: backup`), never in `automation`.
+  key in `services/automation/secrets-host/notes-pull/`, which `automation` cannot read.
+- It runs in `automation-host` (`x-exist-project: host`), never in `automation`.
 - Guide: *Everything in One Place*, Your notes vault.
 
 ## Constraints

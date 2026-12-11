@@ -26,7 +26,7 @@ write (removed) and, for a `_data` folder, a no-op `chmod` (NFS allows only the 
 nextcloud's installer chmods its data dir). A volume every template mounts `:ro`
 (`_nas_read_only`) must only list. A failure stops the run with the chown and the
 *Mapall* fix, because otherwise it surfaces minutes later inside one service's first start.
-Nothing on the host mounts the export, and `automation-backup` does not see a NAS volume.
+Nothing on the host mounts the export, and `automation-host` does not see a NAS volume.
 
 A relative bind source is for **tracked config only** — a mounted config file, or a directory of
 them (`./hooks/`, `./provisioning/`). It is normalised (`../../<dir>` → `./<dir>`, prepending the
@@ -35,7 +35,7 @@ service dir) and nothing more.
 **Anything gitignored is a volume.** If a directory is not tracked, it is state — regenerable or
 not — and it belongs in `volumes/<name>` with a declaration, never in the service folder. There
 is no "service-dir scratch" tier: that exemption is what once let a service's build trees live
-in its folder for a year, outside `automation-backup`'s reach and invisible to `reset`, which only knows how to offer deleting a `_cache` **volume**. The one root outside
+in its folder for a year, outside `automation-host`'s backups and invisible to `reset`, which only knows how to offer deleting a `_cache` **volume**. The one root outside
 `volumes/` is `automation/`: the plugins and plugin system the repo ships (installed into
 `workspace/.decree`, the live project), plus `lib/`, `secrets/` and `.env`.
 The user's own content is a volume too — `workspace`, declared identically by every
@@ -162,5 +162,5 @@ Ship the detection in the service's `exist.initial.sh` and have it refuse to con
 two commands printed.
 
 There is no second volume root: `db: true` keeps a volume off NFS without needing a separate
-tree, and anything outside `volumes/` is invisible to `automation-backup`, which mounts that
+tree, and anything outside `volumes/` is invisible to `automation-host`'s backups, which mount that
 directory wholesale.

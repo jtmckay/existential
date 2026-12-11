@@ -36,9 +36,9 @@ This makes the fleet secret and turns on where the reports land, Loki and Grafan
 [model gateway](../ai/model-gateway.md), the fleet's API, and [Caddy](./caddy.md), the way in.
 It also turns on the list of what every host offers, the `fleet_registry` plugin
 (`./existential.sh plugin on fleet_registry`), with the [host API](../decree/host-api.md) that
-serves it, and starts the [host daemon](./host-daemon.md) that records it. That list decides
-where every host's model calls go, so it runs on the host, where nothing in the workspace can
-change it. It prints the line each worker joins with.
+serves it, and turns on the [host daemon](./host-daemon.md), `automation-host`, that records
+it. That list decides where every host's model calls go, so it runs in the repo's own project,
+where nothing in the workspace can change it. It prints the line each worker joins with.
 
 Every worker has to trust the controller's certificate. With a certificate of your own (a
 domain you own, [Networking](../networking.md)) there is nothing to do. With the one Caddy
@@ -58,9 +58,9 @@ Most controllers want this. Its own `report_host` is what:
 - puts the controller itself on the **Hosts** dashboard and ships its own decree runs;
 - relays the other hosts' notifications to its ntfy (`notify-relay`, [below](#services-a-host-has-off)).
 
-It is a separate step because it runs on the host: the [host daemon](./host-daemon.md) is a
-systemd user unit (a LaunchAgent on a Mac) running decree outside any container. Skip it and
-the controller still collects every other host's reports.
+It is a separate step because it is the [host daemon](./host-daemon.md)'s, `automation-host`,
+which reaches the host's container engine. Skip it and the controller still collects every
+other host's reports.
 
 The controller's Caddy serves one name to the other hosts, `https://model-gateway.<domain>`, the
 model gateway, which asks for the fleet secret:
@@ -150,18 +150,17 @@ for you to run, then `./existential.sh` again.
 
 ### 4. Start the daemon, now and at every boot
 
-The reports come from a decree daemon on the worker itself. The run offers to start it:
+The reports come from the worker's [host daemon](./host-daemon.md), the container
+`automation-host`. The run offers to turn it on:
 
 ```
-  The host's plugins (report_host) run in a decree daemon on the host, and none runs here.
-  This starts it now, and at every boot (a systemd user unit; a LaunchAgent on a Mac).
-  Start it [Y/n]:
+  The host's plugins (report_host) run in automation-host, a container, and it is off.
+  Turn it on [Y/n]:
 ```
 
-Enter installs it into systemd (details on [the host daemon](./host-daemon.md#start-it)): a user
-unit, `~/.config/systemd/user/existential-host.service`, enabled and started, with linger on so it
-starts at boot before anyone logs in. Turning linger on can take root; if it does, the run asks
-before it runs `sudo loginctl enable-linger`. To do it later, or again after moving the checkout:
+Then `docker compose up -d` starts it, and the container engine brings it back after every
+reboot. A worker with neither docker nor podman runs the daemon on the host instead, in a
+systemd user unit (a LaunchAgent on a Mac) that the same question installs. Either way, later:
 
 ```bash
 ./existential.sh run host-daemon install
@@ -211,17 +210,20 @@ one command per host. Run it again any time; it changes only what is missing:
 
 ```bash
 ./existential.sh run fleet controller                          # on the controller: prints the join line
-./existential.sh run fleet join <controller's domain> <secret> # on every other host, after ./existential.sh
+./existential.sh run fleet join <controller's domain> <secret> <report secret> # on every other host
 ./existential.sh run fleet api                                 # on a GPU box: its lease API, the automation-host-api container
 ./existential.sh run fleet status                              # on any host: controller, secret, daemon, last report
 ```
 
 By hand: on the controller, turn on Loki, Grafana, the model gateway, the host API and Caddy
 (`./existential.sh service on loki grafana model-gateway caddy automation-host-api`), set
-`EXIST_FLEET_SECRET` in `.env.shared`, run `./existential.sh plugin on fleet_registry` and
+`EXIST_FLEET_SECRET` and `EXIST_FLEET_REPORT_SECRET` in `.env.shared`, run `./existential.sh plugin on fleet_registry` and
 `./existential.sh run host-daemon install`, then `./existential.sh` and `docker compose up -d`. Every other host follows
-[Add a worker](#add-a-worker), with the same `EXIST_FLEET_SECRET` (`fleet join` sets it); without
-it the gateway turns its reports away.
+[Add a worker](#add-a-worker), with the same `EXIST_FLEET_SECRET` and `EXIST_FLEET_REPORT_SECRET`
+(`fleet join` sets both); without the first the gateway turns its reports away, without the
+second the controller does not list what it offers. The report secret is only ever in
+`automation-host`: `automation`, whose agents read what you are sent, holds the fleet secret to
+lease, and that alone cannot change where the fleet sends its calls.
 
 ## Updating on its own
 
@@ -239,7 +241,7 @@ The `report_host` plugin sends one push to Loki every 5 minutes, labelled `job="
 |---|---|
 | `disk` | disk: `/` and each mount under `/mnt` (`/var/mnt` on an atomic host), its size and free space |
 | `load` | push: average CPU % since the last one, RAM used and total, and GPU VRAM used and total, summed over every GPU, when there is one |
-| `machine` | decree machine installed, in each project on the host (`automation`, `automation-backup`, `host`) |
+| `machine` | decree machine installed, in each project on the host (`automation`, `host`) |
 | `plugin` | plugin installed, in each of those projects: the ones turned on and the ones they need |
 | `cron` | active cron (`cron/`) in each of those projects, with its schedule and machine |
 | `container` | container running that is meant to stay up, by name and image (docker or podman, when the host has one): one with a restart policy, as every service has, or the label `exist.watch=true`; never an adhoc run, a `docker run --rm`, or one labelled `exist.watch=false` (Strata, which comes and goes with its lease) |
@@ -250,9 +252,9 @@ reporting, sends one ntfy notification on the `host` topic: Grafana's `container
 A host in the last day's reports with none in the last 15 minutes sends one too, `host stopped reporting`:
 it is down, off the network, or its host daemon stopped.
 
-Each report also makes sure alloy is shipping this host's decree runs to that Loki, in a tmux
-session, `reporting-alloy` (`tmux attach -t reporting-alloy` shows it): every step of every run
-in `automation`, `automation-backup` and the host's project (the checkout's `.decree`), as `{job="decree"}`, and each script's
+Each report also makes sure alloy is shipping this host's decree runs to that Loki, in a
+container, `report-host-alloy` (on a host without an engine, the tmux session `reporting-alloy`):
+every step of every run in `automation` and the host's project (the checkout's `.decree`), as `{job="decree"}`, and each script's
 output, as `{job="decree_script"}`, labelled with `host` and `project` ([Loki](./loki.md)). It
 keeps its place in each run's files, so a run that ends while it is down, or while the Loki is
 away, is sent once it is back, within the 7 days Loki accepts. A new Loki address restarts it.

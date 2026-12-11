@@ -74,7 +74,7 @@ Immich rescans nightly. An Immich that already has an admin is left alone. Witho
 **Administration → External Libraries**.
 
 **Backup.** `./existential.sh plugin on db_backup volume_backup` schedules the database dump and the
-volume backup, nightly and weekly, in `automation-backup`. Both reach the data because `automation-backup`
+volume backup, nightly and weekly, in `automation-host`. Both reach the data because `automation-host`
 mounts `volumes/` wholesale, and that is where both volumes live. A library on the NAS is not
 under `volumes/`: the volume backup skips it, and the NAS's own snapshots or replication are
 its backup.

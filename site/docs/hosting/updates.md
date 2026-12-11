@@ -5,7 +5,7 @@ sidebar_position: 14
 # Updates
 
 An install can follow its branch on its own. The `pull_existential` [plugin](../plugins/index.md), off until you
-turn it on, runs on the host every 15 minutes:
+turn it on, runs every 15 minutes:
 
 1. `git pull`, fast-forward only. A checkout with commits of its own, or an upstream that was
    rewritten, is left exactly as it is, and your phone says why.
@@ -23,8 +23,9 @@ on its branch is what your install runs.
 ./existential.sh plugin on pull_existential
 ```
 
-`pull_existential` is a host plugin: it runs in [the host daemon](./host-daemon.md), so start that
-once, and have it start at boot. `./existential.sh` says so until one runs.
+`pull_existential` is a host plugin: it runs in [`automation-host`](./host-daemon.md), which
+`./existential.sh` offers to turn on. It brings `automation-host` itself up to date last, once
+its run is over.
 
 ## Turning it off
 
@@ -58,31 +59,17 @@ For another day or time, edit `cron:` in `.decree/machines/check_versions/cron/c
 
 ## Ubuntu
 
-`pull_existential` keeps the stack current. `update_ubuntu` does the same for an Ubuntu
-host under it, also from [the host daemon](./host-daemon.md):
+`pull_existential` keeps the stack current; Ubuntu keeps itself current with its own
+`unattended-upgrades`, on by default, which installs the security updates daily. To have it
+install every other package update too, and reboot when one needs it, add to
+`/etc/apt/apt.conf.d/52existential-updates` (as root):
 
-| | When |
-|---|---|
-| Check for updates | Daily, by Ubuntu's own `unattended-upgrades` |
-| Security updates | Daily, by `unattended-upgrades` |
-| Every other package update | Sundays at 01:00, by update_ubuntu (`apt-get upgrade`: nothing is removed) |
-| Reboot | At 02:00, only when an installed update requires one |
-| Ubuntu release upgrades | Never. `do-release-upgrade` is yours to schedule |
-
-```bash
-./existential.sh plugin on update_ubuntu
-./existential.sh
-sudo bash .decree/lib/update_ubuntu/setup.sh
+```
+Unattended-Upgrade::Allowed-Origins { "${distro_id}:${distro_codename}-updates"; };
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:00";
 ```
 
-The last line is the one step that needs root, once. It turns `unattended-upgrades` on, and
-lets the host daemon run one root-owned script, `/usr/local/sbin/existential-ubuntu-upgrade`,
-without a password, and nothing else. Until it has run, the weekly run fails and says so.
-
-Your phone hears when the weekly run failed, and when a reboot is coming. The failed run is in
-`.decree/runs/`; fix what apt complained about, then `decree retry <id>` in the checkout.
-
-Reboots are `unattended-upgrades`' own setting, in `/etc/apt/apt.conf.d/52existential-updates`,
-which is yours once written. On a host whose work can't be interrupted, set
-`Unattended-Upgrade::Automatic-Reboot "false";` there: nothing reboots it, and your phone says
-when a reboot is due.
+It never does a release upgrade (`do-release-upgrade` is yours to schedule). What it did is in
+`/var/log/unattended-upgrades/`. On a host whose work can't be interrupted, leave
+`Automatic-Reboot` out. Nothing in the stack needs root for this, so nothing in it does it.

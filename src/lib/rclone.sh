@@ -7,14 +7,17 @@
 # again any time to add, modify, or remove remotes.
 #
 # Always runs inside the decree-adhoc container where rclone is installed.
-# Config is saved to ${SECRETS_DIR}/rclone/rclone.conf (gitignored).
+# Config is saved to services/automation/secrets-host/rclone/rclone.conf (gitignored), which
+# automation-host reads for the backups and automation, which hands what it reads to a
+# model, cannot. note_connect, in automation, reads secrets/rclone/rclone.conf: copy there
+# only a remote it needs.
 #
 # Run via: ./existential.sh run rclone
 # Or directly in the adhoc container: bash /src/lib/rclone.sh
 
 set -euo pipefail
 
-RCLONE_CONFIG="${SECRETS_DIR:-/secrets}/rclone/rclone.conf"
+RCLONE_CONFIG="${RCLONE_CONFIG:-/repo/services/automation/secrets-host/rclone/rclone.conf}"
 
 mkdir -p "$(dirname "$RCLONE_CONFIG")"
 

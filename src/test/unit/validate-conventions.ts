@@ -667,7 +667,7 @@ function main(): number {
     for (const e of fs.readdirSync(catDir, {withFileTypes: true})) if (isServiceDir(path.join(catDir, e.name))) serviceSlugs.add(e.name);
   }
   // services/automation's containers with a flag of their own (src/services.sh).
-  serviceSlugs.add('automation-backup').add('automation-host-api');
+  serviceSlugs.add('automation-host').add('automation-host-api');
   // What every project has (plugin_kernel) and what a new workspace starts with
   // (PLUGIN_DEFAULTS), both in src/utils/plugin.sh.
   const libFile = path.join(REPO_ROOT, 'src/utils/plugin.sh');
@@ -684,8 +684,8 @@ function main(): number {
     ...((fm.needs as unknown[] | undefined) ?? []).flatMap(x => typeof x === 'string' ? [x] : Object.entries(x as object).flat().map(String)),
   ];
   // The decree projects a plugin's `x-exist-project` may name: workspace/.decree, and
-  // the repo's own .decree, run by automation-backup (backup) or the host's daemon (host).
-  const PROJECTS = ['automation', 'backup', 'host'];
+  // the repo's own .decree, run by automation-host (host).
+  const PROJECTS = ['automation', 'host'];
   const projectsOf = (pl: {fm: Record<string, unknown>}) => ([] as string[]).concat((pl.fm['x-exist-project'] as string | string[] | undefined) ?? []);
   type Plugin = {where: string; raw: string; fm: Record<string, unknown>};
   const plugins = new Map<string, Plugin>();

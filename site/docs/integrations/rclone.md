@@ -14,11 +14,14 @@ Configures rclone for remote file storage access inside Decree. Supports any rcl
 
 Opens an interactive rclone config session inside the `existential-adhoc` container — no host rclone install needed. Add as many remotes as you need and choose `q` when done.
 
-Config is saved to `services/automation/secrets/rclone/rclone.conf` and loaded by the container at runtime.
+Config is saved to `services/automation/secrets-host/rclone/rclone.conf`, which only
+`automation-host` reads (the backups). `automation`, which puts what it reads in front of a
+model, cannot: for `note_connect`'s upload, copy the one remote it needs into
+`services/automation/secrets/rclone/rclone.conf`.
 
 ## Backups
 
-Every backup runs in one daemon, `automation-backup`, which mounts `volumes/` and holds every
+Every backup runs in one daemon, `automation-host`, which mounts `volumes/` and holds every
 service's database credentials, so adding a service to the schedule is one line in a cron file. Databases
 are dumped (`pg_dump`, `mysqldump`, `mongodump`), volumes tarred and SQLite copied with
 `.backup`, then sent with rclone. Nightly copies are kept 7 days, weekly ones 28, and volumes also monthly, kept a year.
@@ -33,7 +36,7 @@ are dumped (`pg_dump`, `mysqldump`, `mongodump`), volumes tarred and SQLite copi
    backing one up.
 3. Prove it before you need it: copy the active crons into
    `.decree/inbox/` to run them once now, check
-   `docker exec automation-backup decree status`, and look for the files on the remote.
+   `docker exec automation-host decree status`, and look for the files on the remote.
 4. Restore: `./existential.sh run backup-restore`.
 
 They live here and not in `automation` because this daemon calls no model: it can hold master

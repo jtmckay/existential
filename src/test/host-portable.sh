@@ -103,7 +103,7 @@ if command -v yq >/dev/null 2>&1 && command -v decree >/dev/null 2>&1; then
     out="$(REPO_DIR="$R" "$BASH" src/plugins.sh on report_host 2>&1)"; rc=$?
     assert_eq "a host plugin turns on without adhoc" "0" "$rc"
     [[ "$rc" == 0 ]] || printf '%s\n' "$out" | tail -5 | sed 's/^/        /'
-    assert_eq "...and the host daemon runs it" "report_host" "$(bash src/lib/host-daemon.sh machines)"
+    assert_eq "...and the host daemon runs it, with its kernel's notify" "notify report_host" "$(bash src/lib/host-daemon.sh machines | xargs)"
     assert_eq "...installing the worker's report_host" "yes" "$([[ -f "${R}/.decree/machines/report_host/machine.yml" ]] && echo yes || echo no)"
     # A worker with no services never needs the image, even where an engine is,
     # and even missing a tool (_worker_without_engine names it).
@@ -149,16 +149,16 @@ assert_eq "report_host runs" "0" "$rc"
 assert_has "...and sends this host" "$(cat "${H}/body" 2>/dev/null)" '"kind":"disk"'
 assert_has "...and starts alloy" "$(cat "${H}/tmux" 2>/dev/null)" "reporting-alloy"
 
-# A host whose daemon runs another decree is told to install this checkout's.
+# A host with no container engine, whose daemon runs another decree, is told to install this checkout's.
 printf '#!/bin/sh\necho "decree 0.5.0"\n' > "${R}/.stub/decree"; chmod +x "${R}/.stub/decree"
+for e in podman docker distrobox-host-exec; do printf '#!/bin/sh\nexit 1\n' > "${R}/.stub/${e}"; chmod +x "${R}/.stub/${e}"; done
 mkdir -p "${R}/.decree/plugins" "${R}/.decree/machines/report_host"
 printf -- '---\nname: report_host\nx-exist-project: host\n---\n' > "${R}/.decree/plugins/report_host.md"; touch "${R}/.decree/machines/report_host/machine.yml"
-printf -- '---\nname: triage\nx-exist-project:\n  - backup\n---\n' > "${R}/.decree/plugins/triage.md"; mkdir -p "${R}/.decree/machines/triage"; touch "${R}/.decree/machines/triage/machine.yml"
-assert_eq "the host daemon runs the host plugins, not automation-backup's (bash 3.2 awk)" "report_host" "$(bash src/lib/host-daemon.sh machines)"
-out="$(es 'PATH="${R}/.stub:${PATH}"; _host_plugins')"
+assert_eq "the host daemon lists the host plugins" "report_host" "$(bash src/lib/host-daemon.sh machines)"
+out="$(es 'PATH="${R}/.stub:${PATH}"; unset DOCKER_CMD; _host_plugins')"
 rm -rf "${R}/.decree/plugins" "${R}/.decree/machines"
 assert_has "a host on another decree, with a host plugin on, is told to install this one" "$out" "this checkout's is"
-rm -f "${R}/.stub/decree"
+rm -f "${R}/.stub/decree" "${R}/.stub/podman" "${R}/.stub/docker" "${R}/.stub/distrobox-host-exec"
 
 # Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own
 # FAIL→exit path is proven.

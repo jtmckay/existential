@@ -462,7 +462,9 @@ function resolveGpuVendor(env: Record<string, string>): string {
  * nvidia is deliberately not an overlay: it is what the templates already say.
  *
  * `x-exist-engine.rootless-podman` is the same merge, keyed by the container engine: what a
- * service needs only under rootless podman (`userns_mode: keep-id`, which docker refuses).
+ * service needs only under rootless podman (`userns_mode: keep-id`, which docker refuses);
+ * `x-exist-engine.docker`, under any other engine. `volumes` are appended, like
+ * `environment`, so an overlay adds a mount (an engine's own socket) without restating the rest.
  */
 function applyOverlay(svc: Record<string, unknown>, key: string, variant: string): Record<string, unknown> {
   const overlay = svc[key] as Record<string, unknown> | undefined;
@@ -476,6 +478,8 @@ function applyOverlay(svc: Record<string, unknown>, key: string, variant: string
   for (const [key, value] of Object.entries(block)) {
     if (key === 'environment') {
       out['environment'] = { ...toEnvMap(out['environment']), ...toEnvMap(value) };
+    } else if (key === 'volumes' && Array.isArray(value)) {
+      out['volumes'] = [...((out['volumes'] as unknown[] | undefined) ?? []), ...value];
     } else {
       out[key] = value;
     }
@@ -506,6 +510,25 @@ function toEnvMap(env: unknown): Record<string, unknown> {
   return {};
 }
 
+/**
+ * `${EXIST_REPO_DIR}` in a service's volumes, working_dir or environment is this checkout's
+ * path on the host, filled in here rather than by compose (no .env has it): automation-host
+ * mounts the checkout at the path it has on the host, so a path it hands the engine is the same.
+ */
+const REPO_DIR_TOKEN = '${EXIST_REPO_DIR}';
+function repoDir(svc: Record<string, unknown>, hostRepoRoot: string): Record<string, unknown> {
+  const fill = (v: unknown): unknown => (typeof v === 'string' ? v.split(REPO_DIR_TOKEN).join(hostRepoRoot) : v);
+  const out = { ...svc };
+  if (Array.isArray(out['volumes'])) out['volumes'] = (out['volumes'] as unknown[]).map(fill);
+  if ('working_dir' in out) out['working_dir'] = fill(out['working_dir']);
+  if (out['environment']) {
+    out['environment'] = Array.isArray(out['environment'])
+      ? (out['environment'] as unknown[]).map(fill)
+      : Object.fromEntries(Object.entries(out['environment'] as Record<string, unknown>).map(([k, v]) => [k, fill(v)]));
+  }
+  return out;
+}
+
 function adjustServicePaths(svc: Record<string, unknown>, ctx: VolumeContext): Record<string, unknown> {
   // nvidia is the templates' own default, so it is a pure no-op beyond dropping
   // the overlay key. Anything else cannot satisfy a `driver: nvidia`
@@ -513,7 +536,7 @@ function adjustServicePaths(svc: Record<string, unknown>, ctx: VolumeContext): R
   const gpu = ctx.gpuVendor === 'nvidia'
     ? applyOverlay(svc, GPU_OVERLAY_KEY, ctx.gpuVendor)
     : applyOverlay(stripGpuReservations(svc), GPU_OVERLAY_KEY, ctx.gpuVendor);
-  const out = applyOverlay(gpu, ENGINE_OVERLAY_KEY, ctx.rootlessPodman ? 'rootless-podman' : '');
+  const out = repoDir(applyOverlay(gpu, ENGINE_OVERLAY_KEY, ctx.rootlessPodman ? 'rootless-podman' : 'docker'), ctx.hostRepoRoot);
   if (Array.isArray(out['volumes'])) {
     out['volumes'] = (out['volumes'] as VolumeEntry[]).map(v => adjustVolume(v, ctx));
   }
@@ -567,8 +590,8 @@ function merge(
     const ctx: VolumeContext = { servicePrefix: relPath, volumeSpec, hostRepoRoot, nfsAddress, env, nfsPaths, repoRoot, gpuVendor, rootlessPodman };
 
     for (const [name, svc] of Object.entries((config['services'] ?? {}) as Record<string, Record<string, unknown>>)) {
-      // A container with a flag of its own follows it (services/automation's automation-backup:
-      // EXIST_IS_SERVICES_AUTOMATION_BACKUP); every other follows its folder's.
+      // A container with a flag of its own follows it (services/automation's automation-host:
+      // EXIST_IS_SERVICES_AUTOMATION_HOST); every other follows its folder's.
       const own = serviceEnvKey(`${path.dirname(relPath)}/${name}`);
       if (((own in env ? env[own] : env[serviceEnvKey(relPath)]) ?? 'false').toLowerCase() !== 'true') continue;
       services[name] = { logging: LOG_CAP, ...adjustServicePaths(svc ?? {}, ctx) };

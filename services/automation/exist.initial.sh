@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # automation — pre-startup init: the workspace project (seeded once, its defaults
-# installed once), the repo's .decree's folders while automation-backup is on, and
+# installed once), the repo's .decree's folders while automation-host is on, and
 # the host API's config while EXIST_IS_SERVICES_AUTOMATION_HOST_API=true.
 #
 # Runs on the host (and in adhoc — it is a plain file copy inside the repo).
@@ -12,12 +12,31 @@ REPO="${SCRIPT_DIR}/../.."
 
 mkdir -p "${SCRIPT_DIR}/secrets"
 
-# ── automation-backup ────────────────────────────────────────────────────────
+# automation-host's own secrets (secrets-host/, read-only at its /secrets): never in
+# secrets/, which automation, the container that hands what it reads to a model, can
+# read and write. What an earlier version kept there for the host plugins moves over:
+# notes_pull's key, which only automation-host uses; the backups' rclone.conf is copied
+# (note_connect, in automation, may use one of its own) and left to you to delete there.
+if [[ "${EXIST_IS_SERVICES_AUTOMATION_HOST:-false}" == true ]]; then
+    mkdir -p "${SCRIPT_DIR}/secrets-host"
+    if [[ -d "${SCRIPT_DIR}/secrets/notes-pull" && ! -e "${SCRIPT_DIR}/secrets-host/notes-pull" ]]; then
+        mv "${SCRIPT_DIR}/secrets/notes-pull" "${SCRIPT_DIR}/secrets-host/notes-pull"
+        echo "[automation-host] moved secrets/notes-pull to secrets-host/, where only automation-host reads it"
+    fi
+    if [[ -f "${SCRIPT_DIR}/secrets/rclone/rclone.conf" && ! -e "${SCRIPT_DIR}/secrets-host/rclone/rclone.conf" ]]; then
+        mkdir -p "${SCRIPT_DIR}/secrets-host/rclone"
+        cp -p "${SCRIPT_DIR}/secrets/rclone/rclone.conf" "${SCRIPT_DIR}/secrets-host/rclone/rclone.conf"
+        echo "[automation-host] copied secrets/rclone/rclone.conf to secrets-host/ for the backups."
+        echo "  automation can still read the copy in secrets/: delete it unless note_connect uploads with it."
+    fi
+fi
+
+# ── automation-host ──────────────────────────────────────────────────────────
 #
-# Off by default: backups are not Core. It runs the backup plugins in the repo's own
-# .decree (./existential.sh plugin on triage, volume_backup, db_backup, ...), which a
-# container needs to exist, owned by us, before compose mounts it.
-if [[ "${EXIST_IS_SERVICES_AUTOMATION_BACKUP:-false}" == true ]]; then
+# Off by default: nothing Core runs there. It runs the host plugins in the repo's own
+# .decree (./existential.sh plugin on report_host, volume_backup, lease_gpu, ...), whose
+# folders exist, owned by us, before compose mounts the checkout.
+if [[ "${EXIST_IS_SERVICES_AUTOMATION_HOST:-false}" == true ]]; then
     mkdir -p "${REPO}"/.decree/{inbox,runs,store,lib,machines,plugins}
 fi
 
@@ -32,7 +51,7 @@ listen: 0.0.0.0:8801 # open to the LAN, plain HTTP: the bearer secret is readabl
 secret_env: EXIST_FLEET_SECRET # from .env.shared, the same on every host
 decree: decree
 daemon:
-  enabled: false # the host daemon works the queue
+  enabled: false # automation-host works the queue
 endpoints: []
 YML
     echo "[automation-host-api] wrote .decree/decree-go.yml"

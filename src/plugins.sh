@@ -8,7 +8,7 @@
 #
 # workspace.example/.decree/plugins/ is the catalog (src/utils/plugin.sh). on copies
 # a plugin, and all it needs, into the project its x-exist-project names: the
-# workspace's (workspace/.decree) or the repo's own .decree (backup and host), adds
+# workspace's (workspace/.decree) or the repo's own .decree (host), adds
 # what decree does not install (lib, endpoints, skills), runs `decree install`, and
 # prints every file it touched. off takes the same away. Nothing else here changes
 # an installed plugin: update shows what the catalog's copy would change, and
@@ -24,20 +24,16 @@ REPO_DIR="${REPO_DIR:-/repo}"
 # shellcheck source=utils/plugin.sh
 . "${REPO_DIR}/src/utils/plugin.sh"
 
-# A project's root, the folder whose .decree/ it is: the workspace, or the repo (backup, host).
+# A project's root, the folder whose .decree/ it is: the workspace, or the repo (host).
 root_of() {  # <project>
     case "$1" in
         automation) echo "${REPO_DIR}/workspace" ;;
-        backup|host) echo "${REPO_DIR}" ;;
-        *) echo "plugin: no project '$1' (automation, backup or host)" >&2; exit 2 ;;
+        host) echo "${REPO_DIR}" ;;
+        *) echo "plugin: no project '$1' (automation or host)" >&2; exit 2 ;;
     esac
 }
-# The projects a plugin goes to, one per folder: backup and host share the repo's.
-projects_of() {  # <file>
-    local t; t="$(plugin_tags "$1")"
-    if grep -qxF automation <<<"$t"; then echo automation; fi
-    if grep -qxF backup <<<"$t"; then echo backup; elif grep -qxF host <<<"$t"; then echo host; fi
-}
+# The projects a plugin goes to.
+projects_of() { plugin_tags "$1" | grep -xE 'automation|host' || true; }  # <file>
 tty_yes() {  # <question>: yes without a terminal (asked for by name), else ask
     [[ -t 0 ]] || return 0
     local a; read -r -p "$1 [y/N] " a; [[ "$a" =~ ^[Yy] ]]
@@ -96,12 +92,11 @@ case "$cmd" in
                   fi
                   [[ "$p" != automation ]] || catalog_tsv
                   check ) || rc=1
-                case "$p" in
-                    backup) grep -qx 'EXIST_IS_SERVICES_AUTOMATION_BACKUP=true' "${REPO_DIR}/.env.shared" 2>/dev/null &&
-                                echo "  automation-backup runs it from its next start: docker restart automation-backup" ||
-                                echo "  automation-backup runs it, and is off: ./existential.sh service on automation-backup" ;;
-                    host) echo "  the host's decree daemon runs it: ./existential.sh run host-daemon install, if none runs" ;;
-                esac
+                if [[ "$p" == host ]]; then
+                    grep -qx 'EXIST_IS_SERVICES_AUTOMATION_HOST=true' "${REPO_DIR}/.env.shared" 2>/dev/null &&
+                        echo "  automation-host runs it" ||
+                        echo "  automation-host runs it, and is off: ./existential.sh service on automation-host"
+                fi
             done
         done
         echo "  What it needs beyond a plugin: https://existential.company/docs/flows"
@@ -169,7 +164,7 @@ case "$cmd" in
         n="$1"; dst="${CATALOG}/${n}.md"
         [[ -f "$dst" ]] || { echo "plugin: no ${n} in the catalog: a plugin of your own stays in workspace/.decree/plugins/" >&2; exit 1; }
         # The most privileged project that runs it: nothing changed in the workspace
-        # is ever exported into what backup or the host runs.
+        # is ever exported into what the host runs.
         p="$(projects_of "$dst" | grep -vx automation | head -1 || true)"; p="${p:-automation}"
         cd "$(root_of "$p")"
         [[ -f ".decree/plugins/${n}.md" ]] || { echo "plugin: ${n} is not on in ${PWD}/.decree" >&2; exit 1; }

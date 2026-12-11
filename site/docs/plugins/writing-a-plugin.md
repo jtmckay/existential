@@ -80,8 +80,7 @@ told: `fleet`'s `gpu-leasing` is one.
 
 `plugin on` copies it in and installs it; after that, only `plugin update` ever replaces it.
 Where it goes is its `x-exist-project` key: `automation` (the default to write) for the
-workspace, `backup` for `automation-backup` or `host` for the host's daemon, both of which run
-the repo's own `.decree`.
+workspace, or `host` for `automation-host`, which runs the repo's own `.decree`.
 
 ## Changing it live, then committing
 
@@ -115,8 +114,9 @@ To ask a model, add `model` to what it uses: source `.decree/lib/model.sh` and c
 :::warning[Which daemon?]
 - **`automation`** (`workspace/.decree`): anything that reasons, routes, calls a service API or
   runs one-time setup (an order file). It has the model endpoints, pi and Claude.
-- **`automation-backup`** (the repo's own `.decree`, off by default): anything that needs
-  all of `volumes/` or the master `.env` (backups, `triage`, `notes_pull`). Never an AI call.
+- **`automation-host`** (the repo's own `.decree`, off by default): anything that needs
+  all of `volumes/`, the master `.env` or the host's container engine (backups, `triage`,
+  `notes_pull`, `lease_gpu`). Never an AI call.
 - A job that needs both is two machines.
 :::
 
@@ -170,7 +170,7 @@ glob, and each matching change runs the machine with `path` and `change`. `ocr` 
 echo 'The body.' | docker exec -i automation decree emit --machine my_job --param MY_PARAM=value
 ```
 
-For `automation-backup`'s machines, `docker exec -i automation-backup` instead.
+For `automation-host`'s machines, `docker exec -i automation-host` instead.
 
 ## Chaining: one machine handing work to the next
 

@@ -14,7 +14,7 @@ decree install <name> && decree check   # installed; the automation daemon runs 
 
 `claude`, `opencode` or `pi` in code-server do the same when you ask one for an automation.
 `workspace/.decree/` is writable in every container that mounts the workspace: `automation`,
-code-server, Nextcloud and `automation-backup`.
+code-server, Nextcloud and `automation-host`.
 
 ## What `./existential.sh` does with yours
 
@@ -22,7 +22,7 @@ It installs the repo's plugins (`workspace.example/.decree/plugins/`, the ones o
 checkout's version on every run, and leaves alone any plugin file whose name is not one of the
 repo's. Give yours a name of its own: one the repo ships is refused.
 
-`automation-backup` and the host install only the repo's plugins. Nothing written in the
+`automation-host` installs only the repo's plugins. Nothing written in the
 workspace runs there.
 
 ## What starts it

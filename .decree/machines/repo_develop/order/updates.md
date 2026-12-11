@@ -16,11 +16,11 @@ install, its images and an Ubuntu host current, and say so only when something n
   fast-forward, which changes nothing.
 - `check_versions`: Fridays at noon, one notification listing every pinned image or base image
   with a newer version upstream (`./existential.sh run check-versions`).
-- `update_ubuntu`: Sundays at 01:00 `apt-get upgrade` (nothing removed, the release never
-  changes), and a reboot at 02:00 only when one is required; daily security updates are Ubuntu's
-  own `unattended-upgrades`. The phone hears a failure and a coming reboot.
-- All three are host plugins (`x-exist-project: host`), off until `plugin on`, run by the host
-  daemon, each with `x-exist-topic: host`.
+- An Ubuntu host patches itself: the docs give the `unattended-upgrades` lines (every update,
+  a reboot only when one is required); nothing in the stack needs root for it.
+- Both are host plugins (`x-exist-project: host`), off until `plugin on`, run by
+  `automation-host`, each with `x-exist-topic: host`. `pull_existential` recreates
+  `automation-host` last, from a one-off container, once its own run is over.
 - Guide: *It Looks After Itself*, Staying up to date; Technical: *Updates*.
 
 ## Constraints

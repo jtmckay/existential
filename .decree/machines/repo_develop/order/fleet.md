@@ -12,15 +12,18 @@ each host. Setup never makes this happen on its own: a fleet is chosen, one comm
 ## Outcome
 
 - **The controller** is made by `./existential.sh run fleet controller`, never by the first run:
-  the fleet secret, then Loki, Grafana and the model gateway in containers, and who offers
-  what, `fleet_registry`: a host plugin, recorded by the host daemon and served by
-  `automation-host-api`, so nothing the workspace can write decides where model calls go. It
+  the fleet secret and the report secret, then Loki, Grafana and the model gateway in
+  containers, and who offers what, `fleet_registry`: a host plugin, recorded by
+  `automation-host` and served by `automation-host-api`, its `/fleet/offer` taking only the
+  report secret, which no container but `automation-host` has, so nothing the workspace or an
+  agent can write decides where model calls go. It
   prints the join line, and, until it is done, the recommended second step: make it a
   worker too (`plugin on report_host`, `run host-daemon install`), whose `report_host` puts it on
   the Hosts dashboard, relays the other hosts' notifications to its ntfy (`notify-relay`) and
   pushes its answer (its domain) for workers on your own network.
-- **A worker** is `./existential.sh run fleet join <controller's domain> [<secret>]`, or the first run's
-  answer b: `report_host` and the host daemon, nothing in containers, so it needs no Docker.
+- **A worker** is `./existential.sh run fleet join <controller's domain> [<secret> <report secret>]`, or the first run's
+  answer b: `report_host`, in `automation-host` where there is an engine, else in a decree
+  daemon on the host, so it needs no Docker.
   Every 5 minutes it reports disks, CPU, RAM, VRAM, machines, plugins, crons, containers and
   offers, and alloy ships every decree run live.
 - **Where to report**: `https://model-gateway.<controller's domain>`, on any network: `EXIST_CONTROLLER`

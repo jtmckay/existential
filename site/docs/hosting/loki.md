@@ -30,7 +30,7 @@ decree projects:
 | Label | Values |
 |---|---|
 | `host` | the host the run was on |
-| `project` | `automation`, `automation-backup`, `host` |
+| `project` | `automation`, `host` |
 | `machine` | the machine that ran (`events.jsonl` lines) |
 | `type` | `transition`, `script`, `run_finished`, … (`events.jsonl` lines) |
 | `script` | the script that wrote the output (`decree_script` lines; blank when it is the state's own) |

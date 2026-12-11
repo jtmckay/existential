@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# host-daemon — the host's decree daemon (the repo's own .decree), started now and at every boot.
-#   ./existential.sh run host-daemon install     start it, and at boot: a systemd user unit (Linux)
-#                                                or a LaunchAgent (macOS), plus linger on Linux
+# host-daemon — the decree daemon of the repo's own .decree (the host's plugins).
+#   ./existential.sh run host-daemon install     run it, now and at every boot
 #   ./existential.sh run host-daemon status      is it running, does it start at boot, what it last did
 #   ./existential.sh run host-daemon uninstall   stop starting it at boot (the running daemon stays)
 #   bash src/lib/host-daemon.sh run              the daemon itself, what the tmux session runs
-#   bash src/lib/host-daemon.sh machines         the plugins it runs (not decree's, not backup's)
-# The daemon is a tmux session, existential-host (tmux attach -t existential-host to watch it);
-# what starts it at boot only starts that session, and leaves one that already runs alone.
+#   bash src/lib/host-daemon.sh machines         the plugins it runs (not decree's)
+# With docker or podman here it is a container, automation-host (EXIST_IS_SERVICES_AUTOMATION_HOST),
+# which the engine restarts at boot: install turns it on, and retires a daemon of the kind below.
+# Without one (a worker with no engine) it is a tmux session, existential-host, which a systemd
+# user unit or a LaunchAgent starts at boot.
 # Runs on the host, a Mac included: bash 3.2, BSD tools. Running install twice changes nothing.
 set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -19,6 +20,8 @@ bad()  { echo "  ✗ $*"; }
 note() { echo "  ⚠  $*"; }
 
 running() { tmux has-session -t "=${SESSION}" 2>/dev/null; }
+engine() { command -v podman 2>/dev/null || command -v docker 2>/dev/null; }
+container_on() { grep -qx 'EXIST_IS_SERVICES_AUTOMATION_HOST=true' "${REPO_DIR}/.env.shared" 2>/dev/null; }
 
 # Where decree, tmux, git and docker are: neither systemd nor launchd reads your shell's PATH.
 path_line() {
@@ -39,39 +42,18 @@ needs() {
     return "$miss"
 }
 
-# A plugin automation-backup runs, from the same project: tagged backup. A plain awk
-# over the installed plugin's frontmatter: a host may have no yq.
-backup_tagged() {  # <plugin file>
-    awk 'NR > 1 && /^---$/ {exit} /^x-exist-project:/ {t=1; if (/backup/) b=1; next} t && /^  - / {if (/backup/) b=1; next} {t=0} END {exit !b}' "$1"
-}
-
-# The installed machines this daemon runs, decree's own included (machines lists them).
+# The installed machines the daemon runs, decree's own included (machines lists them).
 host_machines() {
     local f n
     for f in "${REPO_DIR}"/.decree/plugins/*.md; do
         [ -f "$f" ] || continue
         n="$(basename "$f" .md)"
-        [ -f "${REPO_DIR}/.decree/machines/${n}/machine.yml" ] && ! backup_tagged "$f" && echo "$n"
+        [ -f "${REPO_DIR}/.decree/machines/${n}/machine.yml" ] && echo "$n"
     done
     return 0
 }
 
-# The daemon. automation-backup runs the plugins tagged backup in this same project
-# (and decree's prune, while it is on), so this one runs everything but those.
-cmd_run() {
-    cd "$REPO_DIR"
-    local skip="" f n
-    for f in .decree/plugins/*.md; do
-        [ -f "$f" ] || continue
-        n="$(basename "$f" .md)"
-        [ -f ".decree/machines/${n}/machine.yml" ] && backup_tagged "$f" && skip="${skip:+${skip},}${n}"
-    done
-    if grep -qx 'EXIST_IS_SERVICES_AUTOMATION_BACKUP=true' .env.shared 2>/dev/null && [ -f .decree/machines/decree_prune/machine.yml ]; then
-        skip="${skip:+${skip},}decree_prune"
-    fi
-    if [ -n "$skip" ]; then exec decree daemon --exclude-machine "$skip"; fi
-    exec decree daemon
-}
+cmd_run() { cd "$REPO_DIR"; exec decree daemon; }
 
 start_now() {
     if running; then ok "running now (tmux attach -t ${SESSION})"; return 0; fi
@@ -146,7 +128,21 @@ PLIST
     launchctl load "$PLIST" && ok "starts when you log in (a Mac starts LaunchAgents at login)"
 }
 
+# On a host with an engine: automation-host on (the next `docker compose up -d` starts it),
+# and the daemon this script used to start on the host stopped, so one daemon runs the project.
+install_container() {
+    local f="${REPO_DIR}/.env.shared"
+    echo "The host's decree daemon (${REPO_DIR}/.decree): the container automation-host"
+    if grep -q '^EXIST_IS_SERVICES_AUTOMATION_HOST=' "$f" 2>/dev/null; then
+        sed -i.bak 's/^EXIST_IS_SERVICES_AUTOMATION_HOST=.*/EXIST_IS_SERVICES_AUTOMATION_HOST=true/' "$f" && rm -f "${f}.bak"
+    else echo 'EXIST_IS_SERVICES_AUTOMATION_HOST=true' >> "$f"; fi
+    ok "on (EXIST_IS_SERVICES_AUTOMATION_HOST=true); it starts with: ./existential.sh && docker compose up -d"
+    if running; then tmux kill-session -t "=${SESSION}" && ok "stopped the daemon that ran on the host (tmux ${SESSION})"; fi
+    cmd_uninstall
+}
+
 cmd_install() {
+    if [[ -n "$(engine)" ]]; then install_container; return; fi
     needs || return 1
     echo "The host's decree daemon (${REPO_DIR}/.decree):"
     if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
@@ -161,10 +157,17 @@ cmd_install() {
 }
 
 cmd_status() {
-    local last="" r
+    local last="" r e
     echo "The host's decree daemon (${REPO_DIR}/.decree):"
-    if running; then ok "running (tmux attach -t ${SESSION})"; else bad "not running: ./existential.sh run host-daemon install"; fi
-    if [[ -f "$UNIT" ]]; then
+    e="$(engine)"
+    if [[ -n "$e" ]] && container_on; then
+        if [[ -n "$("$e" ps -q --filter 'name=^automation-host$' 2>/dev/null)" ]]; then ok "running (automation-host; ${e##*/} logs automation-host)"
+        else bad "automation-host is on, and not running: docker compose up -d"; fi
+        ! running || note "a daemon runs on the host too (tmux ${SESSION}): ./existential.sh run host-daemon install stops it"
+    elif [[ -n "$e" ]]; then bad "automation-host is off: ./existential.sh run host-daemon install"
+    elif running; then ok "running (tmux attach -t ${SESSION})"; else bad "not running: ./existential.sh run host-daemon install"; fi
+    if [[ -n "$e" ]]; then :
+    elif [[ -f "$UNIT" ]]; then
         if systemctl --user -q is-enabled "${SESSION}.service" 2>/dev/null; then ok "starts at boot (systemd user unit)"; else bad "the unit is there but not enabled: ./existential.sh run host-daemon install"; fi
         [[ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" == yes ]] \
             && ok "linger on: before anyone logs in" \

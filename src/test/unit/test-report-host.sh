@@ -40,7 +40,7 @@ printf '{"type":"transition","machine":"notify"}\n{"type":"run_finished","machin
 printf '{"type":"transition","machine":"look_back"}\n' > "${W}/runs/r2/events.jsonl"
 ( source "${REPO_DIR}/src/utils/plugin.sh"
   plugin_unpack report_host "${I}" ) >/dev/null
-printf 'EXIST_CONTROLLER=ctl.example\nEXIST_FLEET_SECRET=s3cret\n' > "${I}/.env.shared"
+printf 'EXIST_CONTROLLER=ctl.example\nEXIST_FLEET_SECRET=s3cret\nEXIST_FLEET_REPORT_SECRET=r3port\n' > "${I}/.env.shared"
 
 # curl: a header file is kept in $TMP/header; a push keeps its body in $TMP/body.
 mkdir -p "${TMP}/bin"
@@ -158,6 +158,7 @@ assert_eq "its offers go to the controller's fleet_registry, named for this host
     "https://model-gateway.ctl.example/fleet/offer/$(tr 'A-Z_.' 'a-z--' <<<"$h")" "$(cat "${TMP}/offer-to" 2>/dev/null)"
 assert_eq "...localhost swapped for the address the others reach it by" "http://${h}:8080/v1" "$(jq -r .url "${TMP}/offer-body" 2>/dev/null)"
 assert_eq "...and none to Loki" "" "$(lines offer)"
+assert_eq "...with the report secret, which automation never has, not the fleet's" "Authorization: Bearer r3port" "$(cat "${TMP}/header" 2>/dev/null)"
 rm -f "${I}/.decree/machines/lease_gpu/scripts/offers.sh" "${TMP}/offer-to"; report >/dev/null
 assert_eq "none any more: sent once, empty, to clear them" "[]" "$(cat "${TMP}/offer-body" 2>/dev/null)"
 rm -f "${TMP}/offer-to"; report >/dev/null
@@ -221,6 +222,15 @@ rm -f "${TMP}/bin/alloy"
 out="$(report "${TMP}/bin:/usr/bin:/bin")"; rc=$?
 assert_eq "no alloy: still done" "0" "$rc"
 assert_has "...and it says the runs are not shipped" "$out" "alloy is not on PATH"
+
+# The fleet secret is in automation, whose agents read what you are sent: it must not be enough
+# to change an offer, which is where every host sends its calls (and that secret).
+assert_eq "an offer takes only the report secret" "EXIST_FLEET_REPORT_SECRET" \
+    "$(sed -n '/^x-exist-endpoints:/,/^---/p' "${REPO_DIR}/workspace.example/.decree/plugins/fleet_registry.md" | grep -A2 'path: /fleet/offer/' | sed -n 's/.*secret_env: *//p')"
+assert_eq "...which only automation-host-api is given" "1" \
+    "$(grep -c 'EXIST_FLEET_REPORT_SECRET=' "${REPO_DIR}/services/automation/docker-compose.exist.yml")"
+assert_eq "...in the host API's service" "automation-host-api" \
+    "$(awk '/^  [a-z-]+:$/ { s = $1 } /EXIST_FLEET_REPORT_SECRET=/ { sub(":", "", s); print s }' "${REPO_DIR}/services/automation/docker-compose.exist.yml")"
 
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
 

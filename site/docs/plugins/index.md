@@ -71,8 +71,7 @@ and its `x-exist-project` says where it is copied when you turn it on:
 | `x-exist-project` | Where it is copied | What runs it | What it runs |
 |---|---|---|---|
 | `automation` | `workspace/.decree` | the `automation` container | everything that reasons, routes or calls a service |
-| `backup` | the repo's own `.decree` | [automation-backup](../decree/automation-backup.md) | backups, triage, workspace sync |
-| `host` | the repo's own `.decree` | [the host daemon](../hosting/host-daemon.md) | what runs on the host itself: [updates](../hosting/updates.md) |
+| `host` | the repo's own `.decree` | [automation-host](../hosting/host-daemon.md) | what looks after the host: backups, triage, [updates](../hosting/updates.md), reports, GPU leases |
 
 None of them is on until you say so: `./existential.sh plugin on <name>` copies it, and
 whatever it needs, into its project's `.decree/plugins/`, `decree install`s it, and prints each

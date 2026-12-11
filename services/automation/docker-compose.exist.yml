@@ -113,53 +113,83 @@ services:
       timeout: 3s
       retries: 3
 
-  # Off unless EXIST_IS_SERVICES_AUTOMATION_BACKUP=true: backups are not Core.
-  # The backups, triage, notes_pull and workspace_sync: every volume and the master
-  # .env, so it runs a fixed set of machines, no agent and no router.
-  automation-backup:
-    container_name: automation-backup
+  # Off unless EXIST_IS_SERVICES_AUTOMATION_HOST=true. The host's decree daemon: the repo's
+  # own .decree, every plugin `plugin on` put there (x-exist-project host), so nothing runs
+  # on the host itself. It reaches the host's container engine through its socket
+  # (lease_gpu's GPU containers, pull_existential's compose up, report_host's container
+  # list): with rootless podman it is your user, with docker it is root on the host.
+  # So it shares nothing `automation` can write and it runs: not its /data (HOME), not
+  # its /secrets, not Claude's config. What it reads from `automation`'s side (the
+  # workspace, every volume) is data it copies, never code it runs.
+  automation-host:
+    container_name: automation-host
     image: existential/decree:local  # built from this folder by existential-adhoc
     pull_policy: never
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    # Its reports, leases and notifications name the host, not the container.
+    hostname: ${EXIST_HOST_NAME:-existential}
+    # The engine's socket, the one way it changes the host, is the boundary; nothing here
+    # escalates past it. label=disable: it reads the whole checkout, which is not relabelled.
     security_opt:
       - no-new-privileges:true
+      - label=disable
     restart: unless-stopped
+    # The daemon (~45 MiB), a backup's dump, or an agent run (a few hundred MiB).
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 1G
+    x-exist-engine:
+      rootless-podman:
+        userns_mode: keep-id
+        environment:
+          CONTAINER_HOST: unix:///run/podman/podman.sock
+        volumes:
+          - /run/user/${EXIST_PUID:-1000}/podman/podman.sock:/run/podman/podman.sock
+      docker:
+        # The socket's group (EXIST_DOCKER_GID, which ./existential.sh records): docker's own.
+        group_add:
+          - "${EXIST_DOCKER_GID:-999}"
+        volumes:
+          - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - exist
+    # The host itself: a service the host publishes (localhost in .decree/.env, 127.0.0.1
+    # in a plugin) is host.docker.internal from here.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # The master env, deliberately: db_backup reads each service's own credentials.
     env_file:
       - ../../.env
     environment:
       - TZ=${EXIST_TZ:-}
       - EXIST_HOST_NAME=${EXIST_HOST_NAME:-}
-      # Its machines need only "is the service up"; triage clears this per test.
+      - EXIST_HOST_ADDRESS=host.docker.internal
+      # report_host's disks (and whether there is an nvidia card): the host's / is at /host, read-only.
+      - EXIST_HOST_ROOT=/host
+      # Backup's machines need only "is the service up"; triage clears this per test.
       - EXIST_TEST_LIVENESS_ONLY=true
-      - IN_CONTAINER=1
-      # It runs only the installed plugins tagged backup (entrypoint.sh); the host's daemon, the rest.
-      - DECREE_TAG=backup
       - NTFY_URL=${EXIST_NTFY_URL}
       - NTFY_USER=${EXIST_NTFY_USER:-}
       - NTFY_PASSWORD=${EXIST_NTFY_PASSWORD:-}
+      # The image's HOME is the throwaway layer; /data (decree_host_data, its own) survives a recreate.
+      - HOME=/data
+    working_dir: ${EXIST_REPO_DIR}
     volumes:
-      # The repo's own .decree, where `plugin on` puts the backup plugins; machines,
-      # plugins and lib read-only here: what runs is changed only from the host.
-      - ../../.decree:/work/.decree:z
-      - ../../.decree/machines:/work/.decree/machines:ro,z
-      - ../../.decree/plugins:/work/.decree/plugins:ro,z
-      - ../../.decree/lib:/work/.decree/lib:ro,z
-      - ./secrets:/secrets:ro,z
+      # The checkout at the same path as on the host, so a path it hands the engine (a
+      # compose file's, lease_gpu's volumes/) means the same there. Read-write: it pulls.
+      - ../../:${EXIST_REPO_DIR}
+      # The same checkout at /repo, read-only, for triage (each service's exist.test.sh).
+      - ../../:/repo:ro
+      - /:/host:ro
+      # Its own secrets (the backups' rclone.conf, notes_pull's key), never `automation`'s.
+      - ./secrets-host:/secrets:ro,z
       # Every volume, read-write for restore: a new service needs no backup wiring.
-      - ../../volumes:/volumes:z
+      - ../../volumes:/volumes
       - workspace:/workspace:z
       - workspace_share:/workspace-nas
       - notes_share:/notes-nas:ro
-      - decree_data:/data:z
-      # The repo, read-only, for triage (each service's exist.test.sh, .env.shared).
-      - ../../:/repo:ro
+      - decree_host_data:/data:z
 
   # Off unless EXIST_IS_SERVICES_AUTOMATION_HOST_API=true. The host API: decree-go in
   # front of the repo's own .decree (the host daemon works its queue), on the host's
@@ -185,6 +215,9 @@ services:
       - "8801:8801"
     environment:
       - EXIST_FLEET_SECRET=${EXIST_FLEET_SECRET:-}
+      # fleet_registry's /fleet/offer only: the fleet secret, which automation holds to lease,
+      # cannot change where the fleet's calls go.
+      - EXIST_FLEET_REPORT_SECRET=${EXIST_FLEET_REPORT_SECRET:-}
     volumes:
       - ../../.decree:/project/.decree:ro,z
     healthcheck:
@@ -195,6 +228,8 @@ services:
 
 x-exist-volumes:
   decree_data: {}
+  # automation-host's HOME and run state, apart from automation's decree_data.
+  decree_host_data: {}
   # The user's workspace, shared with nextcloud, code-server and qmd. Declared identically everywhere.
   workspace: {}
   # code-server's, for its Claude Code login.

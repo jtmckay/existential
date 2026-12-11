@@ -24,7 +24,7 @@ Dashboards for [Prometheus](./prometheus.md) metrics and [Loki](./loki.md) logs,
 | Decree Run Detail dashboard | `provisioning/dashboards/decree-run-detail.json` | One run's `events.jsonl` and script output, by run ID |
 | Hosts dashboard | `provisioning/dashboards/hosts.json` | Every host that reports: free disk space, CPU, RAM and VRAM, each GPU card's leases and a link to the GPUs page that takes one, containers running, plugins and crons per project ([Controller and Workers](./controller-and-workers.md)) |
 | Notifications dashboard | `provisioning/dashboards/notifications.json` | Every notification the stack sent to ntfy: which topics, and what each said |
-| decree alerts | `provisioning/alerting/decree.yaml` | A failed run in `automation-backup` or a host's own project, a backup with no `done` run in 48h, a container that stopped running on a host, or a host that stopped reporting → one ntfy notification |
+| decree alerts | `provisioning/alerting/decree.yaml` | A failed run in a host's own project (`automation-host`), a backup with no `done` run in 48h, a container that stopped running on a host, or a host that stopped reporting → one ntfy notification |
 
 The GPUs link is `/gpu?orgId=0`, and the Run link `/run?orgId=0`: Grafana keeps a plain `/...` link inside its own app, where neither is a page, and loads the page for real only for another organisation's link; both pages ignore the query.
 
@@ -35,7 +35,7 @@ Grafana re-reads the dashboards directory every 30 seconds, so a dashboard JSON 
 ## Decree Overview dashboard
 
 Every decree run on every host that reports, in each of existential's projects (`automation`,
-`automation-backup`, `host`), filterable by `host`, `project` and `machine`. Each host's alloy
+`host`), filterable by `host`, `project` and `machine`. Each host's alloy
 ships its runs live ([Loki](./loki.md)), so a run is here seconds after it ends:
 
 - **Not 'done' runs** — every run that ended in anything but `done`: host, project, machine,
@@ -67,8 +67,8 @@ A message something else publishes to ntfy (your own `curl`) is not here.
 - **New datasource**: add a YAML file to `hosting/grafana/provisioning/datasources/`.
 - **Alerts**: unified alerting. `provisioning/alerting/decree.yaml` provisions the ntfy contact
   point (a webhook to the `host` topic, authenticated as `EXIST_NTFY_USER`) and two rules on Loki, each repeating at
-  most every 6 hours per machine: `decree run failed`, a run in `automation-backup` or a host's
-  own project that ended `failed` in the last 10 minutes, and `backup has not run`, a
+  most every 6 hours per machine: `decree run failed`, a run in a host's
+  own project (`automation-host`) that ended `failed` in the last 10 minutes, and `backup has not run`, a
   `db_backup`, `volume_backup` or `sqlite_backup` that ran in the last 8 days but has not ended
   `done` in 48 hours. The `automation` daemon reports its own runs without Grafana
   ([When a run needs you](../decree/decree.md#when-a-run-needs-you)), so it is left out. Rules made in

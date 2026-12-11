@@ -55,6 +55,7 @@
 
 # Decree
 services/automation/secrets/*
+services/automation/secrets-host/
 
 # LightRAG
 **/lightrag/rag_storage

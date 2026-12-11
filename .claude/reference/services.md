@@ -210,7 +210,7 @@ both non-nvidia vendors because CTranslate2 has no ROCm backend — without it t
 and then dies on the first request), and an `x-exist-gpu.<vendor>: {}` is a legitimate way to
 record "considered, nothing to do" rather than leaving the case looking forgotten.
 
-`automation-backup` runs as the host user like everything else — the volume data it tars is
+`automation-host` runs as the host user like everything else — the volume data it tars is
 host-owned by the `volumes/` convention, so it needs no extra privilege. **DB/cache
 images** (postgres, mariadb, mongo, redis) also run as the host user, but the data volume must be
 owned by that uid first — pinning `user:` on a dir already initialized under the image's old
@@ -219,10 +219,12 @@ service uid breaks startup until the volume is `chown`-ed. Never use `user: "0:0
 ## Decree image & daemons
 
 The decree image is built **once** from `services/automation/Dockerfile` by
-`existential-adhoc`, tagged `existential/decree:local`; both `automation` and `automation-backup`
-reference it via `image:` (not rebuild). WORKDIR is `/work` (`automation-backup`'s project at
-`/work/.decree`); `automation` runs from `/workspace`, as code-server does, so a path means the same
-in both. The
+`existential-adhoc`, tagged `existential/decree:local`; both `automation` and `automation-host`
+reference it via `image:` (not rebuild). `automation-host` runs from the checkout, mounted at the
+path it has on the host (`${EXIST_REPO_DIR}`, which `generate-compose.ts` fills in), so a path it
+hands the host's engine means the same there; `automation` runs from `/workspace`, as code-server
+does. The image carries the engine clients (podman-remote and podman-compose, the docker CLI and its
+compose plugin); the entrypoint puts the one whose socket is mounted first on `PATH`. The
 entrypoint adds the passwd entry for `EXIST_PUID` and `exec`s `decree daemon`, which runs
 migrations, the inbox and cron itself. Baked healthcheck: `grep -q decree /proc/1/comm`.
 Adhoc disables the healthcheck. What a machine is and how the two projects are laid out:
@@ -231,8 +233,8 @@ Adhoc disables the healthcheck. What a machine is and how the two projects are l
 **There are at most two daemons, and services do not get their own.** Both are in one folder,
 `services/automation` (`EXIST_IS_SERVICES_AUTOMATION`, Core everywhere and not in `service`'s
 picker: decree is the glue), beside its two decree-go APIs. `automation` and `automation-api` are
-Core; `automation-backup` and `automation-host-api` are off by default, each under a flag of its
-own (`EXIST_IS_SERVICES_AUTOMATION_BACKUP`, `..._HOST_API`): `generate-compose.ts` has a container
+Core; `automation-host` and `automation-host-api` are off by default, each under a flag of its
+own (`EXIST_IS_SERVICES_AUTOMATION_HOST`, `..._HOST_API`): `generate-compose.ts` has a container
 whose `<category>/<name>` is a flag follow that flag, and the rest follow the folder's, which is
 on when any of them is. Each daemon is its own decree project:
 
@@ -256,19 +258,25 @@ on when any of them is. Each daemon is its own decree project:
   `handlers.yml` and `decree-go.yml`. From then on each is the person's.
   `workspace/notes/` is mounted read-only over `/workspace`, so nothing it runs, Claude in
   `auto` mode included, changes a note; machines write under `workspace/ai/`.
-- **`automation-backup`** mounts the repo's own `.decree`, with its `plugins/`, `machines/` and
-  `lib/` read-only, so nothing a run does changes the code it runs; each backup machine's
-  `state/` is a link to its writable `store/`. It runs only the installed plugins tagged
-  `backup` (and `decree_prune`); the host's daemon, when there is one, runs the rest.
+- **`automation-host`** runs the repo's own `.decree`: every installed host plugin. It mounts
+  the checkout read-write (`pull_existential` pulls it) and the host engine's socket
+  (`x-exist-engine`: podman's under rootless podman, docker's, with its group, elsewhere), so it
+  can do what the engine's socket can: your user's with rootless podman, root's with docker.
+  So it shares nothing `automation` can write: not `decree_data` (its `/data` and `HOME` are
+  `decree_host_data`), not `secrets/` (its `/secrets` is `secrets-host/`, read-only, where
+  `run rclone` and `notes_pull`'s key go), not Claude's config. What it reads of
+  `automation`'s (the workspace, `volumes/`) it copies, never runs. It reaches the host's ports at
+  `host.docker.internal` (`EXIST_HOST_ADDRESS`, which plugins swap for `localhost`), sees the
+  host's `/` read-only at `/host` (`EXIST_HOST_ROOT`), and is named for the host (`hostname:`).
 
-| | `automation` | `automation-backup` |
+| | `automation` | `automation-host` |
 |---|---|---|
-| Runs | routing, notes, file handlers, agent_task, **every order file** | `volume_backup`, `db_backup`, `sqlite_backup`, `notify`, `prune`, **`triage`** (+ `notes_pull`, opt-in) |
-| Sees | `/workspace` read-write but `notes/` read-only, `decree_data` | **`/repo` read-only**, `volumes/` read-write, `/workspace` read-write, `/secrets` read-only, `decree_data` |
+| Runs | routing, notes, file handlers, agent_task, **every order file** | the backups, `notify`, `prune`, **`triage`**, `notes_pull`, `workspace_sync`, `pull_existential`, `report_host`, `check_versions`, `lease_gpu`, `fleet_registry` (each opt-in) |
+| Sees | `/workspace` read-write but `notes/` read-only, `decree_data` | **the checkout** read-write and at `/repo` read-only, `volumes/` read-write, `/workspace` read-write, `secrets-host/` at `/secrets` read-only, `/host` read-only, the engine's socket, `decree_host_data` |
 | Credentials | enumerated, only the keys its scripts use | the **master `.env`** via `env_file` |
 | Model access | the role's OpenAI-compatible `/v1` URL (`lib/model.sh`), and pi on it with tools (`lib/pi.sh`) | none — nothing here reasons |
 
-**Why `triage` is on the backup side.** It reads the whole repo — every service's
+**Why `triage` is on the host side.** It reads the whole repo — every service's
 `exist.test.sh` plus `.env.shared` — and the credentials those tests authenticate with. That is
 the same bulk read access backups need, and it is the *only* thing that ever wanted `/repo`
 mounted, so the mount followed it. Putting it in `automation` meant the container that runs
@@ -288,7 +296,7 @@ exists to catch. See `testing.md`.
 The split is the whole design. Backups need every volume and every DB credential; nothing else
 does, and the container that runs an agent with terminal access must not have them. So
 `automation` gets breadth of *reach* (it talks to services over the bridge, which needs no volume
-at all) and `automation-backup` gets breadth of *data*, and neither gets both.
+at all) and `automation-host` gets breadth of *data* and the host, and neither gets both.
 
 This replaced a `<slug>-decree` sidecar per backup-eligible service. Those isolated each service
 to its own volumes and creds, which was stricter — the trade was deliberate: ten sidecars meant a
@@ -307,7 +315,7 @@ daemon start). Add an order file for a new service and you add its `wait_for_*` 
 
 **The two APIs are decree-go containers** (its release image, pinned on `DECREE_TAG`'s minor),
 each in front of one project, mounted read-only: `automation-api` the workspace's, and
-`automation-host-api` the repo's own `.decree` (the host daemon's, on the host's `:8801` behind
+`automation-host-api` the repo's own `.decree` (`automation-host`'s, on the host's `:8801` behind
 the fleet secret). Each queues through its project's daemon socket, `.decree/daemon.sock`, and
 writes nothing itself. Each endpoint in `workspace/.decree/decree-go.yml` (seeded from
 `automation/`) turns an authenticated POST into a message for one fixed machine; edits load

@@ -1,7 +1,7 @@
 ---
 name: triage
 x-exist-topic: host
-x-exist-project: backup
+x-exist-project: host
 machine:
   description: Run every enabled service's own exist.test.sh, and notify when one breaks or recovers.
   data:
@@ -36,7 +36,7 @@ scripts:
     #
     # ── Why it quiets itself ─────────────────────────────────────────────────────
     #
-    # It runs in automation-backup, which is off by default (Core ships only the
+    # It runs in automation-host, which is off by default (Core ships only the
     # essentials). Once on, it runs from the start and QUIETS ITSELF instead of
     # waiting to be turned off:
     # every consecutive all-green round pushes the next check further out
@@ -57,7 +57,7 @@ scripts:
     # to write. That is the point — service-health probes ONE url you named, this
     # probes everything you have.
     #
-    # Requires the repo mounted read-only at /repo (automation-backup's compose does
+    # Requires the repo mounted read-only at /repo (automation-host's compose does
     # this) because the tests live with their services.
     #
     # ── Params ───────────────────────────────────────────────────────────────────
@@ -215,7 +215,7 @@ scripts:
     }${_fixed:+Recovered: ${_fixed% }
     }
     ${#PASSED[@]} of ${TOTAL} services healthy.
-    Details: docker exec automation-backup cat ${TRIAGE_REPORT}
+    Details: docker exec automation-host cat ${TRIAGE_REPORT}
     NOTIFY
             echo "Notified: ${_broke:+broke=${_broke% }}${_fixed:+ fixed=${_fixed% }}"
         fi
@@ -281,8 +281,8 @@ cron:
     the difference between this and `service-health`, which probes one URL you named.
 
     Where to look:
-      docker exec automation cat /data/triage/status.md    the plain-language answer
-      docker logs automation                               the run, with failing lines
+      docker exec automation-host cat /data/triage/status.md   the plain-language answer
+      docker logs automation-host                          the run, with failing lines
       Grafana                                          exist_service_healthy per service
 
     Tuning (add as frontmatter keys above):

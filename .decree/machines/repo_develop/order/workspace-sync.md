@@ -10,7 +10,7 @@ and Nextcloud often runs on a different server than the stack.
 
 ## Outcome
 
-- With automation-backup on and `./existential.sh plugin on workspace_sync`, `rclone bisync`
+- With automation-host on and `./existential.sh plugin on workspace_sync`, `rclone bisync`
   runs every minute, both ways, with one other copy: a NAS folder
   (`EXIST_NFS_SHARE_WORKSPACE`, mounted by Compose; when set it is the only other copy) or a
   Nextcloud folder (`EXIST_NEXTCLOUD_DOMAIN`, `EXIST_NEXTCLOUD_USER`,

@@ -121,7 +121,7 @@ HA automations are defined in YAML or via the UI under **Settings → Automation
 ## Backup
 
 Not wired up yet. `homeassistant_data` (recorder SQLite DB + `configuration.yaml`
-+ everything else in `/config`) has no `automation-backup` cron — unlike most other
++ everything else in `/config`) has no `automation-host` cron — unlike most other
 services in this stack, nothing currently copies it off-box. To add one, add
 `homeassistant_data homeassistant` to the `VOLUMES:` block of `volume_backup`'s cron files
 (`workspace.example/.decree/plugins/volume_backup.md`), and turn it on with

@@ -1,7 +1,7 @@
 ---
 name: db_backup
 x-exist-topic: host
-x-exist-project: backup
+x-exist-project: host
 machine:
   description: Dump each listed database (postgres, mariadb, mongo), upload the dumps with rclone under the tier, and prune past retention.
   data:
@@ -24,10 +24,10 @@ scripts:
     #
     # Triggered by its own cron files, in .decree/machines/db_backup/cron/ (the repo's own), whose params
     # (TIER, TARGETS) are this machine's data. Credential vars
-    # come from automation-backup's environment, which is the master .env.
+    # come from automation-host's environment, which is the master .env.
     #
     # Manual invocation:
-    #   docker exec automation-backup decree emit --machine db_backup \
+    #   docker exec automation-host decree emit --machine db_backup \
     #       --param TIER=nightly --param TARGETS="..." </dev/null
     #
     # $TARGETS format (one entry per line, whitespace-separated):
@@ -166,7 +166,7 @@ cron:
     A container that is not running here (its service is off) is skipped, so the list
     names every service that has a database; delete a line to stop backing one up.
 
-    Credentials are each service's own env vars, which reach automation-backup through
+    Credentials are each service's own env vars, which reach automation-host through
     the master .env. `_LITERAL_<value>` is a fixed username.
   db-backup-weekly.md: |
     ---

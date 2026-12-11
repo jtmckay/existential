@@ -40,8 +40,11 @@ number of times, never need sudo, and leave the stack starting with the computer
   the stack pins) is offered in one go with the commands shown, and Enter runs them (a package
   manager's through sudo, which asks its own password), so setup goes on with Enter after
   Enter. Without a terminal, or on `n`, nothing runs and each command is printed instead.
-- **The host's decree daemon is installed, not just started.** `./existential.sh run
-  host-daemon install` starts it now and at every boot: a systemd user unit
+- **The host's decree daemon is installed, not just started.** With docker or podman it is the
+  container `automation-host`: `./existential.sh run host-daemon install` turns it on (and stops
+  a daemon it ran on the host before), and every run with a host plugin on offers that with
+  Enter while it is off, before it writes the compose file. Without an engine, `install` starts
+  it now and at every boot: a systemd user unit
   (`existential-host.service`, the checkout's folder and the `PATH` its tools are on, enabled,
   with linger on, asking before `sudo loginctl enable-linger` where that takes root), or a
   LaunchAgent on a Mac; the daemon is the `existential-host` tmux session, never started twice.
@@ -79,7 +82,7 @@ number of times, never need sudo, and leave the stack starting with the computer
 - **Given** a worker missing tmux, with a terminal
   **When** `./existential.sh` runs
   **Then** it shows the command that installs tmux and runs it on Enter
-- **Given** a Linux worker with systemd and no daemon, with a terminal
+- **Given** a Linux worker with systemd, no container engine and no daemon, with a terminal
   **When** `./existential.sh` runs and the offer is taken with Enter
   **Then** `systemctl --user is-enabled existential-host` says enabled and `tmux has-session -t
   =existential-host` succeeds

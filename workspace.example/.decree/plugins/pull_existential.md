@@ -46,8 +46,17 @@ scripts:
     if [[ "$(git rev-parse HEAD)" == "$before" ]]; then echo "update: up to date"; exit 0; fi
     ./existential.sh </dev/null
     # A host with an engine but no services (a worker) has no docker-compose.yml.
+    self=""
     if [[ -n "$DOCKER_CMD" && -f docker-compose.yml ]]; then
-        $DOCKER_CMD compose up -d
+        # Run in automation-host, recreating it would end this run halfway (a compose stops
+        # it before it makes the new one): every other service now, and it last, below.
+        if [[ -z "${EXIST_HOST_ADDRESS:-}" ]]; then $DOCKER_CMD compose up -d
+        else
+            self=automation-host
+            others="$($DOCKER_CMD compose config --services | grep -vx "$self" || true)"
+            # shellcheck disable=SC2086  # service names
+            [[ -z "$others" ]] || $DOCKER_CMD compose up -d $others
+        fi
         # Every container is on its new image now, so an image none uses is an old
         # version (a moved pin keeps its old tag, so it is never "dangling").
         $DOCKER_CMD image prune -af >/dev/null || true
@@ -56,6 +65,18 @@ scripts:
     fi
     tell "Updated" "Now at $(git log -1 --format='%h %s') ($(git log --oneline "${before}..HEAD" | wc -l | tr -d ' ') new)."
     echo "pull_existential: $(git log --oneline "${before}..HEAD" | wc -l) commits, now $(git log -1 --format=%h)"
+    # automation-host itself, from a one-off container of its image that outlives it: once
+    # this run has ended, made again on its new definition and image (podman-compose makes a
+    # container again only for a new definition, so --force-recreate).
+    if [[ -n "$self" ]]; then
+        sock="$($DOCKER_CMD inspect "$self" --format '{{range .Mounts}}{{if or (eq .Destination "/run/podman/podman.sock") (eq .Destination "/var/run/docker.sock")}}{{.Source}}:{{.Destination}}{{end}}{{end}}')"
+        u=(--user "$(id -u):$(id -g)" --group-add "$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 0)")
+        [[ "$DOCKER_CMD" != podman ]] || u=(--userns keep-id)
+        $DOCKER_CMD rm -f "${self}-update" >/dev/null 2>&1 || true
+        $DOCKER_CMD run -d --rm --name "${self}-update" "${u[@]}" --security-opt label=disable \
+            -v "$sock" ${CONTAINER_HOST:+-e CONTAINER_HOST="$CONTAINER_HOST"} -v "${repo}:${repo}" -w "$repo" \
+            existential/decree:local bash -c "sleep 15; ${DOCKER_CMD} compose up -d --force-recreate ${self}" >/dev/null
+    fi
 cron:
   pull_existential.md: |
     ---
@@ -70,6 +91,6 @@ Keeps this install on its branch: every 15 minutes it pulls, fast-forward only, 
 `docker compose up -d`, then deletes the images no container uses any more. Your phone hears when it updated, and when a pull could not
 fast-forward, which changes nothing.
 
-It runs in the host's own decree project, the repo's own `.decree`, so a decree daemon has to be
-running there, started at boot: `./existential.sh` says so while it is not. `./existential.sh plugin on pull_existential`
+It runs in the host's own decree project, the repo's own `.decree`, in `automation-host`
+(`./existential.sh` says so while it is off), which it brings up to date last, once its run is over. `./existential.sh plugin on pull_existential`
 turns it on.

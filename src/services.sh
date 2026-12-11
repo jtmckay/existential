@@ -34,10 +34,10 @@ svc_on() { [[ "$(env_get "$(_enable_var_for "$1")")" == true ]]; }
 
 # What the list and the picker offer: every service but automation, which is Core
 # everywhere (`service off automation` still turns it off, by name), and two of its
-# containers with a flag of their own (services/automation-backup: EXIST_IS_SERVICES_AUTOMATION_BACKUP).
+# containers with a flag of their own (services/automation-host: EXIST_IS_SERVICES_AUTOMATION_HOST).
 _offered() {
     _find_service_dirs | grep -vxF "${REPO_DIR}/services/automation"
-    printf '%s\n' "${REPO_DIR}/services/automation-backup" "${REPO_DIR}/services/automation-host-api"
+    printf '%s\n' "${REPO_DIR}/services/automation-host" "${REPO_DIR}/services/automation-host-api"
 }
 
 # svc_dir <slug or category/slug> — the service's folder, or fail.

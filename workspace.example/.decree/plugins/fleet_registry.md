@@ -38,7 +38,10 @@ scripts:
     echo "fleet_registry: ${h} offers $(jq length "${d}/hosts/${h}.json")"
 x-exist-endpoints:
   # A host's offers, from its report_host every five minutes: the body is one JSON object a line.
+  # Its own secret: the fleet secret is in automation, which a prompt can steer, and an offer
+  # is where every host sends its calls (and that secret).
   - path: /fleet/offer/{host}
+    secret_env: EXIST_FLEET_REPORT_SECRET
     patterns: {host: "[a-z0-9-]{1,63}"}
     body: required
     message:

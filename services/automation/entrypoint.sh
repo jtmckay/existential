@@ -9,6 +9,16 @@ if ! getent passwd "$(id -u)" >/dev/null 2>&1; then
   echo "decree:x:$(id -u):$(id -g):decree:${HOME:-/home/decree}:/bin/bash" >> /etc/passwd
 fi
 
+# The host's container engine (automation-host, and pull_existential's one-off that
+# recreates it): its socket is mounted, and the client that speaks to it is linked into
+# /usr/local/lib/exist/bin, first on PATH, so `podman`, `docker` and their compose are the
+# host's, whichever it runs, in every run and every `docker exec`.
+if [[ -S /run/podman/podman.sock ]]; then
+  ln -sf /usr/local/lib/exist/podman/* /usr/local/lib/exist/bin/
+elif [[ -S /var/run/docker.sock ]]; then
+  ln -sf /usr/local/lib/exist/docker/* /usr/local/lib/exist/bin/
+fi
+
 # A one-off command (`docker run existential/decree:local decree check`).
 if [[ $# -gt 0 ]]; then
   exec "$@"
@@ -30,36 +40,23 @@ if [[ "${ATTENTION_NOTIFY:-}" == 1 ]]; then
   ( while :; do bash /usr/local/lib/exist/attention-notify.sh || true; sleep 5; done ) &
 fi
 
-# pi's provider and MCP servers (lib/pi.sh), rewritten every boot so a
-# changed chat endpoint or a disabled add-on follows. Only where pi is installed:
-# automation-backup runs no agent.
-if [[ -f .decree/lib/pi.sh ]]; then
-  ( . .decree/lib/pi.sh && pi_configure ) || echo "[entrypoint] pi not configured" >&2
+# After the host rebooted (its boot time, /proc/stat's btime, is new), a decree_lease
+# machine's last mode is gone with the services that held it: a lease for that same mode
+# would skip the swap that starts it. Unknown makes the next lease swap. Not on a plain
+# restart of this container, when those services still run.
+if [[ -n "${EXIST_HOST_ROOT:-}" && -d .decree/machines ]]; then
+  booted="$(awk '/^btime/ {print $2}' /proc/stat 2>/dev/null || true)"
+  if [[ -n "$booted" && "$booted" != "$(cat .decree/.host-booted 2>/dev/null || true)" ]]; then
+    for m in .decree/machines/*/state/leases/*/mode; do [[ -f "$m" ]] && : > "$m"; done
+    echo "$booted" > .decree/.host-booted
+  fi
 fi
 
-# DECREE_TAG=backup (automation-backup): the repo's own .decree is shared with the
-# host's daemon, and this one runs only the installed plugins tagged for it
-# (x-exist-project), with decree's prune; the host's runs the rest. One daemon
-# serves the project's socket, which the host API queues through, and the host's
-# is the one that stays up: while host plugins are installed, this one gives it a
-# minute to start first. Nothing tagged here yet: it waits for `plugin on`.
-if [[ -n "${DECREE_TAG:-}" ]]; then
-  tagged() {
-    local f n
-    for f in .decree/plugins/*.md; do
-      [[ -f "$f" ]] || continue; n="$(basename "$f" .md)"
-      [[ -f ".decree/machines/${n}/machine.yml" ]] || continue
-      if [[ "$n" == decree_prune ]] || DECREE_TAG="$DECREE_TAG" yq --front-matter=extract -e \
-          '[.["x-exist-project"] // "automation"] | flatten | contains([strenv(DECREE_TAG)])' "$f" >/dev/null 2>&1; then echo "$n"; fi
-    done | paste -sd, -
-  }
-  until [[ -n "$(tagged)" ]]; do sleep 30; done
-  for m in .decree/machines/*/machine.yml; do
-    [[ -f "$m" && ",$(tagged)," != *",$(basename "$(dirname "$m")"),"* ]] || continue
-    for _ in $(seq 60); do [[ -S .decree/daemon.sock ]] && break; sleep 1; done
-    break
-  done
-  exec decree daemon --no-color --interval 2s --machine "$(tagged)"
+# pi's provider and MCP servers (lib/pi.sh), rewritten every boot so a
+# changed chat endpoint or a disabled add-on follows. Only where pi is installed:
+# the repo's own .decree (automation-host) may have none.
+if [[ -f .decree/lib/pi.sh ]]; then
+  ( . .decree/lib/pi.sh && pi_configure ) || echo "[entrypoint] pi not configured" >&2
 fi
 
 # The daemon runs each machine's order files at start (decree's `decree_order` plugin),

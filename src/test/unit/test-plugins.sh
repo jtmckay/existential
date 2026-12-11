@@ -71,12 +71,12 @@ assert_eq "an unknown plugin fails" "1" "$(plug on nope >/dev/null; echo $?)"
 plug on pull_existential >/dev/null
 assert_eq "a host plugin is installed in the repo's own .decree" "yes" "$(is_file "${R}/.decree/machines/pull_existential/machine.yml")"
 assert_eq "...and not in the workspace" "no" "$(is_file "${D}/machines/pull_existential/machine.yml")"
-assert_eq "the host gets nothing tagged for the workspace" "no" "$(is_file "${R}/.decree/machines/notify/machine.yml")"
+assert_eq "the host gets nothing tagged for the workspace alone" "no" "$(is_file "${R}/.decree/plugins/skill.md")"
+assert_eq "...but its kernel, notify included" "yes" "$(is_file "${R}/.decree/machines/notify/machine.yml")"
 out="$(plug on triage)"
-assert_has "a plugin for automation-backup, which is off, says so" "$out" "automation-backup runs it, and is off"
+assert_has "a host plugin, with automation-host off, says so" "$out" "automation-host runs it, and is off"
 assert_eq "...in the repo's .decree, with notify" "yes" "$(is_file "${R}/.decree/machines/notify/machine.yml")"
-assert_eq "...its state/ a link into the store, as the container mounts it" "yes" "$( [[ -L "${R}/.decree/machines/triage/state" ]] && echo yes || echo no)"
-assert_eq "...but a host plugin's is decree's own folder" "no" "$( [[ -L "${R}/.decree/machines/pull_existential/state" ]] && echo yes || echo no)"
+assert_eq "...its state/ decree's own folder, as every host plugin's" "no" "$( [[ -L "${R}/.decree/machines/triage/state" ]] && echo yes || echo no)"
 
 echo ""; echo "=== list ==="
 out="$(plug list)"; rc=$?

@@ -55,7 +55,7 @@ see above).
 
 **There is no Alertmanager in this stack.** These rules are visible at
 `https://prometheus.<domain>/alerts` and nowhere else. The alerts that reach you are
-[Grafana](./grafana.md)'s, off Loki: a run in `automation-backup` or a host's own project that ends
+[Grafana](./grafana.md)'s, off Loki: a run in a host's own project (`automation-host`) that ends
 in `failed`, and a backup machine with no run ended `done` in 48 hours, each send an ntfy
 notification.
 The `automation` daemon reports its own failed and waiting runs without either

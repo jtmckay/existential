@@ -24,7 +24,7 @@ phone when one breaks, and again when it recovers. Nothing to configure: what is
 checked.
 
 ```bash
-./existential.sh service on automation-backup
+./existential.sh service on automation-host
 ./existential.sh plugin on triage
 ```
 
@@ -36,27 +36,26 @@ Every service's files and databases, nightly and weekly, to a place you choose: 
 a NAS, or cloud storage.
 
 ```bash
-./existential.sh service on automation-backup
+./existential.sh service on automation-host
 ./existential.sh plugin on volume_backup db_backup sqlite_backup
 ./existential.sh run rclone           # where the backups go
 ```
 
 Restore with `./existential.sh run backup-restore`. Core ships no backups: until you turn these
 on, or put `workspace/` under git with a remote of your own, your workspace is on one
-disk. More: [Automation Backup](../decree/automation-backup.md).
+disk. More: [The Host Daemon](../hosting/host-daemon.md).
 
 ## Staying up to date
 
-All three run on the host itself, in [the host daemon](../hosting/host-daemon.md), which has to
-be started once.
+Both run in [the host daemon](../hosting/host-daemon.md), which `./existential.sh` offers to
+turn on.
 
 - **Follow the release**: every 15 minutes, pull what's new and restart what changed.
   `./existential.sh plugin on pull_existential` ([Updates](../hosting/updates.md)).
 - **Know when an app is behind**: Fridays at noon, one notification listing every app with a
   newer version upstream. `./existential.sh plugin on check_versions`
   ([Pinned images](../hosting/updates.md#pinned-images)).
-- **Keep an Ubuntu host patched**: security updates daily, the rest weekly, and a reboot at 02:00
-  only when one is required. `./existential.sh plugin on update_ubuntu`
+- **Keep an Ubuntu host patched**: Ubuntu does that itself, with three lines of its own settings
   ([Ubuntu](../hosting/updates.md#ubuntu)).
 
 Without them, upgrading is `git pull && ./existential.sh && docker compose up -d`.

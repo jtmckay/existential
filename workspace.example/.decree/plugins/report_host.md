@@ -44,24 +44,31 @@ scripts:
     # The fleet secret, the key the controller's gateway asks for (its own Loki ignores it).
     # In a file of the store's, never on a command line, where any user's ps would see it.
     ( umask 077; printf 'Authorization: Bearer %s\n' "$(env_get EXIST_FLEET_SECRET)" > "${store}/loki-header"
-      s="$(env_get EXIST_FLEET_SECRET)"; printf '%s\n' "${s:-none}" > "${store}/loki-token" )
+      s="$(env_get EXIST_FLEET_SECRET)"; printf '%s\n' "${s:-none}" > "${store}/loki-token"
+      # The offers' own key (fleet_registry's /fleet/offer), which no container but this one has.
+      printf 'Authorization: Bearer %s\n' "$(env_get EXIST_FLEET_REPORT_SECRET)" > "${store}/report-header" )
 
+    # This host's own services: on loopback, or from automation-host at EXIST_HOST_ADDRESS.
+    me="${EXIST_HOST_ADDRESS:-127.0.0.1}"
     ctl="$(env_get EXIST_CONTROLLER)"
     if [[ "$ctl" =~ ^[0-9.]+$ ]]; then
         echo "reporting: EXIST_CONTROLLER=${ctl} is an address; set it to the controller's domain (its EXIST_DOMAIN), so reports go over HTTPS"; exit 1
     elif [[ -n "$ctl" ]]; then loki="https://model-gateway.${ctl}"
-    elif grep -q '^EXIST_IS_HOSTING_LOKI=true' "${repo}/.env.shared" 2>/dev/null; then loki="http://127.0.0.1:43100"
+    elif grep -q '^EXIST_IS_HOSTING_LOKI=true' "${repo}/.env.shared" 2>/dev/null; then loki="http://${me}:43100"
     else echo "reporting: no controller named (set EXIST_CONTROLLER to its domain), so nothing is sent"; exit 0; fi
     printf '%s\n' "$loki" > "${store}/loki"
 
     tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 
     # The disks are / and each mount under /mnt (/var/mnt on an atomic host). On
-    # ostree, / is a read-only composefs image and the disk under it is /sysroot.
-    root=/; [[ -d /sysroot/ostree ]] && root=/sysroot
-    { df -Pk "$root" /mnt/* 2>/dev/null || true; } | awk -v root="$root" 'NR > 1 {
+    # ostree, / is a read-only composefs image and the disk under it is /sysroot. From
+    # automation-host, the host's / is EXIST_HOST_ROOT (/host).
+    hr="${EXIST_HOST_ROOT:-}"
+    root="${hr:-/}"; [[ -d "${hr}/sysroot/ostree" ]] && root="${hr}/sysroot"
+    { df -Pk "$root" "${hr}"/mnt/* 2>/dev/null || true; } | awk -v root="$root" -v hr="$hr" 'NR > 1 {
         m = $6; for (i = 7; i <= NF; i++) m = m " " $i
         if (m == root) m = "/"
+        else if (hr != "" && index(m, hr "/") == 1) m = substr(m, length(hr) + 1)
         if ((m != "/" && m !~ "^(/var)?/mnt/") || seen[m]++) next
         printf "{\"mount\":\"%s\",\"device\":\"%s\",\"size_kb\":%s,\"avail_kb\":%s}\n", m, $1, $2, $4 }' > "${tmp}/disk"
 
@@ -85,8 +92,16 @@ scripts:
             END { printf "%d %d\n", u * p / 1024, t / 1024 }')"
     fi
     vram=""
-    if command -v nvidia-smi >/dev/null 2>&1; then
-        vram="$(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null \
+    engine="$(command -v podman || command -v docker || true)"
+    # From automation-host, which has no card of its own: nvidia-smi in a one-off container of
+    # its image, given the card (the engine puts nvidia-smi in), when the host has one.
+    smi() {
+        if [[ -z "${EXIST_HOST_ROOT:-}" ]]; then nvidia-smi "$@"; return; fi
+        local g=(--gpus all); [[ "$engine" != *podman ]] || g=(--device nvidia.com/gpu=all)
+        "$engine" run --rm "${g[@]}" --security-opt label=disable --entrypoint nvidia-smi existential/decree:local "$@"
+    }
+    if command -v nvidia-smi >/dev/null 2>&1 || [[ -n "${EXIST_HOST_ROOT:-}" && -e "${EXIST_HOST_ROOT}/dev/nvidiactl" && -n "$engine" ]]; then
+        vram="$(smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null \
             | awk -F', *' '{ u += $1; t += $2 } END { if (NR) printf ",\"vram_used_mb\":%d,\"vram_total_mb\":%d", u, t }')"
     elif ls /sys/class/drm/card*/device/mem_info_vram_total >/dev/null 2>&1; then
         vram="$(for d in /sys/class/drm/card*/device; do if [[ -r "$d/mem_info_vram_total" ]]; then echo "$(cat "$d/mem_info_vram_used") $(cat "$d/mem_info_vram_total")"; fi; done \
@@ -169,12 +184,38 @@ scripts:
     done
 
     # Every run, live: alloy tails the same projects' runs/ into the same Loki
-    # (lib/reporting/decree.alloy), in its own tmux session. Its read positions
-    # are in the store, so a run that ends while it is down is sent once it is
-    # back. A new Loki address restarts it.
+    # (lib/reporting/decree.alloy). Its read positions are in the store, so a run that
+    # ends while it is down is sent once it is back. A new Loki address restarts it.
+    # From automation-host it is a container of its own (report-host-alloy, the image
+    # hosting/loki runs), which the engine restarts; on a host without one (a Mac), the
+    # host's alloy in a tmux session.
     # shellcheck source=/dev/null
     . "${repo}/services/automation/tmx.sh"
-    if command -v alloy >/dev/null 2>&1; then
+    if [[ -n "${EXIST_HOST_ADDRESS:-}" && -n "$engine" ]]; then
+        c=report-host-alloy
+        if [[ "$(cat "${store}/alloy-loki" 2>/dev/null || true)" != "$loki" ]]; then
+            "$engine" rm -f "$c" >/dev/null 2>&1 || true
+            printf '%s\n' "$loki" > "${store}/alloy-loki"
+        fi
+        mkdir -p "${store}/alloy"
+        if [[ -z "$("$engine" ps -q --filter "name=^${c}\$" 2>/dev/null)" ]]; then
+            "$engine" rm -f "$c" >/dev/null 2>&1 || true
+            # It writes its read positions as you: keep-id under rootless podman, else your uid.
+            u=(--user "$(id -u):$(id -g)"); [[ "$engine" != *podman ]] || u=(--userns keep-id)
+            sdir="$(cd "${store}/alloy" && pwd)"
+            # Qualified: podman resolves no short name without a terminal.
+            img="$(sed -n 's/^ *image: *\(grafana\/alloy:[^ ]*\).*/\1/p' "${repo}/hosting/loki/docker-compose.exist.yml" | head -n 1)"
+            "$engine" run -d --restart always --name "$c" "${u[@]}" --security-opt label=disable \
+                --add-host host.docker.internal:host-gateway --memory 256m \
+                -v "${repo}:${repo}:ro" -v "${sdir}:${sdir}" \
+                -e EXIST_REPO="$repo" -e EXIST_HOST="$host" -e EXIST_LOKI="${loki%/}/loki/api/v1/push" \
+                -e EXIST_LOKI_TOKEN="$(cd "$store" && pwd)/loki-token" \
+                "docker.io/${img}" \
+                run "${repo}/.decree/lib/reporting/decree.alloy" --storage.path="$sdir" \
+                --server.http.listen-addr=127.0.0.1:12346 --disable-reporting >/dev/null
+        fi
+        runs="runs shipped live by alloy (${engine##*/} logs ${c})"
+    elif command -v alloy >/dev/null 2>&1; then
         if [[ "$(cat "${store}/alloy-loki" 2>/dev/null || true)" != "$loki" ]]; then
             tmux kill-session -t "=reporting-alloy" 2>/dev/null || true
             # alloy takes the session's hangup as "reload" and lives on, holding its port.
@@ -219,10 +260,10 @@ scripts:
     # The offers, to the controller's fleet_registry (its automation-host-api): every report
     # while there are any, so they stay fresh, and once more when there are none, to clear them.
     # A failure is said, never fatal: the next report tries again.
-    reg="http://127.0.0.1:8801"; [[ -z "$ctl" ]] || reg="https://model-gateway.${ctl}"
+    reg="http://${me}:8801"; [[ -z "$ctl" ]] || reg="https://model-gateway.${ctl}"
     if [[ -s "${tmp}/offer" || -s "${store}/offered" ]]; then
         { [[ -s "${tmp}/offer" ]] && cat "${tmp}/offer" || echo '[]'; } > "${tmp}/offers"
-        if curl --proto =http,https -fsS --max-time 20 -H @"${store}/loki-header" \
+        if curl --proto =http,https -fsS --max-time 20 -H @"${store}/report-header" \
             --data-binary @"${tmp}/offers" "${reg}/fleet/offer/$(tr 'A-Z_.' 'a-z--' <<<"$host")" >/dev/null; then
             cp "${tmp}/offer" "${store}/offered"
         else
@@ -243,7 +284,7 @@ x-exist-lib:
     # On the host, so bash 3.2 and BSD tools on a Mac: no date +%N.
     set -uo pipefail
     store="$1" repo="$2"
-    ntfy=http://127.0.0.1:44680   # where services/ntfy publishes itself on the host
+    ntfy="http://${EXIST_HOST_ADDRESS:-127.0.0.1}:44680"   # where services/ntfy publishes itself on the host
     command -v jq >/dev/null 2>&1 || { echo "notify-relay: needs jq on this host"; exit 1; }
     env_get() { sed -n "s/^$1=//p" "${repo}/.env.shared" 2>/dev/null | head -1; }
     cursor="${store}/relay-cursor"

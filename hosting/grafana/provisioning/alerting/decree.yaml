@@ -1,5 +1,5 @@
 # Two alerts on decree runs, one on containers and one on hosts (at the end), each one ntfy notification:
-# - a run that ended in `failed`, in the repo's own .decree (the host's plugins and automation-backup's).
+# - a run that ended in `failed`, in the repo's own .decree (the host's plugins and automation-host's).
 #   The `automation` daemon reports its own failed and waiting runs, with the
 #   command that continues each (services/automation/attention-notify.sh), so it is
 #   left out here rather than sent twice.
@@ -89,7 +89,7 @@ groups:
             model:
               refId: A
               queryType: instant
-              expr: sum by (host, project, machine) (count_over_time({job="decree", project=~"automation-backup|host", type="run_finished"} | json | state="failed" [10m]))
+              expr: sum by (host, project, machine) (count_over_time({job="decree", project="host", type="run_finished"} | json | state="failed" [10m]))
           - refId: B
             datasourceUid: __expr__
             model:
@@ -137,7 +137,7 @@ groups:
           summary: "backup {{ .Labels.machine }} has not succeeded in 48h"
           description: >-
             No run of {{ .Labels.machine }} on {{ .Labels.host }} ended in done for
-            48h. `docker exec automation-backup decree status` lists its recent runs.
+            48h. `docker exec automation-host decree status` lists its recent runs.
       # Each host's report lists its running containers every 5 minutes. One in the
       # last day's reports but not the last 10 minutes', on a host still reporting,
       # has stopped. A host that stops reporting is not every container stopping.

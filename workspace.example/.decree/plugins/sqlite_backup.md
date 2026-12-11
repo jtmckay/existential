@@ -1,7 +1,7 @@
 ---
 name: sqlite_backup
 x-exist-topic: host
-x-exist-project: backup
+x-exist-project: host
 machine:
   description: Dump each listed SQLite database with sqlite3 .dump, upload it with rclone under the tier, and prune past retention.
   data:
@@ -33,7 +33,7 @@ scripts:
     #   rclone cat <remote>/<path> | gunzip | sqlite3 restored.db
     #
     # Manual invocation:
-    #   docker exec automation-backup decree emit --machine sqlite_backup \
+    #   docker exec automation-host decree emit --machine sqlite_backup \
     #       --param TIER=nightly --param TARGETS="..." </dev/null
 
     set -euo pipefail

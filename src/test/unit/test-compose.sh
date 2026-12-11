@@ -408,6 +408,19 @@ assert_not_contains "docker drops the x-exist-engine key"    "x-exist-engine" "$
 
 # Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own
 # FAIL→non-zero-exit path is itself testable (src/test/run-all.sh selfcheck).
+# automation-host holds the engine's socket (root, with docker); automation hands what it reads
+# to a model. Nothing the second can write may be a mount of the first.
+_mounts() { awk -v s="  $1:" '$0 == s { on = 1; next } on && /^  [a-z]/ { on = 0 } on && /^    [a-z_]+:/ { v = ($0 ~ /^    volumes:/) }
+    on && v && /^      - / { sub(/^      - /, ""); print }' \
+    "${REPO_DIR:-/repo}/services/automation/docker-compose.exist.yml" | sed -n 's/^\([^:]*\):\(\/[^:]*\).*/\1 \2/p'; }
+_ah="$(_mounts automation-host)"
+while read -r src _; do
+    [[ -n "$src" && "$src" != workspace && "$src" != workspace/notes ]] || continue
+    assert_not_contains "automation-host does not mount automation's ${src}" "${src} " "$_ah"$'\n'
+done < <(_mounts automation)
+assert_contains "...its own secrets, read-only" "./secrets-host /secrets" "$_ah"
+assert_not_contains "...and no Claude config" "CLAUDE_CONFIG_DIR" "$(awk '/^  automation-host:$/ { on = 1; next } on && /^  [a-z]/ { on = 0 } on' "${REPO_DIR:-/repo}/services/automation/docker-compose.exist.yml")"
+
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
 
 # ── Summary ───────────────────────────────────────────────────────────────────

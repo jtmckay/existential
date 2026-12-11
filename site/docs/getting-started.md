@@ -26,6 +26,16 @@ cd existential
 docker compose up -d
 ```
 
+No git on this computer? Clone in a container instead of `git clone` (the rest is the same;
+updates still work, since they run in a container too):
+
+```bash
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
+  alpine/git:v2.56.1 clone https://github.com/jtmckay/existential.git
+```
+
+With podman, use `podman run --rm --userns keep-id` in place of `docker run --rm -u "$(id -u):$(id -g)"`.
+
 The first run asks what this computer is:
 
 - **Core** (Enter): [Core](./intro.md#what-core-installs) and nothing more. It asks for a

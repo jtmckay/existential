@@ -192,6 +192,10 @@ What it changes, in `src/generate-compose.ts`:
 - **`EXIST_FLEET_SECRET`**: the same on every host; the secret for leasing another host's GPU
   ([Leases](./hosting/controller-and-workers.md#leases)) and every model call. Generated on the
   first run; copy the controller's to every other host (`fleet join` does).
+- **`EXIST_FLEET_REPORT_SECRET`**: the same on every host; the one key that changes what a host
+  offers the others (the controller's `fleet_registry`), given only to `automation-host`. The
+  fleet secret is also in `automation`, whose agents read what you are sent, so it must not be
+  enough to point the fleet's calls somewhere else. Copy the controller's (`fleet join` does).
 
 The rest are for Caddy ([Hostnames that just work](./networking.md#every-other-app-caddy)):
 

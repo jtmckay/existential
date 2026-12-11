@@ -2,7 +2,7 @@
 # DB / volume backup restore — runs on the host (needs bash + docker only).
 #
 # DB restores replay a logical dump over a live connection inside the
-# automation-backup container (which holds every service's credentials in its
+# automation-host container (which holds every service's credentials in its
 # environment and mounts every volume).
 # Volume restores wipe the target volume before extracting — stop consumer
 # containers manually before running this script and restart them yourself.
@@ -28,7 +28,7 @@ command -v "$DOCKER_CMD" >/dev/null 2>&1 || die "${DOCKER_CMD} not found on PATH
 
 # Every backup for every service runs in one daemon, so there is nothing to
 # pick: rclone, the credentials and the volumes all live here.
-SIDECAR="automation-backup"
+SIDECAR="automation-host"
 
 rclone_in() {
     local ctr="$1"; shift
@@ -43,7 +43,7 @@ collect_targets() {
     local kind="$1" tier="$2"
     $DOCKER_CMD exec "${SIDECAR}" bash -c "
         shopt -s nullglob
-        for f in /work/.decree/machines/*/cron/*${kind}-${tier}.md; do cat \"\$f\"; echo; done
+        for f in .decree/machines/*/cron/*${kind}-${tier}.md; do cat \"\$f\"; echo; done
     " 2>/dev/null | awk '
         /^---$/ { in_fm = !in_fm; found=0; next }
         !in_fm  { next }

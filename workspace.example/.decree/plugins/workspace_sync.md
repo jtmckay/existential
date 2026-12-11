@@ -1,7 +1,7 @@
 ---
 name: workspace_sync
 x-exist-topic: host
-x-exist-project: backup
+x-exist-project: host
 machine:
   description: Two-way sync workspace/ with a folder on the NAS or in Nextcloud, newest edit winning, skipping what any .gitignore ignores and every .git/, and asking a person before a large delete.
   state_files:
@@ -46,7 +46,7 @@ scripts:
         echo
         for _event in $DECREE_EVENTS; do
             [[ "$_event" == error ]] && continue
-            echo "docker exec automation-backup decree reply $DECREE_WAIT_ID $_event"
+            echo "docker exec automation-host decree reply $DECREE_WAIT_ID $_event"
         done
     } | decree emit --machine notify --param ntfy_topic=host --param ntfy_title="workspace sync: large delete held" >/dev/null
   delete.sh: |
@@ -59,7 +59,7 @@ scripts:
     #!/usr/bin/env bash
     # workspace_sync — two-way sync workspace/ with a folder on the NAS or in
     # Nextcloud, with rclone bisync; on a conflict the newer edit wins. Runs in
-    # automation-backup, which has the master .env (the Nextcloud credentials stay
+    # automation-host, which has the master .env (the Nextcloud credentials stay
     # out of workspace/), /workspace and, given EXIST_NFS_SHARE_WORKSPACE,
     # the NAS folder at /workspace-nas. The NAS wins over Nextcloud: one copy.
     #
@@ -163,19 +163,19 @@ cron:
     wherever you edit it. A file changed on both sides since the last run keeps the newer edit.
 
     - **On the NAS**: give `EXIST_NFS_SHARE_WORKSPACE` a folder on the NAS (asked
-      when `./existential.sh` first sees `automation-backup` on with a NAS). It wins over Nextcloud.
+      when `./existential.sh` first sees `automation-host` on with a NAS). It wins over Nextcloud.
     - **In Nextcloud**: set `EXIST_NEXTCLOUD_DOMAIN`, `EXIST_NEXTCLOUD_USER` and
       `EXIST_NEXTCLOUD_APP_PASSWORD` in `.env` (an app password, from Nextcloud's Settings >
       Security). The folder is `EXIST_NEXTCLOUD_WORKSPACE_DIR` (default `workspace`).
 
-    Then `docker compose up -d automation-backup`. With neither, each run does nothing. The first
+    Then `docker compose up -d automation-host`. With neither, each run does nothing. The first
     run with a new other end merges both sides and deletes nothing.
 
     Never synced: anything a `.gitignore` under `workspace/` ignores, and every `.git/`. That
     keeps decree's run state local; add a line to keep anything else local.
 
     A run that would delete over half the files on one side deletes nothing and asks you instead
-    (ntfy, and `decree status` in automation-backup). Until you answer `delete` or `keep`, later
+    (ntfy, and `decree status` in automation-host). Until you answer `delete` or `keep`, later
     runs skip.
 ---
 # workspace_sync

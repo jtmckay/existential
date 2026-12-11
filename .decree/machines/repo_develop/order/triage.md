@@ -12,7 +12,7 @@ quietly broke into one notification, and another when it recovers.
 
 - `triage` runs every enabled service's `exist.test.sh` and notifies on the `host` topic when
   one breaks and when it recovers. Nothing to configure: what is on is what is checked.
-- It runs in `automation-backup`, which has the repo read-only; by hand,
+- It runs in `automation-host`, which has the repo read-only at `/repo`; by hand,
   `./existential.sh test services`.
 - Guide: *It Looks After Itself*, Every service checked.
 

@@ -10,9 +10,8 @@
 #
 # A plugin is a decree plugin file (name, machine, scripts, cron, state, order,
 # needs), with existential's keys beside decree's, which decree ignores:
-#   x-exist-project   where it is copied: automation (workspace/.decree), or the repo's
-#                     own .decree, run by automation-backup (backup) or by the host's
-#                     daemon (host); a list when more than one. A project takes only
+#   x-exist-project   where it is copied: automation (workspace/.decree), or host (the
+#                     repo's own .decree, run by automation-host); a list when more than one. A project takes only
 #                     what is tagged for it, so the workspace never decides what the
 #                     host runs
 #   x-exist-lib       <path>: <its text>, each to .decree/lib/<path>
@@ -39,23 +38,21 @@ PLUGIN_DEFAULTS="note_watch reconcile service_health pi file_advise you_were_her
 plugin_kernel() {  # <project>
     case "$1" in
         automation) echo "notify skill decree_prune" ;;
-        backup) echo "notify decree_prune" ;;
-        host) echo "decree_prune" ;;
+        host) echo "notify decree_prune" ;;
     esac
 }
 
 # plugin_tags <file>: the projects that run it, one per line (none: automation).
 plugin_tags() { yq --front-matter=extract -r '[.["x-exist-project"] // "automation"] | flatten | .[]' "$1"; }
 
-# plugin_for <file> <project>: true when it is copied into that project. backup and
-# host are one folder, the repo's .decree, so either tag puts it there.
+# plugin_for <file> <project>: true when it is copied into that project.
 plugin_for() {
     local t
     [[ "$2" == none ]] && return 0
     t="$(plugin_tags "$1")"
     case "$2" in
         automation) grep -qxF automation <<<"$t" ;;
-        *) grep -qxE 'backup|host' <<<"$t" ;;
+        *) grep -qxF host <<<"$t" ;;
     esac
 }
 
@@ -150,16 +147,15 @@ plugin_when() {
 
 # Each machine's state/, in what a container mounts with machines/ read-only: a link
 # to .decree/store/<name>/, which stays writable and is where a person edits a
-# plugin's data. That is every plugin in the workspace, and the backup ones in the
-# repo's .decree; the host's own keep the folder decree makes (repo_develop's is
-# committed).
+# plugin's data. That is every plugin in the workspace; the repo's .decree keeps the
+# folder decree makes (repo_develop's is committed).
 plugin_state_links() {  # <project>
     local f n
     mkdir -p .decree/store
     for f in .decree/plugins/*.md; do
         [[ -f "$f" ]] || continue
         n="$(basename "$f" .md)"
-        [[ "$1" == automation || "$1" == none ]] || plugin_tags "$f" | grep -qxF backup || continue
+        [[ "$1" == automation || "$1" == none ]] || continue
         mkdir -p ".decree/machines/${n}" ".decree/store/${n}"
         if [[ -d ".decree/machines/${n}/state" && ! -L ".decree/machines/${n}/state" ]]; then
             cp -rn ".decree/machines/${n}/state/." ".decree/store/${n}/"; rm -rf ".decree/machines/${n}/state"

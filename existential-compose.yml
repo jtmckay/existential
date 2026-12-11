@@ -7,7 +7,7 @@ services:
       labels:
         exist.context: ${EXIST_DECREE_CONTEXT:-}
     # Canonical build of the decree image. Tagged so both daemons — automation
-    # and automation-backup — can reference it via `image:` instead of each
+    # and automation-host — can reference it via `image:` instead of each
     # re-building decree/Dockerfile into its own per-project image.
     image: existential/decree:local
     pull_policy: never

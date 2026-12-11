@@ -1,7 +1,7 @@
 ---
 name: notes_pull
 x-exist-topic: host
-x-exist-project: backup
+x-exist-project: host
 machine:
   description: Rsync-pull an external notes vault into workspace/notes, one way, without --delete unless asked.
   data:
@@ -43,9 +43,9 @@ scripts:
     # effect — opt into NOTES_PULL_DELETE=true only once you trust the source's
     # uptime as much as you trust decree's cron.
     #
-    # SSH key: put a private key at services/automation/secrets/notes-pull/id_ed25519 (any
+    # SSH key: put a private key at services/automation/secrets-host/notes-pull/id_ed25519 (any
     # name — set NOTES_PULL_SSH_KEY to match) and its public half in the source
-    # host's authorized_keys. services/automation/secrets/ is gitignored and mounted into
+    # host's authorized_keys. services/automation/secrets-host/ is gitignored and mounted into
     # this daemon at /secrets, the same place rclone's config lives.
     #
     # A source without a "host:" prefix (a local path, or a share already mounted
@@ -122,8 +122,8 @@ cron:
 
     1. Generate a key pair for this, and add the public half to the source host's
        `~/.ssh/authorized_keys`:
-         ssh-keygen -t ed25519 -f services/automation/secrets/notes-pull/id_ed25519 -N ""
-       services/automation/secrets/ is gitignored and mounted into automation-backup at
+         ssh-keygen -t ed25519 -f services/automation/secrets-host/notes-pull/id_ed25519 -N ""
+       services/automation/secrets-host/ is gitignored and mounted into automation-host at
        /secrets — nothing here needs to be committed.
 
     2. Set NOTES_PULL_SOURCE above to your real `user@host:/path/` (trailing
@@ -138,7 +138,7 @@ cron:
     notes, never wipe the ones already here.
 
     Other frontmatter keys, all optional: NOTES_PULL_SUBDIR (default "notes"),
-    NOTES_PULL_SSH_KEY (default services/automation/secrets/notes-pull/id_ed25519 inside
+    NOTES_PULL_SSH_KEY (default services/automation/secrets-host/notes-pull/id_ed25519 inside
     the container, i.e. /secrets/notes-pull/id_ed25519), NOTES_PULL_SSH_PORT
     (default 22), NOTES_PULL_DELETE (default false), NOTES_PULL_EXTRA_ARGS (raw
     extra rsync flags, e.g. "--exclude=.trash/**").

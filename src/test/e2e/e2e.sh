@@ -133,13 +133,13 @@ wait_settled() {
 # has, and a check's staged sibling machine lands there too, which is where the
 # service credentials and the read-write /secrets are. Nothing here enumerates
 # checks or machines.
-E2E_DAEMONS="automation automation-backup"
+E2E_DAEMONS="automation automation-host"
 
 # _daemon_dir <daemon> <work> — that daemon's decree project inside the clone.
 _daemon_dir() {
     case "$1" in
         automation)        echo "$2/workspace/.decree" ;;
-        automation-backup) echo "$2/.decree" ;;
+        automation-host)   echo "$2/.decree" ;;
     esac
 }
 

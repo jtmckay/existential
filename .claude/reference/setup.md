@@ -70,9 +70,12 @@ controller is never made by setup, only by `run fleet controller`, by choice. **
 to `_worker_without_engine`, which writes the answers (`EXIST_HOST_ROLE=worker`,
 `EXIST_CONTROLLER`) before it checks a tool. The first answer is `.env.role` until
 `.env.shared` exists, then `EXIST_HOST_ROLE` (`_record_role`). A missing tool is offered (`_offer_install`: `_install_cmd` per tool, shown, Enter
-runs; sudo only for a package manager, on that yes), and `_host_plugins` offers to start the
-host daemon now and at every boot (`src/lib/host-daemon.sh install`: a systemd user unit,
-`existential-host.service`, enabled with linger, or a LaunchAgent; `status`, `uninstall`). A
+runs; sudo only for a package manager, on that yes), and `_host_plugins` (first in `_build`, so
+its answer is in that run's compose file) offers to turn on `automation-host`, the host daemon
+(`src/lib/host-daemon.sh install`, which also stops a daemon it used to run on the host; with no
+engine, a systemd user unit, `existential-host.service`, with linger, or a LaunchAgent; `status`,
+`uninstall`). Run inside `automation-host` (`pull_existential`: `EXIST_HOST_ADDRESS` set), the
+build leaves `EXIST_CORE_BIND` as the host last set it: Tailscale is out of sight there. A
 worker's run ends with `_worker_summary`: controller, alloy, daemon, boot, last report. With no terminal nothing is asked:
 Core as it ships, `admin` and a generated password. `_report_login` prints the login once and
 `_report_model` says every run that there is no model until `EXIST_MODEL_URL` is set. Later,

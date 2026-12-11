@@ -18,27 +18,24 @@ committed, the repo's own `.decree` included (but for its order files and their 
 below). The seed (`exist.initial.sh`) copies `workspace.example/` into a new workspace but
 the catalog: only the defaults are copied in, by `plugin on`.
 
-| `x-exist-project` | `automation` | `backup` | `host` |
-|---|---|---|---|
-| copied into | `workspace/.decree` | the repo's own `.decree` | the repo's own `.decree` |
-| run by | the `automation` container | `automation-backup` (`DECREE_TAG=backup`: its entrypoint runs `decree daemon --machine` with the installed plugins tagged `backup` and `decree_prune`) | the host's daemon (`src/lib/host-daemon.sh run`: `--exclude-machine` those) |
-| runs | everything that reasons, routes, or calls a service API | backups, `triage`, `notes_pull`, `workspace_sync`: bulk mounts and master credentials, no AI | `pull_existential`, `report_host`, `boot_services`, `check_versions`, `update_ubuntu`, `lease_gpu`, and the machines that develop this repo (`repo_develop`) |
-| kernel (`plugin_kernel`) | `notify`, `skill`, `decree_prune` | `notify`, `decree_prune` | `decree_prune` |
-| order files | each plugin's own (`order:`), run by decree's `decree_order` plugin | none | **the repo's**, tracked in `.decree/machines/repo_develop/order/` with `state/order.git.txt`; a host plugin carries none (validate conventions) |
+| `x-exist-project` | `automation` | `host` |
+|---|---|---|
+| copied into | `workspace/.decree` | the repo's own `.decree` |
+| run by | the `automation` container | `automation-host` (on a host with no engine, `src/lib/host-daemon.sh run` in tmux) |
+| runs | everything that reasons, routes, or calls a service API | what looks after the host, no AI: backups, `triage`, `notes_pull`, `workspace_sync`, `pull_existential`, `report_host`, `check_versions`, `lease_gpu`, `fleet_registry`, and the machines that develop this repo (`repo_develop`) |
+| kernel (`plugin_kernel`) | `notify`, `skill`, `decree_prune` | `notify`, `decree_prune` |
+| order files | each plugin's own (`order:`), run by decree's `decree_order` plugin | **the repo's**, tracked in `.decree/machines/repo_develop/order/` with `state/order.git.txt`; a host plugin carries none (validate conventions) |
 
-Two daemons on one project share its inbox, each claiming only its own machines; the first
-to start serves `daemon.sock`, which `automation-host-api` queues through, and if it stops the
-API answers 503 until one restarts (a decree gap: a second daemon cannot take the socket
-over). `automation-backup` waits a minute for the host's daemon to start first while host
-plugins are installed, since that is the one that stays up. A machine more than one project
+One daemon per project: `automation-host` serves the repo's `daemon.sock`, which
+`automation-host-api` queues through (503 while it is down). A machine more than one project
 runs (`notify`) is one catalog file, copied into each.
 
 **The tag is the wall.** `automation` hands what it reads to a model, so what it can read
-or write is what a prompt injection can. Three things keep it from `backup` and the host:
+or write is what a prompt injection can. Three things keep it from the host's:
 
-- **`/repo` is mounted only into `automation-backup`**, read-only, with the repo's `.decree`
-  writable but its `machines/`, `plugins/` and `lib/` read-only. `automation` mounts the
-  workspace and `/secrets`, and nothing else of the repo.
+- **The repo is mounted only into `automation-host`** (read-write at its own path, which
+  `pull_existential` needs, and read-only at `/repo`). `automation` mounts the workspace and
+  `/secrets`, and nothing else of the repo.
 - **A project gets only what is tagged for it** (`plugin_closure`), and what a plugin
   `needs:` must carry each of its own tags (validate conventions), so turning something on
   never pulls an automation-only plugin into the repo's `.decree`.
@@ -101,10 +98,10 @@ its `plugin on` line on some docs page (validate conventions).
   `decree` (Claude asks before each call).
 - **Yours is in the store.** Data a person edits (the newsletter's `feeds.txt` and `taste.md`,
   pi's departments) is a plugin's `state:`, written once, never overwritten, removed or
-  exported. In the workspace, and for the `backup` plugins in the repo's `.decree`, each
-  machine's `state/` is a link to `.decree/store/<name>/` (`plugin_state_links`), so a
-  container that mounts `machines/` read-only still writes it. A host plugin's `state/` is a
-  folder (`repo_develop`'s is committed). Code a person tunes is still code: changed in its
+  exported. In the workspace, each machine's `state/` is a link to `.decree/store/<name>/`
+  (`plugin_state_links`), so a container that mounts `machines/` read-only still writes it. A
+  host plugin's `state/` is a folder (`repo_develop`'s is committed; one made by the old backup
+  daemon stays a link, which works the same). Code a person tunes is still code: changed in its
   plugin file. The workspace's config is seeded once from `workspace.example/.decree/`
   (`handlers.yml`, `decree-go.yml`).
 - **Triggers are plugin keys.** `cron:` (a cron file, `machines/<name>/cron/`),
@@ -160,8 +157,6 @@ its `plugin on` line on some docs page (validate conventions).
   `state/order.git.txt` with the work. Tracked there: only those two and `.gitignore`. To
   change one of these machines, edit its plugin file or edit the installed copy and
   `plugin export`, which writes only what differs from the base.
-- automation-backup bind-mounts its installed `plugins/`, `machines/` and `lib/`: gitignored,
-  but written from the tracked repo every run, like a rendered file, not state.
 
 ## Rules
 
@@ -226,20 +221,20 @@ its `plugin on` line on some docs page (validate conventions).
 - **Telemetry is the event log.** Each host's alloy, which the `report_host` plugin keeps
   running, ships `runs/*/events.jsonl` and script logs of all three projects to Loki, live,
   labelled `host` and `project`; Grafana counts runs from those lines. A failed run in
-  `automation-backup` or `host`, or a backup with no `done` run in 48h, alerts through Grafana (`hosting/grafana/provisioning/alerting/decree.yaml`) to ntfy.
+  `host` (`automation-host`), or a backup with no `done` run in 48h, alerts through Grafana (`hosting/grafana/provisioning/alerting/decree.yaml`) to ntfy.
   There are no hooks. decree's `decree_prune` (in every project's kernel) deletes runs older than 30 days.
 - **A run that needs you pages you:** `services/automation/attention-notify.sh`, looped by the
   `automation` entrypoint (`ATTENTION_NOTIFY=1`), turns each new file in
   `workspace/.decree/attention/` (failed, interrupted, waiting on a person, a hold) into one
   `notify` run, keyed per run, status and state in `/data/attention-notified`. It is not a
   decree run and never reports a `notify` run, so a broken ntfy cannot loop. Grafana's alert
-  covers only `automation-backup`, so nothing is sent twice. A wait whose `reply` state has a
+  covers only `host`, so nothing is sent twice. A wait whose `reply` state has a
   `timeout` is not sent: it ends without you (`plugin_share` asks you itself). Tested by
   `src/test/unit/test-attention-notify.sh`.
 - **A cron is active when it is in a machine's `cron/`**, installed with its plugin (yours
-  included). Cron files are re-read every tick, so no restart. `automation-backup`
-  is off by default; when on, it schedules only what is on (`clean-runs`, from the defaults).
-- **Gate:** `./existential.sh test decree` assembles each project (automation, backup,
+  included). Cron files are re-read every tick, so no restart. `automation-host`
+  is off by default; when on, it schedules only what is on.
+- **Gate:** `./existential.sh test decree` assembles each project (automation,
   host) from every plugin tagged for it, installed by decree, with every shipped order file
   and example queued, and runs `decree check`, then checks each plugin alone with only what
   its `needs:` reach.

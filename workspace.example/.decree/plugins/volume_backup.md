@@ -1,7 +1,7 @@
 ---
 name: volume_backup
 x-exist-topic: host
-x-exist-project: backup
+x-exist-project: host
 machine:
   description: Tar each listed volume, upload it with rclone to the backup remote under its tier, and prune past the tier's retention.
   data:
@@ -24,11 +24,11 @@ scripts:
     #
     # Triggered by its own cron files, in .decree/machines/volume_backup/cron/ (the repo's own), whose params
     # (TIER, VOLUMES) are this machine's data. To add or remove
-    # a volume, edit the cron file's `VOLUMES:` block — nothing else: automation-backup
+    # a volume, edit the cron file's `VOLUMES:` block — nothing else: automation-host
     # mounts the whole volumes/ dir, so every volume is already reachable.
     #
     # Manual invocation:
-    #   docker exec automation-backup decree emit --machine volume_backup \
+    #   docker exec automation-host decree emit --machine volume_backup \
     #       --param TIER=nightly --param VOLUMES="..." </dev/null
     #
     # $VOLUMES format (one entry per line, whitespace-separated):

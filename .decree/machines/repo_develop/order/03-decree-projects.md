@@ -18,11 +18,12 @@ plugin) and one switch per project.
     service API, and every order file, and serves the automation API (decree-go, beside the
     daemon in the same container, at `automation.<domain>`). It mounts none of the repo but
     `/secrets`, and `workspace/notes/` read-only.
-  - The repo's own `.decree` is run by `automation-backup` (off by default, not Core,
-    `EXIST_IS_SERVICES_AUTOMATION_BACKUP`), which runs only its plugins tagged `backup`, mounts
-    `volumes/` wholesale and the repo read-only (the project's code read-only too), takes the
-    master `.env`, and makes no AI call; and by a decree daemon on the host, which runs the
-    rest. `/repo` is mounted nowhere else.
+  - The repo's own `.decree` (`x-exist-project: host`) is run by `automation-host` (off by
+    default, not Core, `EXIST_IS_SERVICES_AUTOMATION_HOST`), which mounts `volumes/` wholesale,
+    the checkout at its own path and read-only at `/repo`, the host engine's socket and the
+    host's `/` read-only, takes the master `.env`, and makes no AI call. The repo is mounted
+    nowhere else. Nothing of the stack's runs on the host itself; a host with no engine runs the
+    same project in a decree daemon on the host (`run host-daemon install`).
 - **A plugin is a file**, in the catalog. `workspace.example/.decree/plugins/<name>.md` is one decree plugin file (`name`,
   `extends`, `machine`, `scripts`, `cron`, `state`, `order`, `needs`) with existential's own
   keys as `x-exist-<key>` (`lib`, `handlers`, `endpoints`, `when`, `topic`, `examples`), and
@@ -51,7 +52,7 @@ plugin) and one switch per project.
 - **Order files are setup that runs once**, by decree's `decree_order` at the daemon's start,
   each waiting on its service, and again only when edited.
 - **Backups are three plugins** (`volume_backup`, `db_backup`, `sqlite_backup`) in
-  the repo's `.decree`, run by automation-backup, each with one nightly and one weekly cron file listing every service it
+  the repo's `.decree`, run by automation-host, each with one nightly and one weekly cron file listing every service it
   knows; one that is off is skipped. The destination is `EXIST_BACKUP_RCLONE_REMOTE`, which
   `./existential.sh run rclone` asks for at its end.
 

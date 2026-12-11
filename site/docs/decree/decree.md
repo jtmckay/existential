@@ -26,8 +26,8 @@ Both containers are in the repo's `automation/` folder:
 
 - **`automation`**: routing, AI work, every one-time setup (order file), and the
   [automation API](./api.md), which starts a machine from an HTTP POST.
-- **[`automation-backup`](./automation-backup.md)** (off by default): backups, triage, and anything
-  needing bulk volume access.
+- **[`automation-host`](../hosting/host-daemon.md)** (off by default): the host's plugins, backups, triage,
+  updates, reports and GPU leases: bulk volume access and the host's container engine.
 
 Each is its own decree project with its own runs. Automation is on wherever the stack runs:
 `EXIST_IS_SERVICES_AUTOMATION=false` in `.env.shared` turns it off, which leaves the stack without its
@@ -91,7 +91,7 @@ the server's own work (`x-exist-topic: host`: health checks, backups, sync, setu
 - failed: `docker exec automation decree retry <id>`
 - waiting: `docker exec automation decree reply <wait id> <option>`
 
-One message per state. A failed `notify` run is never reported. `automation-backup` runs report
+One message per state. A failed `notify` run is never reported. `automation-host` runs report
 through [Grafana](../hosting/grafana.md)'s alert when monitoring is on.
 
 ## Integrations

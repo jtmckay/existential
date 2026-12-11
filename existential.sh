@@ -84,6 +84,10 @@ _ensure_host_ids() {
     [[ -f "$f" ]] || return 0
     grep -q '^EXIST_PUID=' "$f" || printf 'EXIST_PUID=%s\n' "$(id -u)" >> "$f"
     grep -q '^EXIST_PGID=' "$f" || printf 'EXIST_PGID=%s\n' "$(id -g)" >> "$f"
+    # automation-host reaches docker's socket through the group that owns it.
+    if [[ -S /var/run/docker.sock ]] && ! grep -q '^EXIST_DOCKER_GID=' "$f"; then
+        printf 'EXIST_DOCKER_GID=%s\n' "$(stat -c %g /var/run/docker.sock 2>/dev/null || stat -f %g /var/run/docker.sock)" >> "$f"
+    fi
 }
 
 # Make `https://<slug>.<domain>` resolve with no setup at all.
@@ -321,12 +325,29 @@ _start_on_boot() {
 
 
 # The host's plugins (the repo's own .decree: none, by default), and whether a decree
-# daemon is there to run them. Nothing starts one for you unasked: it has to start at
-# boot, which is the host's to set up. Nothing here installs or changes a plugin:
-# ./existential.sh plugin on|off|update does, when you ask.
+# daemon is there to run them: with docker or podman here the container automation-host,
+# offered with Enter while it is off; without, a daemon on the host (host-daemon.sh). Nothing
+# here installs or changes a plugin: ./existential.sh plugin on|off|update does, when you ask.
 _host_plugins() {
     local on; on="$(bash "${SCRIPT_DIR}/src/lib/host-daemon.sh" machines | xargs)"
     [[ -n "$on" ]] || return 0
+    if adhoc_find_runtime; then
+        local a
+        if ! grep -qx 'EXIST_IS_SERVICES_AUTOMATION_HOST=true' "${SCRIPT_DIR}/.env.shared" 2>/dev/null && [[ -t 0 ]]; then
+            echo ""
+            echo "  The host's plugins (${on}) run in automation-host, a container, and it is off."
+            read -r -p "  Turn it on [Y/n]: " a || a=n
+            case "$a" in n|N|no|No) ;; *) bash "${SCRIPT_DIR}/src/lib/host-daemon.sh" install || true ;; esac
+        fi
+        if ! grep -qx 'EXIST_IS_SERVICES_AUTOMATION_HOST=true' "${SCRIPT_DIR}/.env.shared" 2>/dev/null; then
+            echo "  ⚠  The host's plugins (${on}) run in automation-host, which is off:"
+            echo "     ./existential.sh run host-daemon install   (or turn them off: ./existential.sh plugin off <name>)"
+        elif tmux has-session -t "=existential-host" 2>/dev/null; then
+            echo "  ⚠  automation-host runs the host's plugins, and a daemon still runs on the host too (tmux existential-host),"
+            echo "     so each would run twice. Stop it: ./existential.sh run host-daemon install"
+        fi
+        return 0
+    fi
     local want; want="$(sed -n 's/^ARG DECREE_TAG=v//p' "${SCRIPT_DIR}/services/automation/Dockerfile")"
     if command -v decree >/dev/null 2>&1 && [[ "$(decree --version 2>/dev/null)" != "decree ${want}" ]]; then
         echo "  ⚠  The host's decree is $(decree --version 2>/dev/null | sed 's/^decree //'), and this checkout's is ${want}:"
@@ -1105,9 +1126,10 @@ _nas_read_only() {
 _build() {
     _offer_image_updates
     _ensure_host_ids
+    # First: turning automation-host on here belongs in this run's compose file.
+    _host_plugins
     if ! grep -qE '^EXIST_IS_[A-Z0-9_]+=true' "${SCRIPT_DIR}/.env.shared" 2>/dev/null; then
         echo ""
-        _host_plugins
         if _is_worker; then
             echo "A worker with no services, so nothing for docker compose. The host's decree daemon (.decree)"
             echo "reports this host to $(grep -m1 '^EXIST_CONTROLLER=' "${SCRIPT_DIR}/.env.shared" | cut -d= -f2- | grep . || echo 'nowhere: set EXIST_CONTROLLER in .env.shared')."
@@ -1117,7 +1139,10 @@ _build() {
         [[ -f "${SCRIPT_DIR}/docker-compose.yml" ]] && echo "Anything still running stops with:  docker compose down"
         return 0
     fi
-    if _tailscale_serve_core; then _core_bind 127.0.0.1; else _core_bind 0.0.0.0; fi
+    # In automation-host (pull_existential), Tailscale is the host's, out of sight: the bind stays
+    # what the last run on the host set.
+    if [[ -n "${EXIST_HOST_ADDRESS:-}" ]]; then :
+    elif _tailscale_serve_core; then _core_bind 127.0.0.1; else _core_bind 0.0.0.0; fi
     _host_tz
     _host_name
     _start_on_boot
@@ -1127,7 +1152,6 @@ _build() {
     run_adhoc env ROOTLESS_PODMAN="${ROOTLESS_PODMAN:-false}" tsx /src/generate-compose.ts /repo docker-compose.yml "${SCRIPT_DIR}"
     _warn_if_no_gateway
     run_initials
-    _host_plugins
     _stage_images
     echo "Done! Next step:  docker compose up -d"
     _report_dashboard

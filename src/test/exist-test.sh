@@ -78,10 +78,10 @@ load_env_exist() {
 # and the Caddy routing probes (the routing stack may not be reachable).
 #
 # It replaces a test on which DAEMON was running, which stopped being the same
-# question the moment triage moved into the backup daemon: triage runs there now,
+# question the moment triage moved into automation-host: triage runs there now,
 # but it mounts /repo, it can reach Caddy, and it wants the full check. So the
 # variable names the CAPABILITY the caller wants instead of inferring it from the
-# container. The backup daemon sets it in compose; triage clears it per test.
+# container. automation-host sets it in compose; triage clears it per test.
 _liveness_only() { [ "${EXIST_TEST_LIVENESS_ONLY:-false}" = "true" ]; }
 
 skip_if_disabled() {
