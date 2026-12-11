@@ -36,6 +36,7 @@
 
 # Chatterbox
 **/chatterbox/config.yaml
+**/llama/presets.ini
 **/chatterbox/logs
 **/chatterbox/outputs
 

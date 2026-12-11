@@ -1,0 +1,49 @@
+services:
+  # llama.cpp's server in router mode: OpenAI-compatible at http://llama:8080/v1,
+  # loading a model of presets.ini on its first request (downloads to llama_models).
+  # An alternative to ollama or strata for the chat role.
+  llama:
+    container_name: llama
+    # One build per GPU flavour; bump all three together via ./existential.sh run check-versions.
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13186
+
+    # GPU wiring for anything that is not nvidia — see src/utils/gpu-vendor.sh.
+    # The nvidia reservation below is stripped automatically when this applies.
+    x-exist-gpu:
+      amd:
+        image: ghcr.io/ggml-org/llama.cpp:server-rocm-b13186
+        devices:
+          - /dev/kfd:/dev/kfd
+          - /dev/dri:/dev/dri
+      none:
+        image: ghcr.io/ggml-org/llama.cpp:server-b13186
+
+    # NVIDIA GPU
+    deploy:
+      resources:
+        limits:
+          memory: 64G   # a model server: the limit is the model (and -cram)
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+    command: --models-preset /presets.ini --models-max 1 -ngl 99 -fa on --host 0.0.0.0 --port 8080 ${LLAMA_ARGS:-}
+    restart: unless-stopped
+    networks:
+      - exist
+    # ports disabled — reached as http://llama:8080/v1 on the exist network.
+
+    environment:
+      LLAMA_CACHE: /models
+      # The stack's own key, which every model call already sends.
+      LLAMA_ARG_API_KEY: ${EXIST_FLEET_SECRET}
+
+    volumes:
+      # Downloaded GGUFs: re-downloadable, but tens of GB; a _cache (not backed up).
+      - llama_models_cache:/models
+      - ./presets.ini:/presets.ini:ro
+
+x-exist-volumes:
+  llama_models_cache: {}

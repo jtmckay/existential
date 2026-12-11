@@ -127,15 +127,14 @@ scripts:
     # llama.cpp), which restart always, so the engine brings them back at boot. ComfyUI pulls its
     # newer code each time it starts, llama.cpp its newer image when it is created. Settings:
     # .decree/.env, read by the daemon.
-    #   ComfyUI   AI_BOX_COMFYUI_DIR, a ComfyUI checkout: run from it (git pull on start), its
-    #             models/, input/, output/, user/ and custom_nodes/ where they are. Long-running;
-    #             freed by unloading its models.
-    #   llama     AI_BOX_LLAMA_DIR (models/ and presets.ini), AI_BOX_LLAMA_ARGS. Long-running;
-    #             freed by unloading its models.
-    #   tts       AI_BOX_TTS_DIR, a Python package's source; AI_BOX_TTS_COMMAND, its server's
-    #             command and args, port included. Started for its lease, stopped after.
+    # Every one is an ai/<name> service of this repo, its data in volumes/: nothing outside the
+    # checkout. AI_BOX_SERVICES says which this box runs.
+    #   ComfyUI   ai/comfyui, AI_BOX_COMFYUI_ARGS. Long-running; freed by unloading its models.
+    #   llama     ai/llama (presets.ini), AI_BOX_LLAMA_ARGS. Long-running; freed by unloading.
+    #   tts       ai/qwen3-tts, AI_BOX_TTS_COMMAND (optional). Started for its lease, stopped after.
+    #   gliner    ai/gliner, on CPU: long-running, never leased.
     #   strata, whisperx  the ai/<name> service's image. Started for its lease, stopped after.
-    # A DIR left unset: that service is your own, at its AI_BOX_*_URL, and only freed here.
+    # One left out of AI_BOX_SERVICES: your own, at its AI_BOX_*_URL, and only freed here.
     # Every path here is the host's: automation-host, which runs this, has the checkout at the
     # same path, and the engine it hands them to is the host's.
     #
@@ -184,40 +183,39 @@ scripts:
         done
         echo "${1}: serving"
     }
-    # The CUDA base for what runs from source (ComfyUI, tts): Python and git; each keeps its own
-    # venv in volumes/, with torch for the card's CUDA (AI_BOX_TORCH_INDEX).
-    python_image() {
-        local img=localhost/ai-box-python:latest ctx
-        "$engine" image inspect "$img" >/dev/null 2>&1 && { echo "$img"; return; }
-        ctx="$(mktemp -d)"  # an empty context: the Dockerfile copies nothing in
-        printf '%s\n' \
-            "FROM docker.io/nvidia/cuda:${AI_BOX_CUDA:-13.0.2}-base-ubuntu24.04" \
-            'RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv python3-dev build-essential git curl ca-certificates ffmpeg libsndfile1 sox libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*' \
-            | "$engine" build -q -t "$img" -f - "$ctx" >/dev/null
-        rmdir "$ctx"
+    # Each service is its ai/<name> folder's: the image its docker-compose.exist.yml names first
+    # (the nvidia one), built there when it has a `build:`, again when the folder's files change;
+    # its data in volumes/<the volume it declares>, so the stack's service and this one share it.
+    ai_image() {  # <service>: the image, pulled or built
+        local dir="ai/$1" img sum
+        img="$(sed -n 's/^ *image: *\([^ ]*\).*/\1/p' "${dir}/docker-compose.exist.yml" | head -n 1)"
+        if grep -q '^ *build:' "${dir}/docker-compose.exist.yml"; then
+            img="localhost/${img}"
+            sum="$(cd "$dir" && git ls-files -co --exclude-standard | grep -v '^docker-compose\|^exist\.\|^\.env' | sort | xargs cat | sha256sum | cut -c1-16)"
+            [[ "$("$engine" image inspect -f '{{index .Labels "exist.src"}}' "$img" 2>/dev/null)" == "$sum" ]] ||
+                "$engine" build -q --label exist.src="$sum" -t "$img" "$dir" >/dev/null || return 1
+        else
+            [[ "${img%%/*}" == *[.:]* ]] || img="docker.io/${img}"
+            "$engine" image inspect "$img" >/dev/null 2>&1 || "$engine" pull -q "$img" >/dev/null || return 1
+        fi
         echo "$img"
     }
-    torch="${AI_BOX_TORCH_INDEX:-https://download.pytorch.org/whl/cu130}"
-    venv='[ -x /venv/bin/python ] || { python3 -m venv /venv && /venv/bin/pip install -q torch torchvision torchaudio --index-url "$TORCH"; } || exit 1'
+    # A service of this box's: in AI_BOX_SERVICES (default llm,comfy,tts), as offers.sh reads it.
+    ours() { [[ ",${AI_BOX_SERVICES:-llm,comfy,tts}," == *",$1,"* ]]; }
 
-    # ComfyUI: its checkout, updated on each start, its requirements installed when they change.
+    # ComfyUI: ai/comfyui's image; /root is the whole install (code, models, custom_nodes,
+    # input/, output/, user/), volumes/comfyui_data.
     comfy_c="${AI_BOX_COMFYUI_CONTAINER:-ai-box-comfyui}"
     run_comfy() {
-        [[ -n "${AI_BOX_COMFYUI_DIR:-}" ]] || return 0
+        ours comfy || return 0
         running "$comfy_c" && return 0
-        mkdir -p volumes/comfyui_venv
-        restart=always run "$comfy_c" -e TORCH="$torch" -e COMFYUI_ARGS="${AI_BOX_COMFYUI_ARGS:-}" \
-            -v "${AI_BOX_COMFYUI_DIR}:/app" -v "$(pwd)/volumes/comfyui_venv:/venv" "$(python_image)" bash -c "$venv"'
-            cd /app; timeout 120 git pull --ff-only || echo "comfyui: not updated, starting the code on disk"
-            want="$(cat requirements.txt custom_nodes/*/requirements.txt 2>/dev/null | sha256sum)"
-            if [ "$want" != "$(cat /venv/.installed 2>/dev/null)" ]; then
-                /venv/bin/pip install -q -r requirements.txt || exit 1
-                for r in custom_nodes/*/requirements.txt; do [ -f "$r" ] && /venv/bin/pip install -q -r "$r"; done
-                echo "$want" > /venv/.installed
-            fi
-            exec /venv/bin/python main.py --listen 0.0.0.0 --port 8188 ${COMFYUI_ARGS:-}'
+        local image; image="$(ai_image comfyui)" || return 1
+        mkdir -p volumes/comfyui_data
+        restart=always run "$comfy_c" -e HOME=/root -e CLI_ARGS="${AI_BOX_COMFYUI_ARGS:-}" \
+            -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video,display \
+            -v "$(pwd)/volumes/comfyui_data:/root" "$image"
     }
-    start_comfy() { run_comfy; [[ -z "${AI_BOX_COMFYUI_DIR:-}" ]] || answers "$comfy_c" "${comfy}/system_stats"; }
+    start_comfy() { run_comfy; ! ours comfy || answers "$comfy_c" "${comfy}/system_stats"; }
     free_comfy() {  # its queue empties, then its models are unloaded
         curl -fsS --max-time 5 "${auth[@]}" "${comfy}/queue" >/dev/null 2>&1 || { echo "comfy: no answer at ${comfy}"; return 0; }
         until curl -fsS --max-time 5 "${auth[@]}" "${comfy}/queue" | jq -e '(.queue_running + .queue_pending) | length == 0' >/dev/null; do sleep 5; done
@@ -226,19 +224,21 @@ scripts:
         echo "comfy: models unloaded"
     }
 
-    # llama.cpp: the router, loading a model of presets.ini on its first request.
+    # llama.cpp: ai/llama's image, the router, loading a model of ai/llama/presets.ini (made
+    # from presets.exist.ini when missing) on its first request; GGUFs in volumes/llama_models_cache.
     llm_c="${AI_BOX_LLAMA_CONTAINER:-ai-box-llama}"
     run_llm() {
-        [[ -n "${AI_BOX_LLAMA_DIR:-}" ]] || return 0
+        ours llm || return 0
         running "$llm_c" && return 0
-        local image="${AI_BOX_LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}"
-        "$engine" pull -q "$image" >/dev/null 2>&1 || echo "llm: not updated, starting the image on disk"
+        local image; image="$(ai_image llama)" || return 1
+        [[ -f ai/llama/presets.ini ]] || cp ai/llama/presets.exist.ini ai/llama/presets.ini
+        mkdir -p volumes/llama_models_cache
         # shellcheck disable=SC2086  # its args
         restart=always run "$llm_c" -e LLAMA_CACHE=/models \
-            -v "${AI_BOX_LLAMA_DIR}/models:/models" -v "${AI_BOX_LLAMA_DIR}/presets.ini:/presets.ini:ro" \
+            -v "$(pwd)/volumes/llama_models_cache:/models" -v "$(pwd)/ai/llama/presets.ini:/presets.ini:ro" \
             "$image" ${AI_BOX_LLAMA_ARGS:--ngl 99 -fa on --models-max 1} --models-preset /presets.ini --host 0.0.0.0 --port 8080
     }
-    start_llm() { run_llm; [[ -z "${AI_BOX_LLAMA_DIR:-}" ]] || answers "$llm_c" "${llm}/models"; }
+    start_llm() { run_llm; ! ours llm || answers "$llm_c" "${llm}/models"; }
     free_llm() {  # unload every model the llama.cpp router has loaded or is loading
         local models m
         models="$(curl -fsS --max-time 10 "${auth[@]}" "${llm}/models" 2>/dev/null |
@@ -251,25 +251,30 @@ scripts:
         done
     }
 
-    # TTS: a Python package from its source, installed again when its commit changes; its
-    # models download to AI_BOX_HF_CACHE (volumes/huggingface; your ~/.cache/huggingface, to share it).
+    # TTS: ai/qwen3-tts's image (built there: Qwen3-TTS at a pinned commit), serving on 8000;
+    # AI_BOX_TTS_COMMAND, when set, replaces its command (keep --port 8000). Models in
+    # volumes/qwen3_tts_cache.
     tts_c="${AI_BOX_TTS_CONTAINER:-ai-box-tts}"
     start_tts() {
-        : "${AI_BOX_TTS_DIR:?tts: set AI_BOX_TTS_DIR in .decree/.env, the source of your TTS server}"
-        : "${AI_BOX_TTS_COMMAND:?tts: set AI_BOX_TTS_COMMAND in .decree/.env, the command that runs it}"
-        local hf="${AI_BOX_HF_CACHE:-$(pwd)/volumes/huggingface}"
-        mkdir -p volumes/tts_venv; [[ "$hf" != "$(pwd)"/* ]] || mkdir -p "$hf"
-        run "$tts_c" -e TORCH="$torch" -e TTS_COMMAND="$AI_BOX_TTS_COMMAND" \
-            -v "${AI_BOX_TTS_DIR}:/src:ro" -v "$(pwd)/volumes/tts_venv:/venv" -v "${hf}:/root/.cache/huggingface" \
-            "$(python_image)" bash -c "$venv"'
-            want="$(git -C /src rev-parse HEAD 2>/dev/null || sha256sum < /src/pyproject.toml)"
-            if [ "$want" != "$(cat /venv/.installed 2>/dev/null)" ]; then
-                cp -r /src /tmp/src && /venv/bin/pip install -q /tmp/src && echo "$want" > /venv/.installed || exit 1
-            fi
-            exec /venv/bin/$TTS_COMMAND'
+        local image; image="$(ai_image qwen3-tts)" || return 1
+        mkdir -p volumes/qwen3_tts_cache
+        # shellcheck disable=SC2086  # its command
+        run "$tts_c" -v "$(pwd)/volumes/qwen3_tts_cache:/root/.cache/huggingface" "$image" ${AI_BOX_TTS_COMMAND:-}
         answers "$tts_c" "$tts_url"
     }
     free_tts() { stop "$tts_c" 30; }
+
+    # GLiNER: ai/gliner's image, a CPU classifier (decree's typed router), so never leased: it
+    # runs all the time, behind the gate on AI_BOX_GLINER_PORT (8090). Model in volumes/gliner_cache.
+    gliner_c="${AI_BOX_GLINER_CONTAINER:-ai-box-gliner}"
+    run_gliner() {
+        ours gliner || return 0
+        running "$gliner_c" && return 0
+        local image gpu=(--network "$net"); image="$(ai_image gliner)" || return 1
+        mkdir -p volumes/gliner_cache
+        restart=always run "$gliner_c" --memory 4g -e HF_HOME=/cache/huggingface \
+            -v "$(pwd)/volumes/gliner_cache:/cache/huggingface" "$image"
+    }
 
     # Strata: the ai/strata service's image and model pack. Its downloads are
     # volumes/strata_cache, the service's, so a pack is fetched once.
@@ -326,9 +331,10 @@ scripts:
     # published its own port is removed first, and made again behind it by its start.
     gate_c=ai-box-gate
     routes() {
-        [[ -z "${AI_BOX_COMFYUI_DIR:-}" ]] || echo "$(port_of "$comfy") ${comfy_c} 8188"
-        [[ -z "${AI_BOX_LLAMA_DIR:-}" ]] || echo "$(port_of "$llm") ${llm_c} 8080"
-        [[ -z "${AI_BOX_TTS_DIR:-}" ]] || echo "$(port_of "$tts_url") ${tts_c} $(port_of "$tts_url")"
+        ! ours comfy || echo "$(port_of "$comfy") ${comfy_c} 8188"
+        ! ours llm || echo "$(port_of "$llm") ${llm_c} 8080"
+        ! ours tts || echo "$(port_of "$tts_url") ${tts_c} 8000"
+        ! ours gliner || echo "${AI_BOX_GLINER_PORT:-8090} ${gliner_c} 8090"
         [[ -z "${AI_BOX_STRATA_FAMILY:-}" ]] || echo "${AI_BOX_STRATA_PORT:-8081} ${strata} 8080"
         echo "${AI_BOX_WHISPERX_PORT:-8002} ${whisperx} 8000"
     }
@@ -341,7 +347,7 @@ scripts:
         # (GATE_TAKEOVER), never by a swap: until then it is left as it is, and not routed.
         while read -r port c inner; do
             if [[ -n "$("$engine" port "$c" 2>/dev/null)" ]]; then
-                case " ${comfy_c} ${llm_c} " in
+                case " ${comfy_c} ${llm_c} ${gliner_c} " in
                     *" ${c} "*) if [[ -z "${GATE_TAKEOVER:-}" ]]; then
                                     echo "${c}: publishes its own port, so it is not behind ${gate_c} (containers.sh up puts it there)" >&2
                                     continue
@@ -372,7 +378,7 @@ scripts:
         echo "${gate_c}: started (ports $(cut -d' ' -f1 <<<"$live" | xargs))"
     }
 
-    if [[ "${BASH_SOURCE[0]}" == "$0" && "${1:-}" == up ]]; then GATE_TAKEOVER=1 run_gate; run_comfy; run_llm; fi
+    if [[ "${BASH_SOURCE[0]}" == "$0" && "${1:-}" == up ]]; then GATE_TAKEOVER=1 run_gate; run_comfy; run_llm; run_gliner; fi
   swap/gpu.sh: |
     #!/usr/bin/env bash
     # gpu.sh <from> <to>: free the card for <to> by freeing every other GPU user, then start
@@ -443,7 +449,7 @@ scripts:
     # has no models endpoint).
     tts_models() {
         local a args
-        read -ra args <<<"${AI_BOX_TTS_COMMAND:-}"
+        read -ra args <<<"${AI_BOX_TTS_COMMAND:-qwen-tts-demo Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign}"  # containers.sh's default
         for a in "${args[@]}"; do
             if [[ "$a" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then jq -cn --arg id "$a" '[{id: $id}]'; return; fi
         done
@@ -531,12 +537,14 @@ and give it back with `decree reply <lease id> release`. Only work that asks tak
 model call or a ComfyUI prompt that does not ask uses the card anyway.
 
 Linux only (decree_lease needs `flock`). Every service runs in a container of the plugin's own
-(`scripts/containers.sh`, which says what each reads from `.decree/.env`): ComfyUI
-(`AI_BOX_COMFYUI_DIR`, its checkout, updated on each start) and llama.cpp (`AI_BOX_LLAMA_DIR`)
-run all the time and are freed by unloading their models: create them once with
+(`scripts/containers.sh`, which says what each reads from `.decree/.env`), from its `ai/<name>`
+folder's image, its data in `volumes/`: nothing outside the checkout. ComfyUI (`ai/comfyui`),
+llama.cpp (`ai/llama`, its `presets.ini`) and GLiNER (`ai/gliner`, CPU, never leased) run all the
+time, the GPU ones freed by unloading their models: create them once with
 `docker exec automation-host bash .decree/machines/lease_gpu/scripts/containers.sh up`, and they
-restart always, so the container engine brings them back at boot; TTS (`AI_BOX_TTS_DIR`,
-`AI_BOX_TTS_COMMAND`; models in `AI_BOX_HF_CACHE`), Strata and WhisperX run only for their lease. Addresses are
+restart always, so the container engine brings them back at boot; TTS (`ai/qwen3-tts`,
+`AI_BOX_TTS_COMMAND` optional), Strata and WhisperX run only for their lease. `AI_BOX_SERVICES`
+(default `llm,comfy,tts`) says which this box runs: add `gliner`, `strata`, `whisperx`. Addresses are
 `AI_BOX_LLAMA_URL`, `AI_BOX_COMFYUI_URL` and `AI_BOX_TTS_URL` (`localhost:8080`, `:8188`, `:8000`)
 and `AI_BOX_WHISPERX_PORT` (8002); WhisperX needs `AI_BOX_WHISPERX_HF_TOKEN` for `transcribe`,
 which labels speakers.

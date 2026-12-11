@@ -41,8 +41,8 @@ still loads its model, so keep llama.cpp at `--models-max 1` (loading a model un
 and check `nvidia-smi` when a request fails for memory. `lease_gpu` needs Linux (`flock`) and
 podman or docker: **every GPU service on the box is a container `lease_gpu` runs itself**
 (`scripts/containers.sh`), nothing else. ComfyUI and llama.cpp run all the time and are freed by
-unloading their models; TTS, Strata and WhisperX run only for their lease. Each pulls its newer
-code when its container is made. It reads `.decree/.env` on the box, each section below naming
+unloading their models; TTS, Strata and WhisperX run only for their lease. Each is the image of
+its `ai/<name>` service, its data in `volumes/`: the box needs this checkout and nothing else. It reads `.decree/.env` on the box, each section below naming
 its keys; `AI_BOX_LLAMA_URL`, `AI_BOX_COMFYUI_URL` and `AI_BOX_TTS_URL` set the ports, when not
 `localhost:8080`, `:8188` and `:8000`. It runs in [`automation-host`](./host-daemon.md), which
 reaches the box's engine through its socket and its `localhost` at `host.docker.internal`.
@@ -99,12 +99,12 @@ step after a driver upgrade.
 
 Started with no `-m`, `llama-server` runs as a **router**. It loads the model each request
 names, from a preset file, in a child process of its own. Every model then sits behind one
-OpenAI-compatible `/v1`. `lease_gpu` runs it as `ai-box-llama`, from a folder holding `models/`
-and `presets.ini`, pulling the `server-cuda` image again each time it makes the container:
+OpenAI-compatible `/v1`. `lease_gpu` runs it as `ai-box-llama`, the [`ai/llama`](../ai/llama.md) service's image,
+its presets `ai/llama/presets.ini` (made from `presets.exist.ini` on first use, yours to edit)
+and its downloads in `volumes/llama_models_cache`:
 
 ```bash
 # .decree/.env on <ai-box>
-AI_BOX_LLAMA_DIR=<home>/llama                 # a full path, ~ is not expanded: models/ and presets.ini
 AI_BOX_LLAMA_ARGS=-ngl 99 -fa on --models-max 1   # the router's own flags (this is the default)
 ```
 
@@ -116,7 +116,7 @@ flags without the leading `--`. `[*]` holds what every model shares:
 flash-attn = on
 
 [<chat-model>]
-model = /models/<chat-model>.gguf
+hf-repo = <org>/<repo>-GGUF:<quant>
 ctx-size = 65536
 cache-type-k = q8_0
 cache-type-v = q8_0
@@ -145,34 +145,33 @@ floor included. Only ollama enforces them for you, so here they are yours to kee
 
 ## ComfyUI
 
-ComfyUI runs on the box from its own checkout, in `lease_gpu`'s container `ai-box-comfyui`
-(a CUDA base with Python and git). Each start pulls the checkout, installs its requirements
-(and each custom node's) when they change, and runs it: so a restart is an update. Its venv is
-`volumes/comfyui_venv`, made on the first start with PyTorch for the card
-(`AI_BOX_TORCH_INDEX`, default CUDA 13.0's wheels). `models/`, `input/`, `output/`, `user/` and
-`custom_nodes/` stay in the checkout, where they were. Clone it once and name it:
+ComfyUI runs on the box as `lease_gpu`'s container `ai-box-comfyui`, the
+[`ai/comfyui`](../ai/comfyui.md) service's image. Its whole install (code, `models/`,
+`custom_nodes/`, `input/`, `output/`, `user/`) is `volumes/comfyui_data`, the stack service's own
+volume, unpacked there on the first start. Nothing to clone:
 
 ```bash
-git clone https://github.com/Comfy-Org/ComfyUI.git ~/ComfyUI
 # .decree/.env on <ai-box>
-AI_BOX_COMFYUI_DIR=<home>/ComfyUI
-AI_BOX_COMFYUI_ARGS=                      # extra flags for main.py, if any
+AI_BOX_COMFYUI_ARGS=                      # extra ComfyUI flags, if any
 ```
 
-Create ComfyUI's and llama.cpp's containers once; both restart always, so the container engine
-brings them back after every reboot, and ComfyUI updates itself as it starts:
+Create ComfyUI's, llama.cpp's and GLiNER's containers once; they restart always, so the
+container engine brings them back after every reboot:
 
 ```bash
 docker exec automation-host bash .decree/machines/lease_gpu/scripts/containers.sh up
 ```
 
-Run it again after removing either container, to recreate it (llama.cpp then pulls a newer image).
+Run it again after removing one, to recreate it (with the image its `ai/` folder names now).
 
-On another port, set `AI_BOX_COMFYUI_URL` in `.decree/.env`. The other hosts lease it; on
+It serves on `:8188` behind the gate; on another port, set `AI_BOX_COMFYUI_URL` in `.decree/.env`.
+For `https://comfyui.<domain>`, point the controller's Caddy at it: `CADDY_COMFYUI_UPSTREAM=<ai-box>:8188`
+in `hosting/caddy/.env` there, then `./existential.sh && docker compose up -d caddy`; the browser
+then asks for the gate's login (`fleet`, the fleet secret). The other hosts lease it; on
 each, `EXIST_IS_AI_COMFYUI=false` keeps a local one from starting.
 
 The workflows stay in this repo. The checkpoints they name must exist on the box, under
-`~/ComfyUI/models/`. See
+`volumes/comfyui_data/ComfyUI/models/`. See
 [ComfyUI → Using a ComfyUI you already run](../ai/comfyui.md#using-a-comfyui-you-already-run).
 A `comfy` lease frees the card first: `--models-max 1` keeps one model loaded, not zero.
 
@@ -218,23 +217,19 @@ the task on the box once it has the transcript. `transcribe` labels speakers, so
 ## TTS, a lease like the others
 
 Qwen3-TTS needs most of the card while it runs, so it runs only under a `tts` lease. The lease
-frees everything else, then starts the `ai-box-tts` container, which installs the package from
-its source into `volumes/tts_venv` (again when its commit changes) and runs
-`AI_BOX_TTS_COMMAND` from there; it is granted once the server answers on `AI_BOX_TTS_URL`
+frees everything else, then starts the `ai-box-tts` container, the [`ai/qwen3-tts`](../ai/qwen3-tts.md)
+service's image (built on the box from its Dockerfile, Qwen3-TTS at a pinned commit, again when
+that changes); it is granted once the server answers on `AI_BOX_TTS_URL`
 (default `http://localhost:8000`). Any other mode stops the container. Released, it stays up
 until another mode needs the card, so the next TTS lease is granted at once.
 
-Clone it once and name it, the command without a path (it runs from the venv) and with its
-port matching `AI_BOX_TTS_URL`'s. The model downloads to `AI_BOX_HF_CACHE` (default
-`volumes/huggingface`; your `~/.cache/huggingface`, by its full path, to share one you have)
-the first time the server starts (a few GB), so that first lease is slow. Without FlashAttention 2, keep
-`--no-flash-attn`.
+Nothing to clone or set: it runs the VoiceDesign model. The model downloads to
+`volumes/qwen3_tts_cache` the first time the server starts (a few GB), and the first lease builds
+the image too, so it is slow. Another model or flags replace its command, in `.decree/.env`
+(keep `--port 8000`, the gate's; without FlashAttention 2, keep `--no-flash-attn`):
 
 ```bash
-git clone https://github.com/QwenLM/Qwen3-TTS.git ~/Qwen3-TTS
-# .decree/.env on <ai-box>
-AI_BOX_TTS_DIR=<home>/Qwen3-TTS
-AI_BOX_TTS_COMMAND=qwen-tts-demo Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign --device cuda:0 --dtype bfloat16 --no-flash-attn --ip 0.0.0.0 --port 8000
+AI_BOX_TTS_COMMAND=qwen-tts-demo Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice --device cuda:0 --dtype bfloat16 --no-flash-attn --ip 0.0.0.0 --port 8000
 ```
 
 `VoiceDesign` makes a voice from a description; the README's other models are `CustomVoice`
@@ -283,9 +278,11 @@ A run that failed is in `decree status`, its log under `.decree/runs/<id>/`.
 
 ## GLiNER on CPU
 
-The GLiNER classifier runs on the CPU, so it uses no VRAM and can stay up next to everything
-else. A decree machine can use it as a typed router, a classifier that picks one of the labels
-it is given. Like TTS, it has no stack key.
+The [GLiNER](../ai/gliner.md) classifier runs on the CPU, so it uses no VRAM and can stay up
+next to everything else. A decree machine can use it as a typed router, a classifier that picks
+one of the labels it is given. Add `gliner` to `AI_BOX_SERVICES` and `containers.sh up` runs it
+as `ai-box-gliner`, behind the gate on `:8090` (`AI_BOX_GLINER_PORT`), its model in
+`volumes/gliner_cache`. Like TTS, it has no stack key.
 
 ## Summary of stack keys
 

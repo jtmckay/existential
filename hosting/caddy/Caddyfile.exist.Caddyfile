@@ -59,7 +59,7 @@ chatterbox.{$CADDY_DOMAIN} {
 comfyui.{$CADDY_DOMAIN} {
   import internal_tls
   import error_handling
-  reverse_proxy comfyui:8188
+  reverse_proxy {$CADDY_COMFYUI_UPSTREAM}
 }
 
 firecrawl.{$CADDY_DOMAIN} {

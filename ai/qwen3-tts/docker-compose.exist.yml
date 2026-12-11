@@ -1,0 +1,37 @@
+services:
+  # Qwen3-TTS: expressive speech from text, a voice made from a description
+  # (VoiceDesign) or cloned. Its demo server's UI and API at http://qwen3-tts:8000.
+  # GPU-heavy: on an AI box it runs only under a `tts` lease (lease_gpu).
+  qwen3-tts:
+    container_name: qwen3-tts
+    build: .
+    image: existential/qwen3-tts:local
+    x-exist-gpu:
+      # Considered, nothing to do: a CUDA PyTorch image, and its command asks for
+      # cuda:0. On a host without an nvidia card it does not start; leave it off there.
+      amd: {}
+
+    deploy:
+      resources:
+        limits:
+          memory: 16G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+    restart: unless-stopped
+    networks:
+      - exist
+    # ports disabled — reached as http://qwen3-tts:8000 on the exist network.
+
+    # Another model or flags: the image's command, e.g. CustomVoice or Base instead of VoiceDesign.
+    # command: qwen-tts-demo Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice --device cuda:0 --dtype bfloat16 --no-flash-attn --ip 0.0.0.0 --port 8000
+
+    volumes:
+      # The model download (a few GB): re-downloadable, a _cache (not backed up).
+      - qwen3_tts_cache:/root/.cache/huggingface
+
+x-exist-volumes:
+  qwen3_tts_cache: {}

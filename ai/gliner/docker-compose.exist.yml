@@ -1,0 +1,39 @@
+services:
+  # GLiNER2.5-Decide as a small HTTP classifier: a typed router for decree
+  # (`router:` on a model decision). CPU only, so it never competes with a GPU
+  # service. POST /classify {"text", "labels"} -> {"label", "confidence"}.
+  gliner:
+    container_name: gliner
+    build: .
+    image: existential/gliner:local
+    restart: unless-stopped
+    networks:
+      - exist
+    # ports disabled — reached as http://gliner:8090 on the exist network.
+    # Uncomment to serve the host (decree's router on an AI box):
+    #   ports:
+    #     - 8090:8090
+
+    deploy:
+      resources:
+        limits:
+          memory: 4G   # the model is ~1 GB in fp32
+
+    environment:
+      GLINER_MODEL: ${GLINER_MODEL:-fastino/GLiNER2.5-Decide}
+      OMP_NUM_THREADS: ${GLINER_THREADS:-8}
+      HF_HOME: /cache/huggingface
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 300s   # first start downloads the model
+
+    volumes:
+      # The model download: re-downloadable, a _cache (not backed up).
+      - gliner_cache:/cache/huggingface
+
+x-exist-volumes:
+  gliner_cache: {}
