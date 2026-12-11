@@ -9,12 +9,12 @@ is somewhere. These bring it back to you, without you having to go looking.
 
 ## Where you were, every morning
 
-**On by default.** At eight your phone shows what is waiting on you and what to remember today,
-and nothing on a day with neither. The whole digest is in `workspace/ai/you-were-here.md`:
+**On by default.** At eight your phone shows what is waiting on you, what to remember today, one next thing,
+and the notes you wrote since yesterday with their first lines, and nothing on a day with none of them. The whole digest is in `workspace/ai/you-were-here.md`:
 
 - **The picture**: two or three sentences.
 - **Waiting on you**: at most three things, and **one next thing**.
-- **Where you left off**: the notes you changed, with their open checkboxes, and the last thing
+- **Where you left off**: the notes you changed, what each says, and their open checkboxes, and the last thing
   you said in each conversation with an agent (with [Capture](./one-place.md#everything-you-typed-to-an-ai) on).
 - **Holding steady**: the routines that ran fine, so you don't have to check.
 - **From your feeds**: three to five new items close to what you're working on, if

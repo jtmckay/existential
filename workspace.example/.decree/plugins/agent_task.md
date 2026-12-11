@@ -144,7 +144,7 @@ scripts:
                 # page \t path \t alt  →  "N | file | alt" for the model
                 _list="$(awk -F '\t' '{f = $2; sub(/.*\//, "", f); printf "%d | %s | %s\n", NR, f, $3}' "$_found")"
                 _picked="$(model_chat "You choose which images belong in a report. Reply only with lines of the form: number | caption of at most 12 words. List only images that show the subject of the task; leave out ads, people or products that are not the subject, and anything unrelated. Reply NONE if none fit." \
-                    "Task: ${prompt}"$'\n\nImages (number | file name | alt text):\n'"${_list}" 800 2>/dev/null)" || _picked=""
+                    "Task: ${prompt}"$'\n\nImages (number | file name | alt text):\n'"${_list}" 2>/dev/null)" || _picked=""
                 # No answer from the model: keep every image, uncaptioned, rather than lose them.
                 if [ -z "$_picked" ]; then
                     _picked="$(awk '{print NR " | "}' "$_found")"

@@ -11,9 +11,12 @@
 #   day 1   again with nothing changed: the note is refreshed, nothing is pushed
 #   day 2   model up, feeds.md present: The picture and a feed reason appear; the
 #           checkbox ticked since day 1 is under Done; day 1's archive is unchanged;
-#           the same item still waiting, so nothing is pushed
-#   day 3   a feed item shown on day 2 is not shown again
-#   day 4   nothing waiting on you: the note is written, nothing is pushed
+#           the same item still waiting, but garden.md changed: pushed with it and
+#           One next thing (feeds.md, only a link, is left out)
+#   day 3   a feed item shown on day 2 is not shown again; a new note's first lines
+#           are under Where you left off and in the push
+#   day 4   nothing waiting, no new note, the model answers empty: the note is
+#           written without The picture, nothing is pushed
 #   day 5   something to remember today (ai/remember.md): its section, and a push
 #   learn   Worth learning: no model, no section; the model's subject is looked up
 #           on (stubbed) Wikipedia; an article shown before or linked from a note
@@ -137,7 +140,7 @@ run_digest() {
     mkdir -p "$run"
     ( cd "$W" && PATH="${TMP}/bin:$(dirname "$TSX"):${PATH}" TZ=UTC PUSHES="${TMP}/pushes" \
         DECREE_STATE_DIR="${TMP}/store" DECREE_RUN_DIR="$run" \
-        DECREE_DATA_WORKSPACE="$W" DECREE_DATA_NTFY_TOPIC=exist DECREE_DATA_NOTE_LINK="" EXIST_TAILNET_NAME="${TAILNET_UNDER_TEST:-}" \
+        DECREE_DATA_WORKSPACE="$W" DECREE_DATA_NTFY_TOPIC=exist EXIST_TAILNET_NAME="${TAILNET_UNDER_TEST:-}" \
         EXIST_MODEL_URL="${MODEL_URL_UNDER_TEST}" EXIST_MODEL_CHAT=test-model DIGEST_NOW="$1" \
         WIKIPEDIA_URL="http://127.0.0.1:${PORT}" \
         bash "${TMP}/unpacked/.decree/machines/you_were_here/scripts/you_were_here.sh" ) > "${run}.log" 2>&1
@@ -207,7 +210,11 @@ assert_eq "three items shown" "3" "$(grep -c '^- ' <<<"$FEEDS")"
 LEARN="$(section "$NOTE" "Worth learning")"
 assert_has "Worth learning links the article Wikipedia found for the model's subject" "$LEARN" "[Drip irrigation](https://en.wikipedia.org/wiki/Drip_irrigation): About Drip irrigation."
 assert_has "...and says what it is for" "$LEARN" "For what you've been looking into: drip irrigation."
-assert_eq "the same thing waiting on you is not pushed again, however much else changed" "1" "$(pushes)"
+assert_eq "a changed note is pushed, though the same thing is still waiting" "2" "$(pushes)"
+PUSH="$(cat "${TMP}/pushes/2")"
+assert_has "...with the note and its open checkbox" "$PUSH" "- [ ] order the raised beds"
+assert_has "...and One next thing" "$PUSH" "One next thing"
+assert_lacks "a note that is only a link says nothing in the push" "$PUSH" "feed.xml"
 assert_has "the ticked checkbox is under Done" "$(section "$DAY2" "Done")" "Ticked: compost delivery"
 assert_has "what you worked on today is under Done, with its source" "$(section "$DAY2" "Done")" "Worked on **shed**: 1 prompt via opencode"
 assert_has "feeds.md is a new note under Done" "$(section "$DAY2" "Done")" "New note: [notes/feeds.md]"
@@ -217,7 +224,10 @@ assert_eq "both days are archived" "2026-10-01.md 2026-10-02.md" "$(ls "$W/ai/yo
 # ── day 3: an item shown on day 2, or already linked from a note, is not shown ─
 feed raised-beds-irrigation knitting-patterns stock-market-news compost-tea worm-farm
 printf '# Reading\n\n- https://example.test/worm-farm, watched it, worth redoing the bins\n- read https://en.wikipedia.org/wiki/Irrigation.\n' > "$W/notes/reading.md"
+touch -d 2026-10-02T12:00:00Z "$W/notes/reading.md"
 assert_eq "day 3 runs" "0" "$(run_digest 2026-10-03T07:00:00Z)"
+assert_has "a note's first lines are under Where you left off" "$(section "$NOTE" "Where you left off")" "[Reading](../notes/reading.md): - https://example.test/worm-farm, watched it"
+assert_has "...and in the push" "$(cat "${TMP}/pushes/$(pushes)")" "worth redoing the bins"
 FEEDS="$(section "$NOTE" "From your feeds")"
 assert_has "the new item is shown" "$FEEDS" "compost-tea"
 assert_lacks "an item already shown is not shown again" "$FEEDS" "raised-beds-irrigation"
@@ -229,10 +239,13 @@ assert_lacks "an article a note links to is skipped" "$LEARN" "wiki/Irrigation)"
 assert_has "...so the next one Wikipedia found is suggested" "$LEARN" "[Rain barrel](https://en.wikipedia.org/wiki/Rain_barrel)"
 assert_eq "the archive is per day" "3" "$(find "$W/ai/you-were-here" -name '*.md' | wc -l | tr -d ' ')"
 
-# ── day 4: nothing waiting on you, so no push however much else changed ───────
+# ── day 4: nothing waiting, no new note, the model answers empty: no push, no picture ──
 rm "$W/.decree/attention/20260930T110000.000000Z-bbbbbb.md"
+printf "" > "${TMP}/reply"
 before="$(pushes)"
 assert_eq "day 4 runs" "0" "$(run_digest 2026-10-04T07:00:00Z)"
+assert_has "an empty answer is no answer" "$(cat "${TMP}/rundirs/2026-10-04T07:00:00Z.log")" "no usable answer"
+assert_lacks "...so no picture" "$(cat "$NOTE")" "## The picture"
 assert_has "...and writes the note" "$(section "$NOTE" "Waiting on you")" "Nothing is waiting on you."
 assert_eq "nothing waiting on you, so nothing is pushed" "$before" "$(pushes)"
 

@@ -46,7 +46,7 @@ scripts:
         ranked="$(model_chat "You help someone pick one recipe from web pages. Rank the pages by how well the recipe fits what they want. Reply with the pages' URLs only, one per line, best first; leave out a page that is not a single recipe." \
             "What I want: ${want}
 
-    ${sources}" 500 | grep -oE 'https?://[^ )>"]+' | grep -xFf <(printf '%s\n' "$urls") || true)"
+    ${sources}" | grep -oE 'https?://[^ )>"]+' | grep -xFf <(printf '%s\n' "$urls") || true)"
         # Its picks first, then the rest, so a page Mealie cannot read is not the end.
         urls="$(printf '%s\n%s\n' "$ranked" "$urls" | awk 'NF && !seen[$0]++')"
     fi

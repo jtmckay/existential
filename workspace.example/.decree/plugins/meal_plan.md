@@ -76,7 +76,7 @@ scripts:
     $(dinners "$(date -d "${start} -21 day" +%F)" "$(date -d "${start} -1 day" +%F)")
 
     Recipes, one JSON object per line:
-    ${recipes}" 1000)"
+    ${recipes}")"
 
     plan=""
     while read -r d slug _; do

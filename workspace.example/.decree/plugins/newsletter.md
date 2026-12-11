@@ -168,7 +168,7 @@ scripts:
     echo "write: asking $(model_tag chat) at $(model_url) about $(wc -l < "${items}") items"
     picks="$(model_chat "${instructions}" "The new items, one JSON object per line:
 
-    $(cat "${items}")" 4000)"
+    $(cat "${items}")")"
     if [ -z "${picks//[[:space:]]/}" ]; then
       echo "write: the model's reply has no content" >&2
       exit 1

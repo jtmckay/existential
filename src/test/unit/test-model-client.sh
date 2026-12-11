@@ -81,7 +81,7 @@ export EXIST_MODEL_CHAT="chat-model" EXIST_MODEL_VISION="vision-model"
 . "${LIB}/model.sh"
 
 assert_eq "model_chat gets a completion from a /v1-only server" \
-    "stub reply" "$(model_chat "sys" "hello" 50)"
+    "stub reply" "$(model_chat "sys" "hello")"
 assert_eq "model_chat sends the role's tag as the model" \
     "chat-model" "$(_body | jq -r .model)"
 

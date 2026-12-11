@@ -119,7 +119,7 @@ scripts:
 
     ${user}" | sed '/^```/d')" || { echo "develop: no answer from Claude" >&2; exit 1; }
     else
-        reply="$(MODEL_TIMEOUT=300 model_chat "$system" "$user" 2500 | sed '/^```/d')" || { echo "develop: no answer from the model" >&2; exit 1; }
+        reply="$(MODEL_TIMEOUT=300 model_chat "$system" "$user" | sed '/^```/d')" || { echo "develop: no answer from the model" >&2; exit 1; }
     fi
     trigger="$(sed -n 's/^TRIGGER: *//p' <<<"$reply" | head -1)"
     # From "steps() {" to its closing "}", so a word after the function is no part of it.
@@ -228,7 +228,7 @@ x-exist-lib:
     [[ -n "$NOTE_PATH" && -f "${WS}/${NOTE_PATH}" ]] && NOTE="$(head -c 20000 "${WS}/${NOTE_PATH}")"
     export NOTE_PATH NOTE
 
-    ask() { MODEL_TIMEOUT="${MODEL_TIMEOUT:-300}" model_chat "$1" "$2" 3000; }
+    ask() { MODEL_TIMEOUT="${MODEL_TIMEOUT:-300}" model_chat "$1" "$2"; }
 
     automation_run() {
         local name="$1" dir out body

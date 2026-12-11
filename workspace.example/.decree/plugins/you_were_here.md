@@ -5,7 +5,7 @@ needs:
   - model
   - rss
 machine:
-  description: The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something new waits on you or there is something to remember.
+  description: The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something new waits on you, there is something to remember, or you wrote a note.
   data:
     workspace: {type: string, default: /workspace}
     ntfy_topic: {type: string, default: digest}
@@ -36,7 +36,7 @@ scripts:
     # unreachable the digest is written and sent without them.
     #
     # Writes workspace/ai/you-were-here.md and ai/you-were-here/<YYYY>/<date>.md,
-    # and pushes through notify only when something is waiting on you and changed since the last digest.
+    # and pushes through notify when something new waits on you, something is due to remember, or a note is new.
     # The automation API's POST /you-were-here runs it on demand.
     set -euo pipefail
     # shellcheck source=../../lib/model.sh
@@ -57,12 +57,13 @@ scripts:
     using the path in parentheses after that fact. Calm and plain: no streaks, no counts of
     missed days, no guilt, no praise. Leave reasons empty when there are no feed items."
 
-    if reply="$(MODEL_TIMEOUT=300 model_chat "$system" "$(cat "${DECREE_RUN_DIR}/prompt.txt")" 1500)" &&
+    if reply="$(MODEL_TIMEOUT=300 model_chat "$system" "$(cat "${DECREE_RUN_DIR}/prompt.txt")")" &&
         printf '%s' "$reply" | sed '/^```/d' |
             jq -ce 'select(type == "object") | {picture: (.picture // "" | tostring), next: (.next // "" | tostring),
                     reasons: (.reasons // {} | if type == "object" then map_values(tostring) else {} end),
                     learn: (.learn // "" | tostring)}' \
-            > "${DECREE_RUN_DIR}/model.json" 2>/dev/null; then
+            > "${DECREE_RUN_DIR}/model.json" 2>/dev/null &&
+        [[ -s "${DECREE_RUN_DIR}/model.json" ]]; then  # an empty reply is no answer (jq passes it)
         echo "you_were_here: the model wrote the picture and the next thing"
     else
         rm -f "${DECREE_RUN_DIR}/model.json"
@@ -87,7 +88,7 @@ x-exist-lib:
     //                      store; writes $DECREE_RUN_DIR/facts.json and prompt.txt
     //   digest.ts write    renders facts.json (+ model.json when the model answered) into
     //                      ai/you-were-here.md and today's archive, saves the store, and
-    //                      writes $DECREE_RUN_DIR/ntfy.md only when something waits on you and changed
+    //                      writes $DECREE_RUN_DIR/ntfy.md when something new waits on you, is due, or a note is new
     //
     // Every section but The picture, One next thing, the feed reasons and Worth learning's
     // subject is built here, from files, so the digest works with no model at all. Links are
@@ -206,7 +207,11 @@ x-exist-lib:
         .map((rel) => {
           const text = read(path.join(WS, rel));
           const boxes = (mark: string) => [...text.matchAll(new RegExp(`^\\s*[-*] \\[${mark}\\] (.+)$`, "gm"))].map((m) => oneLine(m[1]));
-          return { path: rel, mtime: mtime(path.join(WS, rel)), open: boxes(" "), checked: boxes("[xX]"), title: (text.match(/^# (.+)$/m)?.[1] ?? path.basename(rel, ".md")).trim(), links: urls(text) };
+          // What the note says: its first lines, not its heading, checkboxes or a line that is only a link.
+          const excerpt = oneLine(text.replace(/^---\n[\s\S]*?\n---\n/, "").split("\n").map((l) => l.trim())
+            .filter((l) => l && !/^#\s/.test(l) && !/^[-*] \[[ xX]\]/.test(l) && !/^(?:[-*]\s+)?[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(l))
+            .slice(0, 3).join(" "), 200);
+          return { path: rel, mtime: mtime(path.join(WS, rel)), open: boxes(" "), checked: boxes("[xX]"), excerpt, title: (text.match(/^# (.+)$/m)?.[1] ?? path.basename(rel, ".md")).trim(), links: urls(text) };
         });
     }
 
@@ -302,7 +307,7 @@ x-exist-lib:
         threads: threads(caps),
         decisions: decisionNotes.filter((n) => n.mtime > from).map((n) => ({ path: n.path, title: n.title })),
         candidates: caps.filter((c) => DECISION.test(c.text)).map((c) => ({ project: project(c), text: oneLine(c.text), file: c.file })),
-        notes: touched.map((n) => ({ path: n.path, title: n.title, open: n.open })),
+        notes: touched.map((n) => ({ path: n.path, title: n.title, excerpt: n.excerpt, open: n.open })),
         changed: {
           captures: capturesSince(prev?.last_at ?? from).length,
           notes: allNotes.filter((n) => n.mtime > (prev?.last_at ?? from)).map((n) => n.path),
@@ -327,7 +332,7 @@ x-exist-lib:
         `Waiting on the person:\n${facts.waiting.slice(0, 3).map((w) => `- ${w.machine} is ${w.status}${w.state ? ` in ${w.state}` : ""} (${w.path})`).join("\n") || "- nothing"}`,
         `Holding steady:\n${facts.steady.map((s) => `- ${s.machine} last run succeeded (${s.path})`).join("\n") || "- nothing yet"}`,
         `What they were working on:\n${facts.threads.map((t) => `- ${t.project}: ${t.count} prompts${t.sessions.map((s) => `\n  - last of a session: "${s.text}" (${s.file})`).join("")}`).join("\n") || "- nothing captured"}`,
-        `Notes touched, with open checkboxes:\n${facts.notes.map((n) => `- ${n.title} (${n.path})${n.open.map((o) => `\n  - [ ] ${o}`).join("")}`).join("\n") || "- none"}`,
+        `Notes touched, what each says, and their open checkboxes:\n${facts.notes.map((n) => `- ${n.title} (${n.path})${n.excerpt ? `: ${n.excerpt}` : ""}${n.open.map((o) => `\n  - [ ] ${o}`).join("")}`).join("\n") || "- none"}`,
         `Decisions:\n${facts.decisions.map((d) => `- ${d.title} (${d.path})`).join("\n") || "- none"}`,
         facts.feeds ? `New feed items, by link:\n${facts.feeds.map((f) => `- ${f.link}: ${f.title}. ${f.summary}`).join("\n") || "- none"}` : "",
       ].filter(Boolean).join("\n\n");
@@ -347,7 +352,7 @@ x-exist-lib:
       threads: { project: string; count: number; sessions: { text: string; file: string }[] }[];
       decisions: { path: string; title: string }[];
       candidates: { project: string; text: string; file: string }[];
-      notes: { path: string; title: string; open: string[] }[];
+      notes: { path: string; title: string; excerpt: string; open: string[] }[];
       changed: { captures: number; notes: string[]; runs: { machine: string; state: string; path: string }[] };
       feeds: { title: string; link: string }[] | null;
       noted: string[];
@@ -417,7 +422,7 @@ x-exist-lib:
         next: m.next?.trim() ? `## One next thing\n\n${m.next.trim()}` : "",
         steady: `## Holding steady\n\n${list(steady, "Nothing has run yet.")}`,
         leftOff: `## Where you left off\n\n${list([
-          ...f.notes.map((n) => `[${md(n.title)}](${n.path})${n.open.map((o) => `\n  - [ ] ${o}`).join("")}`),
+          ...f.notes.map((n) => `[${md(n.title)}](${n.path})${n.excerpt ? `: ${md(n.excerpt)}` : ""}${n.open.map((o) => `\n  - [ ] ${o}`).join("")}`),
           ...f.threads.map((t) => `**${md(t.project)}**: ${t.count} prompt${t.count === 1 ? "" : "s"}${t.sessions.map((s) => `\n  - last: "${md(s.text)}" ([capture](${s.file}))`).join("")}`),
         ], "No notes changed since the last digest.")}`,
         learn: l ? `## Worth learning\n\n[${md(l.title)}](${l.url})${l.extract ? `: ${l.extract}` : ""}\n\nFor what you've been looking into: ${md(l.topic)}.` : "",
@@ -469,18 +474,23 @@ x-exist-lib:
         f.waiting.map((w) => [w.path, w.status, w.state]))).digest("hex");
       writeAtomic(path.join(STORE, "state.json"), JSON.stringify({ ...f.next, fingerprint }, null, 2));
 
-      // Something to remember today is pushed every day it is due.
-      if (!f.remember?.length && !f.waiting.length) {
+      // The recent notes that say something (a link alone does not) go in every push; one
+      // changed since the last digest is a push of its own.
+      const said = f.notes.filter((n) => n.excerpt || n.open.length);
+      const fresh = said.filter((n) => f.changed.notes.includes(n.path));
+      // Something to remember today, or a new note, is pushed every day there is one.
+      if (!f.remember?.length && !fresh.length && !f.waiting.length) {
         console.log("write: nothing is waiting on you, so no push");
         return;
       }
-      if (!f.remember?.length && fingerprint === f.prev_fingerprint) {
+      if (!f.remember?.length && !fresh.length && fingerprint === f.prev_fingerprint) {
         console.log("write: nothing changed since the last digest, so no push");
         return;
       }
-      // The push is only what needs you: Waiting on you, when something is, and Remember.
-      // The rest is in the note.
-      const push = [f.waiting.length ? s.waiting : "", s.remember].filter(Boolean).map(plain).join("\n\n");
+      // The push: Waiting on you, when something is, Remember, One next thing and your new
+      // notes. The rest is in the note.
+      const notes = said.length ? `## Your notes\n\n${list(said.map((n) => `[${md(n.title)}](${n.path})${n.excerpt ? `: ${md(n.excerpt)}` : ""}${n.open.map((o) => `\n  - [ ] ${o}`).join("")}`), "")}` : "";
+      const push = [f.waiting.length ? s.waiting : "", s.remember, s.next, notes].filter(Boolean).map(plain).join("\n\n");
       writeAtomic(path.join(RUN, "ntfy.md"), `${push}\n`);
       console.log("write: ntfy.md ready");
     }
@@ -507,7 +517,7 @@ cron:
     The morning "you were here" digest: what is waiting on you, what is holding steady,
     where you left off, written to workspace/ai/you-were-here.md (and that day's
     archive, ai/you-were-here/<YYYY>/<date>.md) and pushed through ntfy when something
-    is waiting on you and changed since the last one.
+    new is waiting on you, something is due to remember, or you wrote a note.
 
     On by default. Edit the active copy in
     workspace/.decree/machines/you_were_here/cron/ to change the time;
@@ -517,7 +527,7 @@ cron:
 ---
 # you_were_here
 
-The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something new waits on you or there is something to remember.
+The "you were here" digest, written to workspace/ai/you-were-here.md and today's archive, pushed through ntfy when something new waits on you, there is something to remember, or you wrote a note.
 
 It needs, on the stack that installs it:
 

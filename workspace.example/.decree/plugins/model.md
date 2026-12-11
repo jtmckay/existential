@@ -18,7 +18,7 @@ x-exist-lib:
     #   model_url                                → this host's own model URL (empty: none yet)
     #   model_key                                → the bearer token for it
     #   model_ready                              → 0 when a model can be reached at all
-    #   model_chat <system> <user> [max_tokens]  → assistant text on stdout
+    #   model_chat <system> <user>               → assistant text on stdout (no token cap)
     #   model_gate <criteria> <text>             → 0 = YES, 1 = NO, 2 = no verdict
     #
     # model_gate's exit codes matter to the caller: 1 is a real verdict (the content
@@ -110,7 +110,7 @@ x-exist-lib:
     }
 
     model_chat() {
-        local system="$1" user="$2" max_tokens="${3:-1000}" payload url model rc=0
+        local system="$1" user="$2" payload url model rc=0
         local role="${MODEL_ROLE:-chat}"
         model_base "$role" || return 1
         url="$MODEL_BASE"
@@ -127,11 +127,9 @@ x-exist-lib:
 
         payload="$(jq -n \
             --arg s "$system" --arg u "$user" \
-            --argjson mt "$max_tokens" \
             --argjson t "${MODEL_TEMPERATURE:-0}" \
             --arg model "$model" \
-            '{messages:[{role:"system",content:$s},{role:"user",content:$u}],
-              max_tokens:$mt, temperature:$t}
+            '{messages:[{role:"system",content:$s},{role:"user",content:$u}], temperature:$t}
              + (if $model == "" then {} else {model:$model} end)')"
 
         curl "${args[@]}" -d "$payload" | jq -r '.choices[0].message.content // empty' || rc=$?
@@ -158,7 +156,7 @@ x-exist-lib:
     or
     NO"
 
-        verdict="$(model_chat "$system" "$text" 200 || true)"
+        verdict="$(model_chat "$system" "$text" || true)"
         verdict="$(printf '%s' "$verdict" | head -1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 
         if [ -z "$verdict" ]; then

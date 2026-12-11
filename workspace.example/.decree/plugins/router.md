@@ -100,7 +100,7 @@ scripts:
 
     # A wrong answer here is handled below, so a failed call is not fatal: it lands
     # in the same not-routed branch as a hallucinated name.
-    _choice="$(MODEL_TIMEOUT="$ROUTER_TIMEOUT" model_chat "$_system" "$_prompt" 32 || true)"
+    _choice="$(MODEL_TIMEOUT="$ROUTER_TIMEOUT" model_chat "$_system" "$_prompt" || true)"
     _choice="$(printf '%s' "$_choice" | sed '/^[[:space:]]*$/d' | tail -1 \
         | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//;s/[.,]$//' | tr '[:upper:]' '[:lower:]')"
 

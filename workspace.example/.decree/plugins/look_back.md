@@ -57,7 +57,7 @@ scripts:
     [words](path), using the path in parentheses after that fact. Plain and calm: no judgement,
     no praise, no counts of missed days."
 
-    if reply="$(MODEL_TIMEOUT=300 model_chat "$system" "$(cat "${DECREE_RUN_DIR}/prompt.txt")" 1000)" &&
+    if reply="$(MODEL_TIMEOUT=300 model_chat "$system" "$(cat "${DECREE_RUN_DIR}/prompt.txt")")" &&
         printf '%s' "$reply" | sed '/^```/d' |
             jq -ce 'select(type == "object") | {summary: (.summary // "" | tostring)}' \
             > "${DECREE_RUN_DIR}/model.json" 2>/dev/null; then

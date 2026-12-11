@@ -69,7 +69,7 @@ scripts:
     The note, ${rel}:
     ${text}"
 
-    if ! reply="$(MODEL_TIMEOUT=180 model_chat "$system" "$user" 800 2>/dev/null)" ||
+    if ! reply="$(MODEL_TIMEOUT=180 model_chat "$system" "$user" 2>/dev/null)" ||
        ! answer="$(printf '%s' "$reply" | sed '/^```/d' | jq -ce 'select(type == "object")' 2>/dev/null)"; then
         echo "note_watch: no usable answer from the model at $(model_url chat); ${rel} not read"
         exit 0

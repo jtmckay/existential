@@ -80,7 +80,7 @@ scripts:
     ${steps}
     Asked for in: ${rel}"
 
-    body="$(MODEL_TIMEOUT=300 model_chat "$system" "$user" 2000 | sed '/^```/d')" || { echo "automation_propose: no answer from the model" >&2; exit 1; }
+    body="$(MODEL_TIMEOUT=300 model_chat "$system" "$user" | sed '/^```/d')" || { echo "automation_propose: no answer from the model" >&2; exit 1; }
     for section in "## Overview" "## Outcome" "## Constraints" "## Acceptance Criteria"; do
         grep -qxF "$section" <<<"$body" || { echo "automation_propose: the migration has no '${section}' section" >&2; exit 1; }
     done
