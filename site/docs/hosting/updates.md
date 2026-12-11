@@ -7,13 +7,17 @@ sidebar_position: 14
 An install can follow its branch on its own. The `pull_existential` [plugin](../plugins/index.md), off until you
 turn it on, runs every 15 minutes:
 
-1. `git pull`, fast-forward only. A checkout with commits of its own, or an upstream that was
-   rewritten, is left exactly as it is, and your phone says why.
+1. `git pull`, fast-forward only. A checkout someone is working in (not on `main`, with
+   uncommitted changes or commits of its own), or an upstream that was rewritten, is left
+   exactly as it is, and your phone says why, once.
 2. `./existential.sh`, which installs the new version of every plugin you have on, and moves
    your rendered compose files to every image the pull changed (in a terminal it asks first).
 3. `docker compose up -d`, then `docker image prune -a`: every image no container uses, old
    versions included, is deleted, and so is the build cache the decree image leaves. A worker
    with neither docker nor podman skips this step.
+
+The whole run holds the checkout (`repo_lease`, which fleet orders take too), so no two runs
+work on it at once, and it ends on `main` with nothing uncommitted.
 
 Your phone hears each update, with the commit it landed on (an install with no engine has no
 notify to tell it). The repo is the authority: what is

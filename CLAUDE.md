@@ -148,7 +148,10 @@ It is the only file trigger: an upload through Nextcloud is a workspace change l
 
 - `.decree/` = the repo's own decree project, run by `automation-host` (on a host with no
   container engine, a daemon on the host: `src/lib/host-daemon.sh`). **Not part of Core:** nothing Core turns on is tagged
-  for it, and it is empty until something is turned on in it. Host plugins like `pull_existential` and `report_host`, and the machine that develops this repo (`repo_develop`,
+  for it, and it is empty until something is turned on in it. **A host plugin that pulls or
+  changes the checkout holds it** (`repo_lease`'s `repo_lease_take`/`repo_lease_release`: one
+  run at a time, refused on a checkout someone is working in, given back on `main`, clean).
+  Host plugins like `pull_existential` and `report_host`, and the machine that develops this repo (`repo_develop`,
   extending `decree_develop`: a host plugin too, off until turned on). Tracked there: only `machines/repo_develop/order/` (the repo's migrations, as order
   files), `machines/repo_develop/state/order.git.txt` (which ran) and `.gitignore`.
   `repo_develop` is `decree_develop` (implement → gate → fix → verify) whose gate is

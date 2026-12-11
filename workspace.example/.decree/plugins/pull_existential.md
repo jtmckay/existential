@@ -2,6 +2,8 @@
 name: pull_existential
 x-exist-topic: host
 x-exist-project: host
+needs:
+  - repo_lease
 machine:
   description: Follow this checkout's upstream - pull it fast-forward only, then run ./existential.sh, which installs every plugin you have on at its new version, then docker compose up -d.
   state_files:
@@ -33,14 +35,21 @@ scripts:
         printf '%s\n' "$2" | $DOCKER_CMD exec -i automation decree emit --machine notify --param ntfy_topic=host \
             --param ntfy_title="$1" --param ntfy_tags=arrows_counterclockwise >/dev/null 2>&1 || true
     }
-    before="$(git rev-parse HEAD)"
     stopped="${DECREE_STATE_DIR}/stopped.txt"
+    stop() {  # <why>: told once, until it changes
+        [[ "$1" == "$(cat "$stopped" 2>/dev/null)" ]] || tell "Update stopped" "$1"
+        printf '%s\n' "$1" > "$stopped"
+        echo "update: $1" >&2; exit 1
+    }
+    # The checkout is this run's until it ends (lib/repo_lease.sh), and left on main, clean.
+    # shellcheck source=/dev/null
+    . .decree/lib/repo_lease.sh
+    trap repo_lease_release EXIT
+    repo_lease_take 2> "${DECREE_RUN_DIR}/lease.err" || stop "$(cat "${DECREE_RUN_DIR}/lease.err")"
+    before="$(git rev-parse HEAD)"
     if ! out="$(git fetch --quiet 2>&1 && git merge --ff-only '@{u}' 2>&1)"; then
-        # git's reason, without its "Aborting" and "Updating a..b" noise; told once.
-        why="$(printf '%s\n' "$out" | grep -vE '^(Aborting|Updating [0-9a-f]+\.\.[0-9a-f]+)$' | sed 's/^fatal: //; s/^error: //' | head -8)"
-        [[ "$why" == "$(cat "$stopped" 2>/dev/null)" ]] || tell "Update stopped" "$why"
-        printf '%s\n' "$why" > "$stopped"
-        echo "update: ${out}" >&2; exit 1
+        # git's reason, without its "Aborting" and "Updating a..b" noise.
+        stop "$(printf '%s\n' "$out" | grep -vE '^(Aborting|Updating [0-9a-f]+\.\.[0-9a-f]+)$' | sed 's/^fatal: //; s/^error: //' | head -8)"
     fi
     rm -f "$stopped"
     if [[ "$(git rev-parse HEAD)" == "$before" ]]; then echo "update: up to date"; exit 0; fi
@@ -90,6 +99,11 @@ Keeps this install on its branch: every 15 minutes it pulls, fast-forward only, 
 `./existential.sh` (which installs the new version of every plugin you have on) and
 `docker compose up -d`, then deletes the images no container uses any more. Your phone hears when it updated, and when a pull could not
 fast-forward, which changes nothing.
+
+The whole run holds the checkout (`repo_lease`), so a fleet order never runs during it, and
+gives it back on `main` with nothing uncommitted. A checkout someone is working in (another
+branch, uncommitted changes, a commit of its own) is never touched: the run stops, and your
+phone hears why, once.
 
 It runs in the host's own decree project, the repo's own `.decree`, in `automation-host`
 (`./existential.sh` says so while it is off), which it brings up to date last, once its run is over. `./existential.sh plugin on pull_existential`

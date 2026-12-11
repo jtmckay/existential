@@ -25,6 +25,8 @@ assert_has() { if [[ "$2" == *"$3"* ]]; then _ok "$1"; else _fail "$1" "missing:
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_GLOBAL=/dev/null
+# The branch an install follows, as repo_lease wants it.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=main
 
 # The upstream, and an install cloned from it whose ./existential.sh only says it ran.
 git init -q --bare "${TMP}/upstream.git"
@@ -36,17 +38,17 @@ printf '.decree/\ndocker-compose.yml\n' > "${U}/.gitignore"
 (cd "$U" && git add -A && git commit -qm one && git push -q origin HEAD 2>/dev/null)
 I="${TMP}/install"; git clone -q "${TMP}/upstream.git" "$I"
 
-# The plugin, unpacked into the install's host project as the stack installs it.
+# The plugin and the lease it needs, unpacked into the install's host project as the stack installs them.
 ( source "${REPO_DIR}/src/utils/plugin.sh"
-  plugin_unpack pull_existential "${I}" ) >/dev/null
+  plugin_unpack pull_existential repo_lease "${I}" ) >/dev/null
 UPDATE="${I}/.decree/machines/pull_existential/scripts/pull.sh"
 
 # docker: `info` answers, everything else is written down.
 mkdir -p "${TMP}/bin"
 printf '#!/usr/bin/env bash\n[[ "$1" == --version || "$1" == info ]] && exit 0\necho "$*" >> "%s/docker"; cat >> "%s/told" 2>/dev/null || true\n' "$TMP" "$TMP" > "${TMP}/bin/docker"
 chmod +x "${TMP}/bin/docker"
-mkdir -p "${TMP}/state"
-run() { (cd "${I}" && env PATH="${TMP}/bin:${PATH}" DECREE_STATE_DIR="${TMP}/state" bash "$UPDATE") </dev/null > "${TMP}/log" 2>&1; echo $?; }
+mkdir -p "${TMP}/state" "${TMP}/run"
+run() { (cd "${I}" && env PATH="${TMP}/bin:${PATH}" DECREE_STATE_DIR="${TMP}/state" DECREE_RUN_DIR="${TMP}/run" bash "$UPDATE") </dev/null > "${TMP}/log" 2>&1; echo $?; }
 reset() { rm -f "${TMP}/existential-ran" "${TMP}/docker" "${TMP}/told" "${I}/docker-compose.yml"; }
 
 echo ""; echo "=== current ==="
@@ -79,11 +81,27 @@ assert_eq "an install with a commit of its own does not update" "1" "$(run)"
 assert_eq "...nothing changes" "$mine" "$(git -C "$I" rev-parse HEAD)"
 assert_eq "...nothing runs" "no" "$([[ -e "${TMP}/existential-ran" ]] && echo yes || echo no)"
 assert_has "...and you are told" "$(cat "${TMP}/docker" 2>/dev/null)" "ntfy_title=Update stopped"
-assert_has "...with git's reason, not its noise" "$(cat "${TMP}/told" 2>/dev/null)" "Not possible to fast-forward"
-assert_eq "...and no \"Aborting\"" "0" "$(grep -c '^Aborting' "${TMP}/told" 2>/dev/null || true)"
+assert_has "...why: the checkout is someone's" "$(cat "${TMP}/told" 2>/dev/null)" "commits upstream does not"
+assert_eq "...and the lease is not held" "no" "$([[ -d "${I}/.decree/cache/repo.lease" ]] && echo yes || echo no)"
 reset
 assert_eq "the same failure again" "1" "$(run)"
 assert_eq "...is not told twice" "no" "$([[ -e "${TMP}/docker" ]] && echo yes || echo no)"
+
+echo ""; echo "=== dirty ==="
+(cd "$I" && git fetch -q && git reset -q --hard origin/main && echo edit >> two)
+reset
+assert_eq "an install with an uncommitted change does not update" "1" "$(run)"
+assert_eq "...the change is left alone" "edit" "$(tail -1 "${I}/two")"
+assert_has "...and you are told why" "$(cat "${TMP}/told" 2>/dev/null)" "uncommitted changes"
+(cd "$I" && git checkout -q two)
+
+echo ""; echo "=== rewritten ==="
+(cd "$U" && git reset -q --hard HEAD~1 && echo four > four && git add four && git commit -qm four && git push -qf origin HEAD 2>/dev/null)
+reset
+assert_eq "an upstream that was rewritten does not update" "1" "$(run)"
+assert_has "...with git's reason, not its noise" "$(cat "${TMP}/told" 2>/dev/null)" "Not possible to fast-forward"
+assert_eq "...and no \"Aborting\"" "0" "$(grep -c '^Aborting' "${TMP}/told" 2>/dev/null || true)"
+assert_eq "...and the checkout is left on main, clean" "main " "$(git -C "$I" symbolic-ref --short HEAD) $(git -C "$I" status --porcelain)"
 
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
 

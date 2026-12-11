@@ -243,6 +243,12 @@ order fails that run once and is not retried until edited; deleting its line fro
 `ran.txt` runs it again there as it is. A `# hosts:` line limits an order to the hosts it names
 (as `hostname -s` gives them, the `host` label in Loki).
 
+Orders run holding the checkout (`repo_lease`, the lease `pull_existential` takes too), so an
+order never runs during a pull. When they are done the checkout is put back on `main` with
+nothing uncommitted: an order changes the checkout only by pulling, and what it renders or
+installs (gitignored) stays. A checkout someone is working in (not on `main`, uncommitted
+changes, a commit of its own) runs no orders; they wait, and run once it is clean.
+
 Only `automation-host` can read the orders: both endpoints take `EXIST_FLEET_REPORT_SECRET`, not
 the fleet secret that `automation` has. No endpoint writes one: an order is a file a person puts
 on the controller, so nothing in the workspace, and nothing a prompt can steer, orders the fleet.

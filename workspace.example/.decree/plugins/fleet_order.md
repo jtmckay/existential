@@ -2,6 +2,8 @@
 name: fleet_order
 x-exist-topic: host
 x-exist-project: host
+needs:
+  - repo_lease
 machine:
   description: Runs on this host each fleet order the controller holds (a bash script in the controller's .decree/machines/fleet_order/state/orders/) that has not run here as it is now, and records how it went.
   state_files:
@@ -44,13 +46,26 @@ scripts:
     list="$(get "")" || { echo "fleet_order: ${api}/fleet/orders did not answer" >&2; exit 1; }
     # No orders is not a failure: the grep finds nothing.
     names="$(printf '%s' "$list" | grep -oE '"name": *"[A-Za-z0-9._-]+\.sh"' | sed 's/.*"\([^"]*\)"$/\1/' | sort || true)"
-    failed=0 ran=0
+    failed=0 ran=0 todo=""
     for n in $names; do
         get "/${n}" > "${tmp}/${n}" || { echo "fleet_order: ${n}: could not fetch it" >&2; failed=1; continue; }
         s="$(sum "${tmp}/${n}")"
         grep -q "^${n} ${s} " "${store}/ran.txt" && continue
         for_hosts="$(sed -n 's/^# *hosts: *//p' "${tmp}/${n}" | head -1 | tr 'A-Z,' 'a-z ')"
         if [[ -n "$for_hosts" && " ${for_hosts} " != *" ${host} "* ]]; then continue; fi
+        todo="${todo} ${n}"
+    done
+    # The checkout is this run's while orders run (lib/repo_lease.sh), and left on main,
+    # clean. Refused (someone is working in it), the orders wait for the next run;
+    # pull_existential, refused the same way, is what tells you.
+    if [[ -n "$todo" ]]; then
+        # shellcheck source=/dev/null
+        . .decree/lib/repo_lease.sh
+        trap 'repo_lease_release; rm -rf "$tmp"' EXIT
+        repo_lease_take || { echo "fleet_order: orders wait:${todo}"; exit "$failed"; }
+    fi
+    for n in $todo; do
+        s="$(sum "${tmp}/${n}")"
         echo "== ${n} (${s:0:12}) on ${host}"
         if bash "${tmp}/${n}"; then r="done"; else r="failed"; failed=1; fi
         echo "== ${n}: ${r}"
@@ -75,6 +90,10 @@ state:
     How it went is each host's fleet_order run in Grafana and Loki, and its
     `.decree/machines/fleet_order/state/ran.txt`. A failed order waits for an edit; to run one again
     as it is, delete its line from that host's ran.txt. This file is not an order.
+
+    Orders run holding the checkout (repo_lease), so never during a pull, and the checkout is
+    put back on main with nothing uncommitted after: an order changes it only by git pull. On a
+    checkout someone is working in, orders wait.
 cron:
   fleet_order.md: |
     ---
@@ -110,6 +129,11 @@ those hosts.
 What happened is each host's `fleet_order` run, in Loki like every run: its log holds each
 order's output, and a failed order fails the run once (Grafana's alert), then waits for an
 edit. `ran.txt` in each host's store records each order's hash and how it went.
+
+Orders run holding the checkout (`repo_lease`), so never during a `pull_existential` run, and
+the checkout is put back on `main` with nothing uncommitted when they are done: an order changes
+it only by pulling. A checkout someone is working in (another branch, uncommitted changes, a
+commit of its own) runs no orders until it is clean.
 
 Orders are written only on the controller: nothing in the workspace, and no container but
 automation-host, can write or read them. Turn it on everywhere, the controller too:
