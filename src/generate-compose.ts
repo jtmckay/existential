@@ -413,21 +413,12 @@ const GPU_VENDORS = ['nvidia', 'amd', 'none', 'external'] as const;
 /**
  * Decide the GPU vendor from the environment.
  *
- * EXIST_GPU_VENDOR is authoritative once set. When it is blank, what happens
- * next turns on whether EXIST_VRAM_GB was answered:
- *
- *   VRAM set    — an install that predates the vendor question. Fall back to
- *                 what VRAM already implied: 0 meant "no GPU", anything else
- *                 meant nvidia. Those .env.shared files keep generating exactly
- *                 the compose file they generated before this setting existed.
- *   VRAM blank  — NOTHING has been answered. Both keys ship blank, so this is a
- *                 render that never reached the first-run question: a fresh clone, CI, the e2e
- *                 harness. Assuming nvidia there hands every non-nvidia host a
- *                 reservation its daemon cannot satisfy, and docker fails the
- *                 whole `up`, not just the GPU service. `none` is the only safe
- *                 guess: it costs an nvidia host acceleration until it answers
- *                 the question, where the other way costs everyone else a stack
- *                 that will not start.
+ * EXIST_GPU_VENDOR is authoritative once set. Blank, nothing has been answered: a
+ * render that never reached the first-run question (a fresh clone, CI, the e2e
+ * harness). Assuming nvidia there hands every non-nvidia host a reservation its
+ * daemon cannot satisfy, and docker fails the whole `up`, not just the GPU
+ * service. `none` is the only safe guess: it costs an nvidia host acceleration
+ * until it answers the question.
  *
  * An unrecognised value is a typo, not a new vendor. Failing closed to nvidia
  * would silently hand an AMD host a reservation its daemon cannot satisfy, so
@@ -436,11 +427,7 @@ const GPU_VENDORS = ['nvidia', 'amd', 'none', 'external'] as const;
  */
 function resolveGpuVendor(env: Record<string, string>): string {
   const explicit = (env['EXIST_GPU_VENDOR'] ?? '').trim().toLowerCase();
-  if (!explicit) {
-    const vram = (env['EXIST_VRAM_GB'] ?? '').trim();
-    if (vram === '') return 'none';
-    return vram === '0' ? 'none' : 'nvidia';
-  }
+  if (!explicit) return 'none';
   if (!(GPU_VENDORS as readonly string[]).includes(explicit)) {
     process.stderr.write(
       `ERROR: EXIST_GPU_VENDOR='${explicit}' is not one of: ${GPU_VENDORS.join(', ')}.\n` +
@@ -697,36 +684,14 @@ function mergeEnv(repoRoot: string, enabled: string[]): void {
 // forever.
 const KEEP_ARCHIVES = 3;
 
-// Compose archives live in their own subdirectory. They used to sit loose at the
-// top of archive/ alongside the timestamped directories `./existential.sh reset`
-// creates, which made a listing read as two unrelated things sharing a folder —
-// you could not tell at a glance which entries were "a whole install's rendered
-// files, archived once" and which were "the previous compose file, rotated on
-// every run".
+// Compose archives live in their own subdirectory, apart from the timestamped
+// directories `./existential.sh reset` creates.
 const ARCHIVE_SUBDIR = 'docker-compose';
 
 const composeArchiveDir = (repoRoot: string): string =>
   path.join(repoRoot, 'archive', ARCHIVE_SUBDIR);
 
 const isComposeArchive = (f: string): boolean => /^docker-compose-[0-9].*\.yml$/.test(f);
-
-// Move any archives left loose in archive/ by an older version into the
-// subdirectory. Idempotent, and it runs before the prune so the retention count
-// is applied to the whole set rather than to whichever half had been moved.
-function migrateLooseArchives(repoRoot: string): void {
-  const archiveRoot = path.join(repoRoot, 'archive');
-  if (!fs.existsSync(archiveRoot)) return;
-  const loose = fs.readdirSync(archiveRoot).filter(isComposeArchive);
-  if (loose.length === 0) return;
-  const dest = composeArchiveDir(repoRoot);
-  fs.mkdirSync(dest, { recursive: true });
-  for (const f of loose) {
-    try {
-      fs.renameSync(path.join(archiveRoot, f), path.join(dest, f));
-    } catch { /* best-effort: a partially-moved set is still consistent */ }
-  }
-  process.stderr.write(`Moved ${loose.length} compose archive(s) into archive/${ARCHIVE_SUBDIR}/\n`);
-}
 
 function pruneArchives(repoRoot: string, keep: number): void {
   const dir = composeArchiveDir(repoRoot);
@@ -780,7 +745,6 @@ function main(): void {
     // Under archive/, the same root `./existential.sh reset` uses, so generated
     // files never accumulate in the repo root — but in their own subdirectory,
     // since these rotate on every run and reset's are one per reset.
-    migrateLooseArchives(repoRoot);
     const archiveDir = composeArchiveDir(repoRoot);
     fs.mkdirSync(archiveDir, { recursive: true });
     const backup = path.join(archiveDir, `docker-compose-${stamp}.yml`);

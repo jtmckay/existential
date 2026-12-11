@@ -159,8 +159,8 @@ Renaming or relocating a volume is a one-time **host** data move (`mv volumes/<o
 volumes/<new>`) with the stack down. Never done to live data automatically — a script that
 relocates a photo library or a postgres data dir unattended is a script that can lose them.
 Ship the detection in the service's `exist.initial.sh` and have it refuse to continue with the
-two commands printed, the way `services/immich/exist.initial.sh` does.
+two commands printed.
 
-There is no second volume root. `volumes_local/` used to exist for immich's database and is
-gone: `db: true` keeps a volume off NFS without needing a separate tree, and anything outside
-`volumes/` is invisible to `automation-backup`, which mounts that directory wholesale.
+There is no second volume root: `db: true` keeps a volume off NFS without needing a separate
+tree, and anything outside `volumes/` is invisible to `automation-backup`, which mounts that
+directory wholesale.

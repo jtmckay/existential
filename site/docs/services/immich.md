@@ -62,12 +62,6 @@ volume and the Postgres data directory is `immich_pg_data`, both in the compose 
 a network share for the database, and marking a volume both `db` and `nfs` is a hard error in
 `./existential.sh validate conventions` rather than a comment nobody reads.
 
-This used to be two raw host paths (`UPLOAD_LOCATION`, `DB_DATA_LOCATION`) set in `.env`, with
-the database living in a second volume root called `volumes_local/`. Those keys no longer do
-anything. If you are upgrading, `exist.initial.sh` detects data at the old paths and stops the
-run with the two `mv` commands to run — nothing is moved for you, because a script that
-relocates a photo library unattended is a script that can lose one.
-
 **Photos you already have** are the `immich_share` volume, mounted read-only at
 `/mnt/media/external_photos`. With a NAS, turning Immich on asks for that folder
 (`EXIST_NFS_SHARE_IMMICH`); without one it is `volumes/immich_share`. The mount is read-only,

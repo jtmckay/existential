@@ -347,8 +347,8 @@ from the repo root against the generated `docker-compose.yml`.
   not the individual defaults — a unit test asserts the two agree, and asserts that
   `.env.exist.shared` ships `EXIST_VRAM_GB` **blank** (the record of not-yet-asked). Every tier
   tag needs ollama's **tools** capability, multimodal, and **at least 64k context**. The `0`
-  tier is CPU-only and `generate-compose.ts` keys its GPU-reservation strip off that exact
-  value — do not renumber it. → `models.md`
+  tier is CPU-only (what vendor `none` picks); GPU reservations follow `EXIST_GPU_VENDOR`
+  alone. → `models.md`
 
 ---
 

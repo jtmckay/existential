@@ -13,9 +13,7 @@
 #
 # ── Why this is a separate question from VRAM ────────────────────────────────
 #
-# Before this existed, EXIST_VRAM_GB=0 was overloaded to mean both "no GPU" and
-# "CPU-only tier". That works for stripping nvidia reservations, but it cannot
-# express the third case: a card that is not nvidia. An AMD card has plenty of
+# VRAM picks a model tier; it cannot say which card: an AMD card has plenty of
 # VRAM and still must not get a `driver: nvidia` reservation.
 #
 # ── What each vendor does to the compose file ────────────────────────────────

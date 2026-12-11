@@ -123,8 +123,7 @@ own, which `backup` and `host` share); a new workspace gets `PLUGIN_DEFAULTS` on
 seed`). `./existential.sh plugin on|off <name>` (`src/plugins.sh`, `src/utils/plugin.sh`)
 copies it and all it needs into, or takes it out of, each project its `x-exist-project` names,
 and `decree install`s; `plugin update` is the only thing that ever replaces an installed one.
-No `./existential.sh` run changes a plugin (one-time `_migrate_plugins` aside, which moved the
-old backup project into the repo's `.decree` and restarts the host's daemon on its new unit). `plugin` runs in adhoc, or on the host with the host's yq and decree where there
+No `./existential.sh` run changes a plugin. `plugin` runs in adhoc, or on the host with the host's yq and decree where there
 is no engine or the host is a worker only. It exits 3 for "nothing changed" (`list`).
 `service [list|on|off]` (`src/services.sh`) turns one service's `EXIST_IS_*` flag on or off,
 skips one the GPU answer forbids (`vendor_forbids_service`), and rebuilds; it exits 3 the same way.

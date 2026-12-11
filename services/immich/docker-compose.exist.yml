@@ -179,9 +179,6 @@ services:
       # Uncomment the DB_STORAGE_TYPE: 'HDD' var if your database isn't stored on SSDs
       # DB_STORAGE_TYPE: 'HDD'
     volumes:
-      # Was ${DB_DATA_LOCATION}, pointing at a second volume root (volumes_local/)
-      # that .claude/reference/volumes.md explicitly forbids — and that
-      # automation-backup could not see, so db-backup could never reach it.
       # `db: true` below is what keeps it off NFS, which immich upstream requires
       # and which validate-conventions now enforces rather than trusting a comment.
       - immich_pg_data:/var/lib/postgresql/data:Z

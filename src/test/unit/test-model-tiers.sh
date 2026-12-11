@@ -146,31 +146,10 @@ IFS=$'\t' read -r _cgb _clabel _cchat _cctx _csize _cnote <<< "$(model_tier_row 
 
 # ── The CPU-only tier ─────────────────────────────────────────────────────────
 
-# gb=0 is load-bearing beyond the model choice: generate-compose.ts keys the
-# GPU-reservation strip off EXIST_VRAM_GB being exactly "0". Renaming or
-# renumbering that tier silently breaks CPU-only installs, where the symptom is
-# `docker compose up` failing on a device driver rather than anything about models.
+# The vendor "none" (and "external") forces EXIST_VRAM_GB=0, which picks this tier.
 model_tier_row 0 >/dev/null 2>&1 \
     && _ok "a CPU-only (0) tier exists" \
-    || _fail "a CPU-only (0) tier exists" "generate-compose.ts strips GPU reservations on exactly this value"
-
-_cpu_gb="$(model_tier_env 0 | grep "^EXIST_VRAM_GB=" | cut -d= -f2-)"
-[[ "$_cpu_gb" == "0" ]] \
-    && _ok "the CPU tier emits EXIST_VRAM_GB=0 verbatim" \
-    || _fail "the CPU tier emits EXIST_VRAM_GB=0 verbatim" "got '${_cpu_gb}' — generate-compose.ts compares this against the string 0"
-
-# EXIST_VRAM_GB=0 is no longer the primary signal — EXIST_GPU_VENDOR is — but it
-# remains the fallback for every .env.shared written before the vendor question
-# existed. If generate-compose.ts stops reading it, those installs silently
-# start getting nvidia reservations they cannot satisfy.
-GC="${REPO_DIR}/src/generate-compose.ts"
-[[ -f "$GC" ]] || GC="/src/generate-compose.ts"
-if grep -q "EXIST_VRAM_GB" "$GC" 2>/dev/null && grep -q "EXIST_GPU_VENDOR" "$GC" 2>/dev/null; then
-    _ok "generate-compose.ts reads both EXIST_GPU_VENDOR and the EXIST_VRAM_GB fallback"
-else
-    _fail "generate-compose.ts reads both EXIST_GPU_VENDOR and the EXIST_VRAM_GB fallback" \
-          "the legacy VRAM=0 fallback is how pre-vendor installs still get their reservations stripped"
-fi
+    || _fail "a CPU-only (0) tier exists" "a host with no card answers none and gets EXIST_VRAM_GB=0"
 
 # ── --gpu-only ────────────────────────────────────────────────────────────────
 # The vendor question is asked first, so by the time the VRAM picker runs we

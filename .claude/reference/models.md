@@ -83,5 +83,5 @@ problem, not the table's — the same three still apply to it, and nothing check
 On the small tiers that KV cache spills into system RAM. That is a speed cost, not a correctness
 one, so no tier is cut just to meet the floor.
 
-The `0` tier is CPU-only, and `src/generate-compose.ts` keys its GPU-reservation strip off that
-exact value — **do not renumber it**.
+The `0` tier is CPU-only: the vendor `none` (or `external`) sets `EXIST_VRAM_GB=0`, which picks
+it. GPU reservations follow `EXIST_GPU_VENDOR` alone, never VRAM.

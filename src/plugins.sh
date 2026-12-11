@@ -3,7 +3,7 @@
 #
 #   ./existential.sh plugin [list]
 #   ./existential.sh plugin on|off <name>...
-#   ./existential.sh plugin update [--shipped] [name...]
+#   ./existential.sh plugin update [name...]
 #   ./existential.sh plugin export <name>
 #
 # workspace.example/.decree/plugins/ is the catalog (src/utils/plugin.sh). on copies
@@ -59,25 +59,6 @@ check() {  # decree check, its failures said
     local out
     out="$(decree check --no-color 2>&1)" && return 0
     echo "plugin: decree check fails:" >&2; grep -v '^warning' <<<"$out" | head -20 >&2; return 1
-}
-
-# What an older ./existential.sh kept beside the plugins: its list of what was on,
-# and the plugin system's own lib, now in the image. Plain files but the handlers.
-legacy() {
-    local f n
-    # The sync copied each plugin's handlers into handlers.yml; the watcher reads them
-    # from the plugin now, and a copy would outlive the plugin.
-    if [[ -f .decree/plugins/.on && -f .decree/handlers.yml ]]; then
-        for f in .decree/plugins/*.md; do
-            [[ -f "$f" ]] || continue; n="$(basename "$f" .md)"
-            yq --front-matter=extract '[.["x-exist-handlers"][]? | .match]' "$f" > "${TMPDIR:-/tmp}/exist-match.yml"
-            n="$n" yq -i 'del(.[] | select(.machine == strenv(n) and ([.match] - load("'"${TMPDIR:-/tmp}"'/exist-match.yml") | length) == 0))' .decree/handlers.yml
-        done
-    fi
-    if [[ -f .decree/lib/.shared ]]; then
-        while IFS= read -r f; do [[ -n "$f" ]] && rm -f ".decree/lib/${f}"; done < .decree/lib/.shared
-    fi
-    rm -f .decree/plugins/.on .decree/plugins/.yours .decree/lib/.shared .decree/lib/.plugins .decree/lib/.skills
 }
 
 cmd="${1:-list}"; shift || true
@@ -151,16 +132,7 @@ case "$cmd" in
         done
         exit $rc ;;
     update)
-        # --shipped: only a copy the repo once shipped (its blob is in the catalog's history,
-        # here or at its old home, automation/plugins/), so one changed by hand stays as it is.
-        rc=0 only_shipped=false
-        if [[ "${1:-}" == --shipped ]]; then only_shipped=true; shift; fi
-        shipped() {  # <installed file> <name>
-            local b; b="$(git -C "$REPO_DIR" hash-object "$1" 2>/dev/null)" || return 1
-            git -C "$REPO_DIR" log --all --format= --raw --no-abbrev -- \
-                "workspace.example/.decree/plugins/$2.md" "automation/plugins/$2.md" 2>/dev/null |
-                awk '{ print $4 }' | grep -qx "$b"
-        }
+        rc=0
         for p in automation host; do
             d="$(root_of "$p")"
             [[ -d "${d}/.decree/plugins" ]] || continue
@@ -177,10 +149,6 @@ case "$cmd" in
                       e="${want}.e" yq --front-matter=process -i '.machine.states.watch.emits = load(strenv(e))' "$want"; rm -f "${want}.e"
                   fi
                   if cmp -s "$f" "$want"; then rm -f "$want"; continue; fi
-                  if $only_shipped && ! shipped "${PWD}/${f}" "$n"; then
-                      echo "${n} (${PWD}/.decree): changed by hand, left as it is; ./existential.sh plugin update ${n} shows the catalog's"
-                      rm -f "$want"; continue
-                  fi
                   echo "${n} (${PWD}/.decree): the catalog's copy differs"
                   diff -u "$f" "$want" | sed 1,2d || true
                   if tty_yes "Replace ${f} with it? (the one there is archived)"; then
@@ -216,10 +184,7 @@ case "$cmd" in
     seed)
         # ./existential.sh's own: a new workspace project gets its defaults, once;
         # every run, file_advise's list of what the catalog has.
-        p="${1:-automation}"
-        cd "$(root_of "$p")"; mkdir -p .decree/plugins
-        legacy
-        [[ "$p" == automation ]] || exit 0
+        cd "$(root_of automation)"; mkdir -p .decree/plugins
         if ! ls .decree/plugins/*.md >/dev/null 2>&1 && ! ls -d .decree/machines/*/ >/dev/null 2>&1; then
             echo "The workspace's plugins, the defaults:"
             # shellcheck disable=SC2086  # names

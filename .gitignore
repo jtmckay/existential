@@ -45,12 +45,6 @@
 # Caddy TLS certs: every key and cert in here is host-local, none is tracked.
 /hosting/caddy/certs/
 
-# Code-server
-# Nothing renders opencode.json any more (the stack ships no opencode config),
-# but installs from before that carry a leftover copy holding a gateway API
-# key. Keep it ignored so a stale one can never be committed.
-**/opencode.json
-
 # Your workspace (the `workspace` volume): yours, never the repo's. workspace.example/ is its seed.
 /workspace
 
@@ -60,18 +54,7 @@
 **/dashy-conf.yml
 
 # Decree
-# Gone since December 2026 (_migrate_plugins moves it): delete with that.
-services/automation/decree.env
 services/automation/secrets/*
-# What an install kept in the old top-level automation/ (store, inbox, outbox...),
-# from before December 2026: delete with _migrate_plugins.
-/automation/
-# What an install had in the old folders until its first ./existential.sh after the
-# pull moves it (_migrate_automation_folder): delete with that.
-services/automation-backup/
-services/automation-webhook/
-hosting/fleet-api/
-
 
 # LightRAG
 **/lightrag/rag_storage
