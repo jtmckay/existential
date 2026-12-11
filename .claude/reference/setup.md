@@ -95,8 +95,9 @@ notifications, models and `fleet_gpu.md` at `https://model-gateway.<domain>`, an
 off here at `https://<slug>.<domain>` (`resolveOffServices`). Caddy hands that name to the
 model gateway, which has no host port
 and passes only Loki's push, query_range, labels and buildinfo (`/ready` open), behind the
-fleet secret (a header from a file or stdin, never argv), since offers in that Loki decide where
-hosts send calls and the secret. Loki has no login and stays on loopback (`LOKI_BIND`
+fleet secret (a header from a file or stdin, never argv). `/fleet/*` there goes to the
+controller's `automation-host-api` (`fleet_registry`), since offers decide where hosts send
+calls and the secret. Loki has no login and stays on loopback (`LOKI_BIND`
 `127.0.0.1`), where the controller's own `report_host` and `peers` reach it. A plugin with
 `x-exist-project: host` (`report_host`, `pull_existential`) is copied into the repo's `.decree` when turned on; `_host_plugins` says nothing of the host's daemon until one is there. `EXIST_EMAIL` is asked by `_ask_if_needed` before the first enabled service that uses it
 renders; Core uses none.

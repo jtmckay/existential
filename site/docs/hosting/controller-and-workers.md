@@ -34,8 +34,11 @@ docker compose up -d
 
 This makes the fleet secret and turns on where the reports land, Loki and Grafana, with the
 [model gateway](../ai/model-gateway.md), the fleet's API, and [Caddy](./caddy.md), the way in.
-All four are containers: nothing is set up on the host itself, no systemd unit and no host
-daemon. It prints the line each worker joins with.
+It also turns on the list of what every host offers, the `fleet_registry` plugin
+(`./existential.sh plugin on fleet_registry`), with the [host API](../decree/host-api.md) that
+serves it, and starts the [host daemon](./host-daemon.md) that records it. That list decides
+where every host's model calls go, so it runs on the host, where nothing in the workspace can
+change it. It prints the line each worker joins with.
 
 Every worker has to trust the controller's certificate. With a certificate of your own (a
 domain you own, [Networking](../networking.md)) there is nothing to do. With the one Caddy
@@ -64,7 +67,8 @@ model gateway, which asks for the fleet secret:
 
 | Path | What it is |
 |---|---|
-| `/loki/api/v1/…` | The controller's Loki: reports, decree runs, offers and notifications are pushed here, and offers read back |
+| `/loki/api/v1/…` | The controller's Loki: reports, decree runs and notifications are pushed here |
+| `/fleet/offer/<host>`, `/fleet/offers` | `fleet_registry`, in the controller's host API: each host sends what it offers, and every host reads them all |
 | `/v1` | The fleet's models |
 | `/plugins/fleet_gpu.md` | The `fleet_gpu` plugin |
 
@@ -212,9 +216,10 @@ one command per host. Run it again any time; it changes only what is missing:
 ./existential.sh run fleet status                              # on any host: controller, secret, daemon, last report
 ```
 
-By hand: on the controller, turn on Loki, Grafana, the model gateway and Caddy
-(`./existential.sh service on loki grafana model-gateway caddy`), set `EXIST_FLEET_SECRET` in
-`.env.shared`, then `./existential.sh` and `docker compose up -d`. Every other host follows
+By hand: on the controller, turn on Loki, Grafana, the model gateway, the host API and Caddy
+(`./existential.sh service on loki grafana model-gateway caddy automation-host-api`), set
+`EXIST_FLEET_SECRET` in `.env.shared`, run `./existential.sh plugin on fleet_registry` and
+`./existential.sh run host-daemon install`, then `./existential.sh` and `docker compose up -d`. Every other host follows
 [Add a worker](#add-a-worker), with the same `EXIST_FLEET_SECRET` (`fleet join` sets it); without
 it the gateway turns its reports away.
 
@@ -259,9 +264,10 @@ fails.
 ## Peers: what the other hosts offer
 
 Every host knows its controller, so every host can ask it what the others offer. A host plugin
-that serves something to the others says so in each report (`kind="offer"`): the
-[AI box](./ai-box.md)'s llama.cpp, ComfyUI and TTS, with the address of the lease each needs.
-Any host reads the latest offers back from the Loki its controller names:
+that serves something to the others sends it to the controller's `fleet_registry` with each
+report: the [AI box](./ai-box.md)'s llama.cpp, ComfyUI and TTS, with the address of the lease
+each needs. Any host reads them back (`GET /fleet/offers`, with the fleet secret); a host that
+has not reported for 15 minutes is left out:
 
 ```bash
 ./existential.sh run peers            # every host's offers, from the last 15 minutes

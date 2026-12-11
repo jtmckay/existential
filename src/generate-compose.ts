@@ -644,8 +644,10 @@ function resolveOffServices(
   if (!here.has('ntfy') && loki && /^http:\/\/ntfy[:/]/.test(merged.EXIST_NTFY_URL ?? '')) {
     merged.EXIST_NTFY_URL = `${loki}/loki/api/v1/push`;
   }
-  // Where every host's offers are, for the fleet lib.
   merged.EXIST_FLEET_LOKI = loki;
+  // Where every host's offers are, for the fleet lib: the controller's fleet_registry, in its
+  // automation-host-api, else through its gateway's address (Caddy sends /fleet/* there).
+  merged.EXIST_FLEET_URL = here.has('loki') ? 'http://automation-host-api:8801' : domain ? 'http://model-gateway:4400' : '';
   if (!domain) return;
   for (const [k, v] of Object.entries(merged)) {
     const m = v.match(/^http:\/\/([a-z0-9-]+)(?::\d+)?(\/.*)?$/);

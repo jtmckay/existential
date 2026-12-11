@@ -10,6 +10,8 @@
 #   controller  no EXIST_CONTROLLER, Loki on: its own Loki on loopback; a new Loki
 #               restarts alloy
 #   no alloy    still done, and it says the runs are not shipped
+#   offers      what a host plugin offers goes to the controller's fleet_registry, not Loki
+#   registry    fleet_registry keeps each host's offers; fleet_offers reads them back
 #
 # Everything is written under a temp dir, removed in the trap.
 set -uo pipefail
@@ -48,7 +50,10 @@ prev=""
 for a in "\$@"; do
     case "\$prev|\$a" in
         -H\|@*) cp "\${a#@}" "${TMP}/header" ;;
-        *\|@*) cp "\${a#@}" "${TMP}/body"; echo "\${@: -1}" > "${TMP}/pushed-to"; exit 0 ;;
+        *\|@*) if [[ "\${@: -1}" == */fleet/offer/* ]]; then
+                    cp "\${a#@}" "${TMP}/offer-body"; echo "\${@: -1}" > "${TMP}/offer-to"; exit 0
+                fi
+                cp "\${a#@}" "${TMP}/body"; echo "\${@: -1}" > "${TMP}/pushed-to"; exit 0 ;;
     esac
     prev="\$a"
 done
@@ -142,6 +147,47 @@ assert_eq "...and the machines are sent every time" "3" "$(lines machine | wc -l
 printf '{"resource":"gpu","mode":null,"holders":[],"queue":[]}\n' > "${L}/resources/gpu.json"
 report >/dev/null
 assert_eq "a card nobody holds or waits for is one line, free" '{"machine":"lease_gpu","resource":"gpu","mode":"none","state":"free"}' "$(lines lease)"
+
+echo ""; echo "=== offers ==="
+# A host plugin offering a service on localhost: sent to the controller's fleet_registry.
+mkdir -p "${I}/.decree/machines/lease_gpu/scripts"
+printf '#!/bin/sh\necho %s\n' "'{\"service\":\"llm\",\"url\":\"http://localhost:8080/v1\"}'" > "${I}/.decree/machines/lease_gpu/scripts/offers.sh"
+h="$(hostname -s 2>/dev/null || hostname)"
+rm -f "${TMP}/offer-to"; report >/dev/null
+assert_eq "its offers go to the controller's fleet_registry, named for this host" \
+    "https://model-gateway.ctl.example/fleet/offer/$(tr 'A-Z_.' 'a-z--' <<<"$h")" "$(cat "${TMP}/offer-to" 2>/dev/null)"
+assert_eq "...localhost swapped for the address the others reach it by" "http://${h}:8080/v1" "$(jq -r .url "${TMP}/offer-body" 2>/dev/null)"
+assert_eq "...and none to Loki" "" "$(lines offer)"
+rm -f "${I}/.decree/machines/lease_gpu/scripts/offers.sh" "${TMP}/offer-to"; report >/dev/null
+assert_eq "none any more: sent once, empty, to clear them" "[]" "$(cat "${TMP}/offer-body" 2>/dev/null)"
+rm -f "${TMP}/offer-to"; report >/dev/null
+assert_eq "...and then not at all" "no" "$([[ -f "${TMP}/offer-to" ]] && echo yes || echo no)"
+
+echo ""; echo "=== registry ==="
+# fleet_registry, on the controller: each host's offers kept, every host's in offers.json.
+R="${TMP}/reg"; mkdir -p "$R"
+( source "${REPO_DIR}/src/utils/plugin.sh"; plugin_unpack fleet_registry "$R" ) >/dev/null
+record() {  # <host> <body>
+    printf -- '---\nmachine: fleet_registry\n---\n%s\n' "$2" > "${TMP}/msg"
+    (cd "$R" && DECREE_DATA_HOST="$1" DECREE_MESSAGE="${TMP}/msg" DECREE_STATE_DIR="${R}/state" \
+        bash .decree/machines/fleet_registry/scripts/record.sh 2>&1)
+}
+record box '{"service":"llm","url":"http://box:8080/v1"}
+{"service":"comfy","url":"http://box:8288","host":"elsewhere"}' >/dev/null
+record alpha '{"service":"tts","url":"http://alpha:8000"}' >/dev/null
+assert_eq "every host's offers in one list, by host and service" "alpha tts,box comfy,box llm" \
+    "$(jq -r '[.[] | "\(.host) \(.service)"] | join(",")' "${R}/state/offers.json")"
+assert_eq "...each named by the path it came on, never by itself" "0" "$(jq '[.[] | select(.host == "elsewhere")] | length' "${R}/state/offers.json")"
+assert_eq "...and stamped with when it came" "true" "$(jq '[.[] | .at > 0] | all' "${R}/state/offers.json")"
+record box '[]' >/dev/null
+assert_eq "an empty report clears that host" "alpha" "$(jq -r '[.[].host] | unique | join(",")' "${R}/state/offers.json")"
+out="$(record 'a/b' '{}')"; rc=$?
+assert_eq "a host that is no host name fails" "1 no" "$rc $([[ -e "${R}/state/hosts/a" ]] && echo yes || echo no)"
+# fleet_offers reads it, skipping a host that stopped reporting.
+jq -c '. + [{host: "gone", service: "llm", at: 1}]' "${R}/state/offers.json" > "${TMP}/offers.json"
+lib="$(yq --front-matter=extract -r '.["x-exist-lib"]["fleet.sh"]' "${REPO_DIR}/workspace.example/.decree/plugins/fleet.md")"
+got="$(curl() { cat "${TMP}/offers.json"; }; eval "$lib"; EXIST_FLEET_SECRET=s EXIST_FLEET_URL=http://reg fleet_offers | jq -r '"\(.host) \(.service) \(.at)"')"
+assert_eq "fleet_offers lists what hosts offer now, without the stamp" "alpha tts null" "$got"
 
 echo ""; echo "=== address ==="
 printf 'EXIST_CONTROLLER=192.168.1.10\nEXIST_FLEET_SECRET=s3cret\n' > "${I}/.env.shared"

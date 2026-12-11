@@ -3,7 +3,7 @@
 #
 #   ./existential.sh plugin [list]
 #   ./existential.sh plugin on|off <name>...
-#   ./existential.sh plugin update [name...]
+#   ./existential.sh plugin update [--shipped] [name...]
 #   ./existential.sh plugin export <name>
 #
 # workspace.example/.decree/plugins/ is the catalog (src/utils/plugin.sh). on copies
@@ -151,7 +151,16 @@ case "$cmd" in
         done
         exit $rc ;;
     update)
-        rc=0
+        # --shipped: only a copy the repo once shipped (its blob is in the catalog's history,
+        # here or at its old home, automation/plugins/), so one changed by hand stays as it is.
+        rc=0 only_shipped=false
+        if [[ "${1:-}" == --shipped ]]; then only_shipped=true; shift; fi
+        shipped() {  # <installed file> <name>
+            local b; b="$(git -C "$REPO_DIR" hash-object "$1" 2>/dev/null)" || return 1
+            git -C "$REPO_DIR" log --all --format= --raw --no-abbrev -- \
+                "workspace.example/.decree/plugins/$2.md" "automation/plugins/$2.md" 2>/dev/null |
+                awk '{ print $4 }' | grep -qx "$b"
+        }
         for p in automation host; do
             d="$(root_of "$p")"
             [[ -d "${d}/.decree/plugins" ]] || continue
@@ -168,6 +177,10 @@ case "$cmd" in
                       e="${want}.e" yq --front-matter=process -i '.machine.states.watch.emits = load(strenv(e))' "$want"; rm -f "${want}.e"
                   fi
                   if cmp -s "$f" "$want"; then rm -f "$want"; continue; fi
+                  if $only_shipped && ! shipped "${PWD}/${f}" "$n"; then
+                      echo "${n} (${PWD}/.decree): changed by hand, left as it is; ./existential.sh plugin update ${n} shows the catalog's"
+                      rm -f "$want"; continue
+                  fi
                   echo "${n} (${PWD}/.decree): the catalog's copy differs"
                   diff -u "$f" "$want" | sed 1,2d || true
                   if tty_yes "Replace ${f} with it? (the one there is archived)"; then

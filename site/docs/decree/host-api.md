@@ -14,9 +14,12 @@ each host plugin adds its own. It runs no work itself and writes nothing: a requ
 message through the [host daemon](../hosting/host-daemon.md)'s socket, and the host daemon
 runs it.
 
-Its one use so far is a GPU box's leases: another host's fleet lib asks it for the card
-(`POST /gpu/<mode>/<client>`), and the box's `lease_gpu` carries the lease out. The controller
-never runs it; its API is the [model gateway](../ai/model-gateway.md).
+It has two uses. On a GPU box it serves the leases: another host's fleet lib asks it for the
+card (`POST /gpu/<mode>/<client>`), and the box's `lease_gpu` carries the lease out. On the
+controller it serves `fleet_registry`, what every host offers: each host's `report_host` sends
+its offers (`POST /fleet/offer/<host>`) and every host reads them (`GET /fleet/offers`, a file
+served with no run), through the controller's Caddy at `https://model-gateway.<domain>/fleet/`.
+`run fleet controller` turns it on there.
 
 ## Turn it on
 

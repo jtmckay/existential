@@ -7,7 +7,8 @@
 #   on        copied, with all it needs, into each project it is tagged for, and installed
 #   list      every plugin, and what is on
 #   off       its file and what it added gone; what it needed stays, and is named
-#   update    nothing changes an installed plugin but this, and it shows the diff
+#   update    nothing changes an installed plugin but this, and it shows the diff; --shipped
+#             replaces only a copy the repo once shipped
 #   yours     a plugin file of yours gets what decree does not install
 #   topics    every ntfy topic used is in the Topics table, and every one there is used
 #
@@ -102,6 +103,20 @@ assert_eq "nothing but update changes an installed plugin" "$before" "$(cksum < 
 out="$(plug update reconcile)"
 assert_has "update shows what the catalog's copy changes" "$out" "-# edited here"
 assert_eq "...and, asked by name, replaces it" "yes" "$(cmp -s "${D}/plugins/reconcile.md" "${R}/workspace.example/.decree/plugins/reconcile.md" && echo yes || echo no)"
+
+# --shipped (the one-time migrations): only a copy the repo once shipped, never one edited by hand.
+C="${R}/workspace.example/.decree/plugins/reconcile.md"
+cp "$C" "${TMP}/now.md"; printf '\n# an older version\n' >> "$C"
+git -C "$R" init -q && git -C "$R" add -A && git -C "$R" -c user.name=t -c user.email=t@t commit -qm old
+cp "$C" "${D}/plugins/reconcile.md"; cp "${TMP}/now.md" "$C"
+git -C "$R" -c user.name=t -c user.email=t@t commit -qam new
+plug update --shipped reconcile >/dev/null
+assert_eq "update --shipped replaces a copy the repo once shipped" "yes" "$(cmp -s "${D}/plugins/reconcile.md" "$C" && echo yes || echo no)"
+printf '\n# edited here\n' >> "${D}/plugins/reconcile.md"
+out="$(plug update --shipped reconcile)"
+assert_has "...but not one edited by hand, and says so" "$out" "changed by hand"
+assert_eq "...which stays as it is" "1" "$(grep -c '# edited here' "${D}/plugins/reconcile.md")"
+rm -rf "${R}/.git"; plug update reconcile >/dev/null
 
 echo ""; echo "=== yours ==="
 printf -- '---\nname: mine\nneeds:\n  - transcribe\nmachine:\n  description: Mine.\n  initial: a\n  states:\n    a: {final: true}\nx-exist-when: a note about mine\nx-exist-skills:\n  my-skill: |\n    ---\n    name: my-skill\n    description: Mine.\n    ---\n---\n# mine\n' > "${D}/plugins/mine.md"

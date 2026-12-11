@@ -246,9 +246,16 @@ its `plugin on` line on some docs page (validate conventions).
 
 **Offers (peers).** A host plugin that serves the other hosts ships `scripts/offers.sh`, one
 JSON object per line (`service`, `url`, and `lease`/`api` or `start`/`stop`), `localhost`
-meaning this host. `report_host` pushes them as `kind="offer"`, with `localhost` swapped for
-`EXIST_TAILNET_NAME` (else `EXIST_LOCAL_HOST_IP`, else the hostname), and `src/lib/peers.sh`
-(`./existential.sh run peers`) reads each host's latest back from the controller's Loki.
+meaning this host. `report_host` POSTs them to the controller's `fleet_registry` (a host
+plugin, behind its `automation-host-api`: `POST /fleet/offer/<host>`, one run that writes
+`state/hosts/<host>.json` and `state/offers.json`), with `localhost` swapped for
+`EXIST_TAILNET_NAME` (else `EXIST_LOCAL_HOST_IP`, else the hostname). Readers take
+`GET /fleet/offers`, a decree-go `action: read` of `offers.json` (no run, no daemon), and skip
+an offer whose `at` is over 15 minutes old: the fleet lib's `fleet_offers` (in containers through
+`EXIST_FLEET_URL`), the model gateway, the GPUs page and `src/lib/peers.sh`. Workers reach it
+at `https://model-gateway.<domain>/fleet/*`, which Caddy sends to the host API. It is a host
+plugin because offers decide where every host's model calls and the fleet secret go: nothing
+`automation` can write may change them. Offers are not in Loki.
 The controller's model gateway serves the fleet lib as a plain decree plugin
 (`GET https://model-gateway.<domain>/plugins/fleet_gpu.md`, built from the repo's
 `workspace.example/.decree/plugins/fleet.md` it mounts read-only; nothing of the host's `.decree` is read), so a decree project of your own

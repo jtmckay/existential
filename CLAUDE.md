@@ -229,7 +229,7 @@ don't memorize the list here. The rest: `test` (bare `test` runs every suite),
 picker) and `plugin [list|on|off|update|export]`. The
 first bare run asks one question, what this computer is: **Core**, the default (code-server,
 ntfy, automation, qmd, Firecrawl; then the login, Enter keeping `admin` and a generated
-password, printed once; no controller: Loki, Grafana and the model gateway come only with `run
+password, printed once; no controller: Loki, Grafana, the model gateway and `fleet_registry` come only with `run
 fleet controller`, by choice; **nothing on the host itself**, no systemd unit, no host daemon)
 or **a worker** (it asks the controller, and runs nothing but `report_host`). With
 no terminal it asks nothing and builds Core as it ships. **An answer is never asked twice**:

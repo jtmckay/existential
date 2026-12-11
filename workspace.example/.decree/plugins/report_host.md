@@ -31,9 +31,10 @@ scripts:
     # One push, labelled {job="exist", host, kind}: kind=disk per disk, kind=load
     # (CPU, RAM, VRAM) once, kind=machine per installed decree machine, kind=plugin
     # per installed plugin, kind=cron per active cron, kind=container per running
-    # container, kind=offer per service a host plugin offers the others, kind=lease per
-    # lease holding or waiting for a resource a decree_lease machine here shares. Each run
-    # is alloy's, below, as {job="decree"} and {job="decree_script"}.
+    # container, kind=lease per lease holding or waiting for a resource a decree_lease
+    # machine here shares. Each run is alloy's, below, as {job="decree"} and
+    # {job="decree_script"}. What a host plugin offers the others goes to the controller's
+    # fleet_registry instead.
     #
     # On the host, so bash 3.2 and BSD tools on a Mac: no jq, no date +%N.
     set -euo pipefail
@@ -138,7 +139,8 @@ scripts:
 
     # What this host offers the others: each host machine's scripts/offers.sh prints one
     # JSON object per line ({"service", "url", ...}), localhost meaning this host, which is
-    # swapped for the address the others reach it by. `./existential.sh run peers` reads them back.
+    # swapped for the address the others reach it by. Sent to the controller's fleet_registry
+    # (below), where the fleet lib, the model gateway and `./existential.sh run peers` read them.
     host="$(hostname -s 2>/dev/null || hostname)"
     # The address the others reach it by: its tailnet name, else the address ./existential.sh found.
     addr="$(env_get EXIST_TAILNET_NAME)"; [[ -n "$addr" ]] || addr="$(env_get EXIST_LOCAL_HOST_IP)"
@@ -200,7 +202,7 @@ scripts:
     {
         printf '{"streams":['
         sep=""
-        for kind in disk load machine plugin cron container offer lease; do
+        for kind in disk load machine plugin cron container lease; do
             [[ -s "${tmp}/${kind}" ]] || continue
             printf '%s{"stream":{"job":"exist","host":"%s","kind":"%s"},"values":[' "$sep" "$host" "$kind"
             sed 's/\\/\\\\/g; s/"/\\"/g' "${tmp}/${kind}" \
@@ -213,6 +215,20 @@ scripts:
 
     curl --proto =http,https -fsS --max-time 20 -H 'Content-Type: application/json' -H @"${store}/loki-header" \
         --data-binary @"${tmp}/body" "${loki%/}/loki/api/v1/push" >/dev/null
+
+    # The offers, to the controller's fleet_registry (its automation-host-api): every report
+    # while there are any, so they stay fresh, and once more when there are none, to clear them.
+    # A failure is said, never fatal: the next report tries again.
+    reg="http://127.0.0.1:8801"; [[ -z "$ctl" ]] || reg="https://model-gateway.${ctl}"
+    if [[ -s "${tmp}/offer" || -s "${store}/offered" ]]; then
+        { [[ -s "${tmp}/offer" ]] && cat "${tmp}/offer" || echo '[]'; } > "${tmp}/offers"
+        if curl --proto =http,https -fsS --max-time 20 -H @"${store}/loki-header" \
+            --data-binary @"${tmp}/offers" "${reg}/fleet/offer/$(tr 'A-Z_.' 'a-z--' <<<"$host")" >/dev/null; then
+            cp "${tmp}/offer" "${store}/offered"
+        else
+            echo "reporting: the offers did not reach ${reg}/fleet (fleet_registry, on the controller); the next report tries again"
+        fi
+    fi
     echo "reporting: ${host} to ${loki}: $(wc -l < "${tmp}/disk" | tr -d ' ') disks, $(cat "${tmp}/load"), $(wc -l < "${tmp}/machine" | tr -d ' ') machines, $(wc -l < "${tmp}/plugin" | tr -d ' ') plugins, $(wc -l < "${tmp}/cron" | tr -d ' ') crons, $(wc -l < "${tmp}/container" | tr -d ' ') containers, $(wc -l < "${tmp}/offer" | tr -d ' ') offers, ${runs}"
 x-exist-lib:
   reporting/relay.sh: |
@@ -359,7 +375,7 @@ cron:
 # report_host
 
 Every 5 minutes, this host's free space on `/` and each disk under `/mnt`, its average CPU %, RAM and GPU VRAM used and total, the decree machines, plugins and crons installed in each of its
-projects, the containers running, what its host plugins offer the other hosts (kind=offer, read back by `./existential.sh run peers`), and every run that finished since the last report, sent to the Loki its controller
+projects, the containers running, what its host plugins offer the other hosts (to the controller's `fleet_registry`, read back by `./existential.sh run peers`), and every run that finished since the last report, sent to the Loki its controller
 names. Grafana's **Hosts** dashboard shows every host that reports. `./existential.sh plugin on
 report_host` turns it on. With `EXIST_CONTROLLER` set to the controller's domain, it reports to
 `https://model-gateway.<domain>`, through the controller's Caddy; blank, this host is the controller, and

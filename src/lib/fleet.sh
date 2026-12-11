@@ -2,7 +2,7 @@
 # fleet — set a host up as the controller or as a worker on your own network, in one command.
 #   ./existential.sh run fleet controller            on the controller: prints the join command
 #   ./existential.sh run fleet join <controller's domain> [<secret>]   on every other host
-#   ./existential.sh run fleet api                   a GPU box's lease API, automation-host-api, on :8801
+#   ./existential.sh run fleet api                   this host's decree-go API, automation-host-api, on :8801
 #   ./existential.sh run fleet status                what this host has, and what it can reach
 # Each step is what site/docs/hosting/controller-and-workers.md does by hand; running one twice
 # changes nothing. Runs on the host, a Mac included: bash 3.2, BSD tools.
@@ -38,11 +38,10 @@ start_daemon() {
     bash "${SCRIPT_DIR}/host-daemon.sh" install || echo "  daemon   not started (above); then: ./existential.sh run host-daemon install"
 }
 
-# A GPU box's lease API: automation-host-api, decree-go pulled as an image and run by
-# Compose (restart: unless-stopped, so it comes back with the engine), in front of this host's
-# .decree on the LAN at :8801 behind the fleet secret. lease_gpu, a host plugin in this host's
-# decree daemon, does the leasing, so a GPU box is a worker by choice. The controller never runs
-# it: its API is the model gateway.
+# A host's decree-go API: automation-host-api, pulled as an image and run by Compose
+# (restart: unless-stopped, so it comes back with the engine), in front of this host's .decree
+# on the LAN at :8801 behind the fleet secret. On a GPU box it serves lease_gpu, a host plugin
+# in this host's decree daemon; on the controller, fleet_registry.
 cmd_api() {
     local engine
     engine="$(command -v podman || command -v docker || true)"
@@ -62,16 +61,19 @@ cmd_controller() {
         env_set "$ENV" EXIST_FLEET_SECRET "$secret"
         echo "  secret   made"
     fi
-    # Containers only: where the reports land (Loki, Grafana), the fleet's API (the model
-    # gateway) and Caddy, the one way in: every other host reaches it over HTTPS, as
-    # https://model-gateway.<domain> (models, and Loki's paths), which takes the fleet secret.
-    # Loki itself stays on loopback (it has no login). Nothing on the host itself: this host
-    # reports itself only if it is also made a worker, by choice (./existential.sh plugin on report_host).
-    exist service on loki grafana model-gateway caddy
+    # Where the reports land (Loki, Grafana), the fleet's API (the model gateway) and Caddy,
+    # the one way in: every other host reaches it over HTTPS, as https://model-gateway.<domain>
+    # (models, Loki's paths, /fleet), which takes the fleet secret. Loki itself stays on
+    # loopback (it has no login). Who offers what is fleet_registry, a host plugin: the host's
+    # decree daemon records it, automation-host-api serves it, and nothing the workspace can
+    # write changes where the fleet's model calls go.
+    exist service on loki grafana model-gateway caddy automation-host-api
+    exist plugin on fleet_registry
+    start_daemon
     local domain; domain="$(env_get "$ENV" EXIST_DOMAIN)"
     echo "  loki     reached by the workers at https://model-gateway.${domain}, with the secret"
     echo ""
-    echo "Start Loki, Grafana, the model gateway and Caddy:  docker compose up -d"
+    echo "Start Loki, Grafana, the model gateway, the host API and Caddy:  docker compose up -d"
     # Caddy's own CA signed its certificate (no certificate of yours in hosting/caddy/certs):
     # every worker must trust it, or no report gets through.
     if openssl verify -CAfile "${REPO_DIR}/hosting/caddy/certs/internal-ca.pem" "${REPO_DIR}/hosting/caddy/certs/internal.pem" >/dev/null 2>&1; then

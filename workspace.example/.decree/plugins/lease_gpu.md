@@ -226,7 +226,8 @@ scripts:
     echo "lease_gpu: the GPU is free for ${to}"
   offers.sh: |
     #!/usr/bin/env bash
-    # offers — what this box serves to the other hosts, for reporting (kind=offer): one JSON
+    # offers — what this box serves to the other hosts, for report_host to send to the
+    # controller's fleet_registry: one JSON
     # object per line, `localhost` meaning this host (reporting puts in the address the others
     # reach it by). With a decree-go in front of the host's .decree, `lease` is where to
     # ask for the card: POST <lease>/<client>; the lease's status is GET <api>/gpu/lease/<id>,

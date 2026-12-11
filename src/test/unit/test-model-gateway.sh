@@ -114,33 +114,22 @@ assert_eq "no other Loki path is reachable" "404" \
     "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" "http://127.0.0.1:${GW}/loki/api/v1/delete")"
 assert_eq "/ready is Loki's, with no key" "/ready" "$(curl -fsS "http://127.0.0.1:${GW}/ready" | jq -r .path)"
 
-# The GPUs page: each host whose offers carry a lease, its card and who holds and waits for it,
-# and a person's hold, 30m to 4h in a mode, given back here only when it is theirs.
-assert_eq "the GPUs page needs no key (its calls do)" "200 text/html" \
-    "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:${GW}/gpu" | cut -d';' -f1)"
-assert_eq "...its status is behind the fleet secret" "401" \
-    "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${GW}/gpu/status")"
-out="$(curl -fsS "${auth[@]}" "http://127.0.0.1:${GW}/gpu/status")"
-assert_eq "the hosts with a lease, each with its card's mode" "gpubox llm" "$(jq -r '.[] | "\(.host) \(.card.mode)"' <<<"$out")"
-assert_eq "...who holds it and who waits, by the holder each lease names" "manual laptop" "$(jq -r '[.[0].card.holders[], .[0].card.queue[] | .holder] | join(" ")' <<<"$out")"
-assert_eq "...and the modes a person can hold: what it offers, and free" "comfy free" "$(jq -r '.[0].modes | join(" ")' <<<"$out")"
-assert_eq "...and ComfyUI's queue, with no comfy lease holding the card" '{"running":1,"pending":2,"leased":false}' "$(jq -c '.[0].comfy' <<<"$out")"
-assert_eq "a hold asks the host for that mode, for as long as was chosen" "202 /gpu/hold/free/4h" \
-    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/hold/gpubox/free/4h") $(tail -1 "${TMP}/card")"
-assert_eq "...an hour when no length is given" "202 /gpu/hold/llm/1h" \
-    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/hold/gpubox/llm") $(tail -1 "${TMP}/card")"
-assert_eq "...a length there is not, refused" "400" \
-    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/hold/gpubox/free/8h")"
-assert_eq "...a mode there is not, refused" "400" \
-    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/hold/gpubox/mine")"
-assert_eq "...a host with no lease, refused" "404" \
-    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/hold/nobox/llm")"
-assert_eq "a person's hold is given back" "202 /gpu/lease/L1/release" \
-    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/release/gpubox/L1") $(tail -1 "${TMP}/card")"
-assert_eq "...another holder's lease is not" "403 3" \
-    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/release/gpubox/L2") $(wc -l < "${TMP}/card" | tr -d ' ')"
-assert_eq "...nor without the fleet secret" "401" \
-    "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:${GW}/gpu/release/gpubox/L1")"
+# The GPUs page's pipe (the page is gpu.html, which Caddy serves): to the API of a host whose
+# offers carry a lease, with the fleet secret, and to its ComfyUI's queue.
+assert_eq "the pipe is behind the fleet secret" "401" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${GW}/gpu/box/gpubox/gpu")"
+assert_eq "...and reaches the host's card, with the secret passed on" "llm" \
+    "$(curl -fsS "${auth[@]}" "http://127.0.0.1:${GW}/gpu/box/gpubox/gpu" | jq -r .mode)"
+assert_eq "...and each lease's status" "manual" \
+    "$(curl -fsS "${auth[@]}" "http://127.0.0.1:${GW}/gpu/box/gpubox/gpu/lease/L1" | jq -r .holder)"
+assert_eq "...and a hold, as the page asks for it" "200 /gpu/hold/free/4h" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -X POST "http://127.0.0.1:${GW}/gpu/box/gpubox/gpu/hold/free/4h") $(tail -1 "${TMP}/card")"
+assert_eq "...and ComfyUI's queue" "1 2" \
+    "$(curl -fsS "${auth[@]}" "http://127.0.0.1:${GW}/gpu/comfy/gpubox" | jq -r '"\(.queue_running | length) \(.queue_pending | length)"')"
+assert_eq "a host the registry does not list is a 404" "404" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" "http://127.0.0.1:${GW}/gpu/box/nobox/gpu")"
+assert_eq "the page is no longer the gateway's" "404" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" "http://127.0.0.1:${GW}/gpu")"
 
 [[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
 

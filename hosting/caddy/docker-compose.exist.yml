@@ -38,6 +38,8 @@ services:
       # The Run page (automation.<domain>), and each machine's description from its plugin file.
       - ../../services/automation/run.html:/var/www/html/run.html:ro,Z
       - ../../workspace.example/.decree/plugins:/srv/plugins:ro,z
+      # The GPUs page (grafana.<domain>/gpu), the model gateway's.
+      - ../../ai/model-gateway/gpu.html:/var/www/html/gpu.html:ro,Z
       # Internal CA root + ACME state — plain files, but worth keeping.
       # TODO: no backup yet — add its volume to volume_backup's cron files
       # (workspace.example/.decree/plugins/volume_backup.md; nothing else is needed).

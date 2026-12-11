@@ -57,8 +57,11 @@ http_probe_any "unknown path 404s" "${API}/exist-test-no-such-endpoint" '^(404|4
 # An authenticated POST queues work for the host daemon, so only /healthz and a refusal.
 if [[ "${EXIST_IS_SERVICES_AUTOMATION_HOST_API:-false}" == true ]]; then
     http_probe "host API /healthz" "http://automation-host-api:8801/healthz" 200
+    # A path it serves (an unknown one is a 404 before the key is asked): the controller's
+    # fleet_registry, else a GPU box's lease_gpu.
+    if [[ -f "${REPO_DIR:-/repo}/.decree/plugins/fleet_registry.md" ]]; then p=/fleet/offers m=GET; else p=/gpu/llm/exist-test m=POST; fi
     http_probe_any "host API refuses a request without the fleet secret" \
-        "http://automation-host-api:8801/gpu/llm/exist-test" '^(401|429)$' 5 -X POST
+        "http://automation-host-api:8801${p}" '^(401|429)$' 5 -X "$m"
 fi
 
 finish

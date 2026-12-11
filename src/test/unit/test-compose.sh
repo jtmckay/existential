@@ -106,7 +106,8 @@ assert_contains "a service off here is at the controller's domain, path kept" "E
 assert_contains "no ntfy here: notifications go to the controller's Loki" "EXIST_NTFY_URL=https://model-gateway.i.example/loki/api/v1/push" "$envout"
 assert_contains "an address you set is yours" "EXIST_MINE=https://mine.example/v1" "$envout"
 assert_contains "a service on here stays here" "EXIST_FOO_URL=http://foo:80" "$envout"
-assert_contains "the fleet's offers: the controller's Loki, over HTTPS" "EXIST_FLEET_LOKI=https://model-gateway.i.example" "$envout"
+assert_contains "the controller's Loki, over HTTPS" "EXIST_FLEET_LOKI=https://model-gateway.i.example" "$envout"
+assert_contains "the fleet's offers: the controller's fleet_registry, over HTTPS" "EXIST_FLEET_URL=https://model-gateway.i.example" "$envout"
 
 # ── NFS volumes: Compose mounts the export ────────────────────────────────────
 # A path → a top-level local volume with NFS driver_opts, mounted nocopy; `none`

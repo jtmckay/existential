@@ -141,6 +141,58 @@ _migrate_plugins() {
         _sed_i 's#\.\./\.\./automation/plugins:#../../workspace.example/.decree/plugins:#' "$f"
         echo "  ✓ ${f#"${r}/"} mounts the plugin catalog"
     done
+    # The fleet's offers moved from Loki to the controller's fleet_registry: the rendered
+    # compose files that read them get its address, and the rendered Caddyfile its route.
+    for f in "${r}"/*/*/docker-compose.yml; do
+        [[ -f "$f" ]] && grep -q 'EXIST_FLEET_LOKI=\${EXIST_FLEET_LOKI:-}' "$f" && ! grep -q 'EXIST_FLEET_URL=' "$f" || continue
+        awk '{ print } /- EXIST_FLEET_LOKI=\$\{EXIST_FLEET_LOKI:-\}/ { sub(/- .*/, "- EXIST_FLEET_URL=${EXIST_FLEET_URL:-}"); print }' "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
+        echo "  ✓ ${f#"${r}/"} reads the fleet's offers from fleet_registry"
+    done
+    f="${r}/hosting/caddy/Caddyfile"
+    if [[ -f "$f" ]] && grep -q '^model-gateway\.' "$f" && ! grep -q 'automation-host-api:8801' "$f"; then
+        awk '/^model-gateway\./ { m = 1 } m && /reverse_proxy model-gateway:4400/ { print "  @fleet path /fleet/*"; print "  reverse_proxy @fleet automation-host-api:8801"; m = 0 } { print }' "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
+        echo "  ✓ hosting/caddy/Caddyfile sends /fleet/* to fleet_registry"
+    fi
+    # The GPUs page left the gateway: Caddy serves it (gpu.html) at grafana.<domain>/gpu.
+    if [[ -f "$f" ]] && grep -q '^  @gpu path /gpu /gpu/\*$' "$f"; then
+        awk '/^  @gpu path \/gpu \/gpu\/\*$/ { skip = 3 }
+            skip == 3 { print "  handle /gpu {"; print "    header Cache-Control no-store"; print "    root * /var/www/html"
+                print "    rewrite * /gpu.html"; print "    file_server"; print "  }"
+                print "  handle_path /gpu/fleet/* {"; print "    rewrite * /fleet{uri}"; print "    reverse_proxy automation-host-api:8801"; print "  }"
+                print "  handle /gpu/* {"; print "    reverse_proxy model-gateway:4400"; print "  }"
+                print "  handle {"; print "    reverse_proxy grafana:3000"; print "  }" }
+            skip > 0 { skip--; next } { print }' "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
+        echo "  ✓ hosting/caddy/Caddyfile serves the GPUs page itself"
+    fi
+    if [[ -f "$f" ]] && grep -q '^  @fleet path /fleet/\*$' "$f" && ! grep -q '^  redir /gpu ' "$f"; then
+        awk '/^  @fleet path \/fleet\/\*$/ { print "  redir /gpu https://grafana.{$CADDY_DOMAIN}/gpu" } { print }' "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
+    fi
+    f="${r}/hosting/caddy/docker-compose.yml"
+    if [[ -f "$f" ]] && ! grep -q 'gpu\.html' "$f"; then
+        awk '{ print } /workspace\.example\/\.decree\/plugins:\/srv\/plugins/ { print "      - ../../ai/model-gateway/gpu.html:/var/www/html/gpu.html:ro,Z" }' "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
+        echo "  ✓ hosting/caddy/docker-compose.yml mounts the GPUs page"
+    fi
+    # The offers moved from Loki to the controller's fleet_registry: a report_host or fleet lib
+    # from before is replaced once with the catalog's, if it is a copy the repo shipped (one
+    # changed by hand stays, and is named each run). Nothing else updates a plugin unasked.
+    local stale=""
+    if [[ -f "${r}/.decree/plugins/report_host.md" ]] && ! grep -q '/fleet/offer/' "${r}/.decree/plugins/report_host.md"; then
+        stale="report_host"
+    fi
+    for d in "${r}/.decree" "${r}/workspace/.decree"; do
+        if [[ -f "${d}/plugins/fleet.md" ]] && ! grep -q '_fleet_url' "${d}/plugins/fleet.md" && [[ " ${stale} " != *" fleet "* ]]; then
+            stale="${stale} fleet"
+        fi
+    done
+    if [[ -n "$stale" ]]; then
+        echo "The fleet's offers are the controller's fleet_registry now: updating ${stale# } (once)..."
+        # shellcheck disable=SC2086  # names
+        if ! _worker_only && adhoc_find_runtime; then
+            ensure_adhoc_built; run_adhoc env REPO_DIR=/repo bash /src/plugins.sh update --shipped $stale </dev/null || true
+        else
+            REPO_DIR="$r" bash "${r}/src/plugins.sh" update --shipped $stale </dev/null || true
+        fi
+    fi
     # The daemon is restarted by the new unit once no ./existential.sh runs: this one
     # may be pull_existential's, a run of that very daemon.
     local u="${HOME}/.config/systemd/user/existential-host.service" l="${HOME}/Library/LaunchAgents/company.existential.host.plist"

@@ -30,8 +30,7 @@ through Caddy, and nothing is ever exposed to the internet.
   once per device. A certificate in `hosting/caddy/certs/` that the stack did not mint is left
   alone, which is how a domain you own (DNS challenge, no inbound connection) works.
   `Caddyfile.exist.Caddyfile` is the single source of truth for which hostnames exist.
-- **Nothing without a login listens on the LAN.** Loki has none, and the offers in it decide
-  where every host sends its calls and the fleet secret, so it stays on loopback
+- **Nothing without a login listens on the LAN.** Loki has none, so it stays on loopback
   (`LOKI_BIND=127.0.0.1`, which `run fleet controller` sets). The other hosts
   reach it only through `https://model-gateway.<domain>`, the controller's Caddy in front of
   its model gateway (no host port; push, query_range, labels, buildinfo), which takes the fleet secret, compared

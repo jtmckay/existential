@@ -61,9 +61,11 @@ services:
       - EXIST_MODEL_VISION=${EXIST_MODEL_VISION:-}
       - EXIST_MODEL_URL=${EXIST_MODEL_URL:-}
       - EXIST_MODEL_KEY=${EXIST_MODEL_KEY:-}
-      # A GPU another host offers (the fleet lib): the secret, and the controller's Loki.
+      # A GPU another host offers (the fleet lib): the secret, the controller's fleet_registry
+      # (who offers what) and its Loki (feedback reads it).
       - EXIST_FLEET_SECRET=${EXIST_FLEET_SECRET:-}
       - EXIST_FLEET_LOKI=${EXIST_FLEET_LOKI:-}
+      - EXIST_FLEET_URL=${EXIST_FLEET_URL:-}
     volumes:
       # What no run may change or read into the workspace: tokens, keys, peers.
       - ./secrets:/secrets:z

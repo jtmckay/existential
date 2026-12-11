@@ -35,8 +35,8 @@ services:
     # The fleet secret is its key.
     environment:
       - EXIST_FLEET_SECRET=${EXIST_FLEET_SECRET:-}
-      # Where the offers are: this host's Loki (the controller's).
-      - EXIST_FLEET_LOKI=${EXIST_FLEET_LOKI:-}
+      # Where the offers are: this host's fleet_registry, in its automation-host-api.
+      - EXIST_FLEET_URL=${EXIST_FLEET_URL:-}
       - FLEET_HOLDER=gateway
       - FLEET_LIB=/fleet/fleet.md
       - FLEET_LOKI_UPSTREAM=http://loki:3100

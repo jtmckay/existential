@@ -51,8 +51,8 @@ scripts on the controller lease the same way, so they wait their turn with your 
 
 ## The GPUs page
 
-`/gpu`, here and at `https://grafana.<domain>/gpu` (the Hosts dashboard links to it), shows
-every host whose offers carry a lease (an AI box with `lease_gpu` and its [host API](../decree/host-api.md)),
+`https://grafana.<domain>/gpu` (the Hosts dashboard links to it; `/gpu` here sends you there)
+shows every host whose offers carry a lease (an AI box with `lease_gpu` and its [host API](../decree/host-api.md)),
 live: the mode its card is in, each lease that holds it and until when, and each that waits.
 Its buttons take the card for 30 minutes, an hour, 2 hours or 4 hours, as chosen above them
 (`POST /gpu/hold/<mode>/<duration>` on the box, holder `manual`), in a mode the box offers or
@@ -66,9 +66,13 @@ card (prompts sent straight to ComfyUI, from its own page most often), the card 
 no lease**, with a button for an Images hold, which makes the rest wait their turn while you use
 ComfyUI by hand.
 
-The page itself needs no key. It asks for the fleet secret once and keeps it in the browser;
-its calls (`GET /gpu/status`, `POST /gpu/hold/<host>/<mode>/<duration>`, `POST
-/gpu/release/<host>/<lease>`) take it like every other path.
+The page itself (`ai/model-gateway/gpu.html`, which Caddy serves) needs no key. It asks for the
+fleet secret once and keeps it in the browser, and its calls take it. What it shows is decree's:
+the hosts are the controller's `fleet_registry` (`/gpu/fleet/offers`), and each card, lease and
+hold is that host's `lease_gpu`, through the gateway's one route to the hosts,
+`/gpu/box/<host>/<path>` (and `/gpu/comfy/<host>`, ComfyUI's queue): a page served over HTTPS
+cannot call a host on plain HTTP, so the gateway passes the call on, only to a host the registry
+lists.
 
 ## Feedback
 

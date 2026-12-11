@@ -9,8 +9,8 @@ x-exist-lib:
     # fleet.sh — a GPU service another host offers, found by asking the controller and used
     # under that host's lease.
     #
-    # Sourced, never run. Every host reports what it offers (kind="offer") to the Loki its
-    # controller names; a GPU box offers llm, comfy and tts, each with the address of its
+    # Sourced, never run. Every host reports what it offers to its controller's fleet_registry
+    # (GET /fleet/offers); a GPU box offers llm, comfy and tts, each with the address of its
     # lease (decree-go: POST to ask, GET the status, POST .../release). Here:
     #
     #   fleet_use <service>   sets FLEET_URL to where the service is now, holding its lease;
@@ -29,28 +29,24 @@ x-exist-lib:
     #                                     gives up sooner; unset, it waits as long as the line takes)
     #   fleet_answer <offer> <id> <release|renew>
     #
-    # Env: EXIST_FLEET_SECRET (every host's decree-go takes it, and the controller's
-    # gateway, in front of its Loki) and EXIST_CONTROLLER (the controller's domain: its Loki,
-    # which holds the offers, is https://model-gateway.<that>; the stack sets EXIST_FLEET_LOKI instead), FLEET_HOLDER
+    # Env: EXIST_FLEET_SECRET (every host's decree-go takes it, the controller's too) and
+    # EXIST_CONTROLLER (the controller's domain: its fleet_registry, which holds the offers, is
+    # https://model-gateway.<that>/fleet; the stack sets EXIST_FLEET_URL instead), FLEET_HOLDER
     # (default this host's name), FLEET_STATE_DIR.
     # Needs curl and jq. bash 3.2: the host's `./existential.sh run peers` sources it too.
 
     FLEET_IDLE="${FLEET_IDLE:-5}"
     FLEET_STATE_DIR="${FLEET_STATE_DIR:-${TMPDIR:-/tmp}/fleet}"
 
-    _fleet_loki() { echo "${EXIST_FLEET_LOKI:-${EXIST_CONTROLLER:+https://model-gateway.${EXIST_CONTROLLER}}}"; }
-    fleet_on() { [ -n "${EXIST_FLEET_SECRET:-}" ] && [ -n "$(_fleet_loki)" ]; }
+    _fleet_url() { echo "${EXIST_FLEET_URL:-${EXIST_CONTROLLER:+https://model-gateway.${EXIST_CONTROLLER}}}"; }
+    fleet_on() { [ -n "${EXIST_FLEET_SECRET:-}" ] && [ -n "$(_fleet_url)" ]; }
 
+    # A host that has not reported for 15 minutes (three reports missed) is gone.
     fleet_offers() {
         local out
-        out="$(curl --proto =http,https -fsSG --max-time 15 -H "$(_fleet_auth)" "$(_fleet_loki)/loki/api/v1/query_range" \
-            --data-urlencode 'query={job="exist", kind="offer"}' \
-            --data-urlencode "start=$(( $(date +%s) - 900 ))000000000" \
-            --data-urlencode direction=backward --data-urlencode limit=2000)" || return 1
-        jq -c --arg s "${1:-}" '[.data.result[] | .stream.host as $h | .values[]
-            | {h: $h, t: .[0], o: (.[1] | fromjson? // empty)}]
-            | group_by(.h) | map((max_by(.t).t[0:-9]) as $last | .[] | select(.t[0:-9] == $last) | {host: .h} + .o)
-            | sort_by(.host, .service) | .[] | select($s == "" or .service == $s)' <<<"$out"
+        out="$(curl --proto =http,https -fsS --max-time 15 -H "$(_fleet_auth)" "$(_fleet_url)/fleet/offers")" || return 1
+        jq -c --arg s "${1:-}" --argjson now "$(date +%s)" \
+            '.[] | select(.at > $now - 900 and ($s == "" or .service == $s)) | del(.at)' <<<"$out"
     }
 
     _fleet_auth() { printf 'Authorization: Bearer %s' "$EXIST_FLEET_SECRET"; }
@@ -117,9 +113,9 @@ x-exist-lib:
             printf '%s\n' "$id" > "$d/id"; printf '%s\n' "$offer" > "$d/offer"
             jq -r .url <<<"$offer" > "$d/url"; date +%s > "$d/last"; date +%s > "$d/beat"
             # Its own session, so the run that asked can end without taking it along.
-            export FLEET_STATE_DIR FLEET_IDLE EXIST_FLEET_SECRET EXIST_FLEET_LOKI EXIST_CONTROLLER
+            export FLEET_STATE_DIR FLEET_IDLE EXIST_FLEET_SECRET EXIST_FLEET_URL EXIST_CONTROLLER
             if command -v setsid >/dev/null 2>&1; then
-                setsid bash -c "$(declare -f _fleet_loki fleet_offers _fleet_auth fleet_answer _fleet_lock _fleet_unlock fleet_keeper); fleet_keeper '$svc'" \
+                setsid bash -c "$(declare -f _fleet_url fleet_offers _fleet_auth fleet_answer _fleet_lock _fleet_unlock fleet_keeper); fleet_keeper '$svc'" \
                     </dev/null >/dev/null 2>&1 &
             else
                 ( fleet_keeper "$svc" ) </dev/null >/dev/null 2>&1 &
@@ -203,7 +199,7 @@ x-exist-skills:
       `gpu`) and `automation-host-api` (decree-go on `:8801`, behind `EXIST_FLEET_SECRET`) in front of it.
       Its `report_host` tells the controller what it offers: one offer per service,
       with the service's `url`, where to ask for the lease (`lease`) and the lease API (`api`).
-    - **The controller** keeps the offers in its Loki and answers where a service is. Traffic
+    - **The controller** keeps the offers in its `fleet_registry` (`GET /fleet/offers`). Traffic
       never goes through it: it goes host to host.
     - **Every other host** finds and leases through the `fleet` lib, `.decree/lib/fleet.sh`.
 
@@ -256,8 +252,10 @@ x-exist-skills:
     - **A call waits a long time**: another holder has the card in another mode, or ComfyUI
       finishes work sent to it outside any lease first; `fleet_lease` waits its turn, however
       long (`FLEET_WAIT` seconds gives up sooner). `GET /gpu` on the box is the card's state.
-    - **The wrong host, or no fleet**: `EXIST_FLEET_SECRET` blank, or no `EXIST_FLEET_LOKI` (set
+    - **The wrong host, or no fleet**: `EXIST_FLEET_SECRET` blank, or no `EXIST_FLEET_URL` (set
       from `EXIST_CONTROLLER`), means no fleet, and every caller uses its own address.
+    - **A host's offers are missing**: `GET /fleet/offers` on the controller lists every host
+      and when it last reported (`at`); the controller's `fleet_registry` runs say what came.
     - The stack's own docs say more: search them with the qmd `query` tool and
       `"collections": ["existential"]` (`hosting/ai-box.md`, `decree/host-api.md`,
       `hosting/controller-and-workers.md`).
