@@ -21,9 +21,9 @@ Two containers work together:
 
 [Grafana Alloy](https://github.com/grafana/alloy) replaced Promtail, which Grafana declared feature-complete and end-of-lifed in March 2026. Its config (`loki-alloy-config.alloy`) is written in Alloy's own configuration language, not YAML.
 
-Decree runs are not tailed here. Every host that reports ships its own, live, with a native
-alloy the [reporting plugin](./controller-and-workers.md) starts in a tmux session
-(`reporting-alloy`): each run's `events.jsonl` (decree's own record, one JSON line per step) as
+Decree runs are not tailed here. Every host that reports ships its own, live, with its own
+alloy, `automation-host-alloy` (on a host without an engine, the
+[reporting plugin](./controller-and-workers.md)'s tmux session `reporting-alloy`): each run's `events.jsonl` (decree's own record, one JSON line per step) as
 `{job="decree"}` and each script's output as `{job="decree_script"}`, from existential's three
 decree projects:
 

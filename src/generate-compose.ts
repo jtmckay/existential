@@ -591,9 +591,16 @@ function merge(
 
     for (const [name, svc] of Object.entries((config['services'] ?? {}) as Record<string, Record<string, unknown>>)) {
       // A container with a flag of its own follows it (services/automation's automation-host:
-      // EXIST_IS_SERVICES_AUTOMATION_HOST); every other follows its folder's.
-      const own = serviceEnvKey(`${path.dirname(relPath)}/${name}`);
-      if (((own in env ? env[own] : env[serviceEnvKey(relPath)]) ?? 'false').toLowerCase() !== 'true') continue;
+      // EXIST_IS_SERVICES_AUTOMATION_HOST), and so does one named for it (automation-host-alloy);
+      // every other follows its folder's.
+      const parts = name.split('-');
+      const slugParts = path.basename(relPath).split('-').length;
+      let flag = env[serviceEnvKey(relPath)];
+      for (let i = parts.length; i > slugParts; i--) {
+        const k = serviceEnvKey(`${path.dirname(relPath)}/${parts.slice(0, i).join('-')}`);
+        if (k in env) { flag = env[k]; break; }
+      }
+      if ((flag ?? 'false').toLowerCase() !== 'true') continue;
       services[name] = { logging: LOG_CAP, ...adjustServicePaths(svc ?? {}, ctx) };
     }
     for (const [name, net] of Object.entries((config['networks'] ?? {}) as Record<string, unknown>)) {

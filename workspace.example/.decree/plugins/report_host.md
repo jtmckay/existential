@@ -3,7 +3,7 @@ name: report_host
 x-exist-topic: host
 x-exist-project: host
 machine:
-  description: Report this host to the Loki its controller names - free disk space, CPU, RAM and VRAM use, the decree machines, plugins and crons installed, the containers running - and keep alloy shipping every decree run there live.
+  description: Report this host to the Loki its controller names - free disk space, CPU, RAM and VRAM use, the decree machines, plugins and crons installed, the containers running - and, on a host without a container engine, keep alloy shipping every decree run there live (automation-host-alloy does it everywhere else).
   state_files:
     loki: The Loki address reports go to; notify-relay reads it. report writes it.
     alloy-loki: The Loki address the running alloy was started with; a new one restarts it. report reads and writes it.
@@ -185,46 +185,24 @@ scripts:
     done
 
     # Every run, live: alloy tails the same projects' runs/ into the same Loki
-    # (lib/reporting/decree.alloy). Its read positions are in the store, so a run that
-    # ends while it is down is sent once it is back. A new Loki address restarts it.
-    # From automation-host it is a container of its own (report-host-alloy, the image
-    # hosting/loki runs), which the engine restarts; on a host without one (a Mac), the
-    # host's alloy in a tmux session.
+    # (services/automation/automation-host-alloy-config.alloy). From automation-host that is
+    # automation-host-alloy, a compose service on with it. On a host without an engine (a Mac),
+    # the host's alloy in a tmux session, its read positions in the store, so a run that ends
+    # while it is down is sent once it is back; a new Loki address restarts it.
     # shellcheck source=/dev/null
     . "${repo}/services/automation/tmx.sh"
-    if [[ -n "${EXIST_HOST_ADDRESS:-}" && -n "$engine" ]]; then
-        c=report-host-alloy
-        if [[ "$(cat "${store}/alloy-loki" 2>/dev/null || true)" != "$loki" ]]; then
-            "$engine" rm -f "$c" >/dev/null 2>&1 || true
-            printf '%s\n' "$loki" > "${store}/alloy-loki"
-        fi
-        mkdir -p "${store}/alloy"
-        if [[ -z "$("$engine" ps -q --filter "name=^${c}\$" 2>/dev/null)" ]]; then
-            "$engine" rm -f "$c" >/dev/null 2>&1 || true
-            # It writes its read positions as you: keep-id under rootless podman, else your uid.
-            u=(--user "$(id -u):$(id -g)"); [[ "$engine" != *podman ]] || u=(--userns keep-id)
-            sdir="$(cd "${store}/alloy" && pwd)"
-            # Qualified: podman resolves no short name without a terminal.
-            img="$(sed -n 's/^ *image: *\(grafana\/alloy:[^ ]*\).*/\1/p' "${repo}/hosting/loki/docker-compose.exist.yml" | head -n 1)"
-            "$engine" run -d --restart always --name "$c" "${u[@]}" --security-opt label=disable \
-                --add-host host.docker.internal:host-gateway --memory 256m \
-                -v "${repo}:${repo}:ro" -v "${sdir}:${sdir}" \
-                -e EXIST_REPO="$repo" -e EXIST_HOST="$host" -e EXIST_LOKI="${loki%/}/loki/api/v1/push" \
-                -e EXIST_LOKI_TOKEN="$(cd "$store" && pwd)/loki-token" \
-                "docker.io/${img}" \
-                run "${repo}/.decree/lib/reporting/decree.alloy" --storage.path="$sdir" \
-                --server.http.listen-addr=127.0.0.1:12346 --disable-reporting >/dev/null
-        fi
-        runs="runs shipped live by alloy (${engine##*/} logs ${c})"
+    if [[ -n "${EXIST_HOST_ADDRESS:-}" ]]; then
+        runs="runs shipped live by automation-host-alloy"
     elif command -v alloy >/dev/null 2>&1; then
         if [[ "$(cat "${store}/alloy-loki" 2>/dev/null || true)" != "$loki" ]]; then
             tmux kill-session -t "=reporting-alloy" 2>/dev/null || true
             # alloy takes the session's hangup as "reload" and lives on, holding its port.
-            pkill -f "alloy run .decree/lib/reporting/decree.alloy" 2>/dev/null || true
+            pkill -f "alloy run services/automation/automation-host-alloy-config.alloy" 2>/dev/null || true
             printf '%s\n' "$loki" > "${store}/alloy-loki"
         fi
         mkdir -p "${store}/alloy"
-        tmx -d reporting-alloy "EXIST_REPO='${repo}' EXIST_HOST='${host}' EXIST_LOKI='${loki%/}/loki/api/v1/push' EXIST_LOKI_TOKEN='$(cd "$store" && pwd)/loki-token' exec alloy run '.decree/lib/reporting/decree.alloy' --storage.path='$(cd "${store}/alloy" && pwd)' --server.http.listen-addr=127.0.0.1:12346 --disable-reporting"
+        # The secret is read in the session's shell, never on a command line.
+        tmx -d reporting-alloy "EXIST_REPO='${repo}' EXIST_HOST='${host}' EXIST_CONTROLLER='${ctl}' EXIST_DOMAIN='$(env_get EXIST_DOMAIN)' EXIST_LOKI_TOKEN=\"\$(cat '$(cd "$store" && pwd)/loki-token')\" exec alloy run 'services/automation/automation-host-alloy-config.alloy' --storage.path='$(cd "${store}/alloy" && pwd)' --server.http.listen-addr=127.0.0.1:12346 --disable-reporting"
         runs="runs shipped live by alloy (tmux attach -t reporting-alloy)"
     else
         runs="no runs shipped: alloy is not on PATH"
@@ -318,96 +296,6 @@ x-exist-lib:
         fi
         sleep 15
     done
-  reporting/decree.alloy: |
-    // Every decree run on this host, live, into the Loki its controller names.
-    // report starts it (tmux session reporting-alloy) with EXIST_REPO, EXIST_HOST
-    // and EXIST_LOKI set. decree 0.6 writes each run's record as
-    // runs/<id>/events.jsonl and each script's output as
-    // runs/<id>/<NNNN>-<state>-<script>.log; the event log is the telemetry.
-    // The projects are existential's own, the ones report lists machines for.
-    //
-    // These labels are a contract: grafana's decree dashboards and the decree
-    // alerts query them. Low cardinality only: run_id is metadata, never a label.
-
-    loki.source.file "decree_events" {
-    	targets = [
-    		{ __path__ = sys.env("EXIST_REPO") + "/workspace/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "automation" },
-    		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "host" },
-    	]
-    	forward_to = [loki.process.decree_events.receiver]
-    	file_match {
-    		enabled = true
-    		// A run's files change only while it runs. Each tailed file polls 4 times a
-    		// second, and a month of finished runs is ~30k files: a core, for nothing.
-    		// A run that resumes after a day is read again from its start.
-    		ignore_older_than = "24h"
-    	}
-    }
-
-    loki.process "decree_events" {
-    	forward_to = [loki.write.default.receiver]
-    	stage.json {
-    		expressions = { ts = "", type = "", machine = "", run_id = "" }
-    	}
-    	// decree's own timestamp, not the time alloy read the line.
-    	stage.timestamp {
-    		source = "ts"
-    		format = "RFC3339"
-    	}
-    	stage.labels {
-    		values = { type = "", machine = "" }
-    	}
-    	stage.structured_metadata {
-    		values = { run_id = "" }
-    	}
-    	// filename names the run: a label per run is what run_id avoids.
-    	stage.label_drop {
-    		values = ["filename"]
-    	}
-    }
-
-    // Each script's stdout+stderr, as <NNNN>-<state>-<script>.log, or
-    // <NNNN>-<state>.log when the script is the state's own. Neither name can
-    // contain "-", so the path regex is unambiguous.
-    loki.source.file "decree_script_output" {
-    	targets = [
-    		{ __path__ = sys.env("EXIST_REPO") + "/workspace/.decree/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "automation" },
-    		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "host" },
-    	]
-    	forward_to = [loki.process.decree_script_output.receiver]
-    	file_match {
-    		enabled = true
-    		// A run's files change only while it runs. Each tailed file polls 4 times a
-    		// second, and a month of finished runs is ~30k files: a core, for nothing.
-    		// A run that resumes after a day is read again from its start.
-    		ignore_older_than = "24h"
-    	}
-    }
-
-    loki.process "decree_script_output" {
-    	forward_to = [loki.write.default.receiver]
-    	stage.regex {
-    		source     = "filename"
-    		expression = "/(?P<run_id>[^/]+)/(?P<n>\\d{4,})-(?P<state>[^-/.]+)(?:-(?P<script>[^/]+))?\\.log$"
-    	}
-    	stage.labels {
-    		values = { script = "" }
-    	}
-    	stage.structured_metadata {
-    		values = { run_id = "", state = "" }
-    	}
-    	stage.label_drop {
-    		values = ["filename"]
-    	}
-    }
-
-    loki.write "default" {
-    	endpoint {
-    		url = sys.env("EXIST_LOKI")
-    		// The fleet secret, for the controller's gateway on your own network.
-    		bearer_token_file = sys.env("EXIST_LOKI_TOKEN")
-    	}
-    }
 cron:
   report_host.md: |
     ---

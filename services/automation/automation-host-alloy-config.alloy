@@ -1,0 +1,90 @@
+// Every decree run on this host, live, into its controller's Loki, through the controller's
+// gateway at https://model-gateway.<EXIST_CONTROLLER, or this host's EXIST_DOMAIN on the
+// controller> with the fleet secret (EXIST_LOKI_TOKEN). automation-host-alloy runs it; on a
+// host with no engine, report_host does, in the tmux session reporting-alloy.
+// EXIST_REPO is the checkout, EXIST_HOST the host. decree 0.6 writes each run's record as
+// runs/<id>/events.jsonl and each script's output as
+// runs/<id>/<NNNN>-<state>-<script>.log; the event log is the telemetry.
+// The projects are existential's own, the ones report lists machines for.
+//
+// These labels are a contract: grafana's decree dashboards and the decree
+// alerts query them. Low cardinality only: run_id is metadata, never a label.
+
+loki.source.file "decree_events" {
+	targets = [
+		{ __path__ = sys.env("EXIST_REPO") + "/workspace/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "automation" },
+		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "host" },
+	]
+	forward_to = [loki.process.decree_events.receiver]
+	file_match {
+		enabled = true
+		// A run's files change only while it runs. Each tailed file polls 4 times a
+		// second, and a month of finished runs is ~30k files: a core, for nothing.
+		// A run that resumes after a day is read again from its start.
+		ignore_older_than = "24h"
+	}
+}
+
+loki.process "decree_events" {
+	forward_to = [loki.write.default.receiver]
+	stage.json {
+		expressions = { ts = "", type = "", machine = "", run_id = "" }
+	}
+	// decree's own timestamp, not the time alloy read the line.
+	stage.timestamp {
+		source = "ts"
+		format = "RFC3339"
+	}
+	stage.labels {
+		values = { type = "", machine = "" }
+	}
+	stage.structured_metadata {
+		values = { run_id = "" }
+	}
+	// filename names the run: a label per run is what run_id avoids.
+	stage.label_drop {
+		values = ["filename"]
+	}
+}
+
+// Each script's stdout+stderr, as <NNNN>-<state>-<script>.log, or
+// <NNNN>-<state>.log when the script is the state's own. Neither name can
+// contain "-", so the path regex is unambiguous.
+loki.source.file "decree_script_output" {
+	targets = [
+		{ __path__ = sys.env("EXIST_REPO") + "/workspace/.decree/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "automation" },
+		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "host" },
+	]
+	forward_to = [loki.process.decree_script_output.receiver]
+	file_match {
+		enabled = true
+		// A run's files change only while it runs. Each tailed file polls 4 times a
+		// second, and a month of finished runs is ~30k files: a core, for nothing.
+		// A run that resumes after a day is read again from its start.
+		ignore_older_than = "24h"
+	}
+}
+
+loki.process "decree_script_output" {
+	forward_to = [loki.write.default.receiver]
+	stage.regex {
+		source     = "filename"
+		expression = "/(?P<run_id>[^/]+)/(?P<n>\\d{4,})-(?P<state>[^-/.]+)(?:-(?P<script>[^/]+))?\\.log$"
+	}
+	stage.labels {
+		values = { script = "" }
+	}
+	stage.structured_metadata {
+		values = { run_id = "", state = "" }
+	}
+	stage.label_drop {
+		values = ["filename"]
+	}
+}
+
+loki.write "default" {
+	endpoint {
+		url          = "https://model-gateway." + coalesce(sys.env("EXIST_CONTROLLER"), sys.env("EXIST_DOMAIN")) + "/loki/api/v1/push"
+		bearer_token = sys.env("EXIST_LOKI_TOKEN")
+	}
+}

@@ -27,7 +27,9 @@ Both containers are in the repo's `automation/` folder:
 - **`automation`**: routing, AI work, every one-time setup (order file), and the
   [automation API](./api.md), which starts a machine from an HTTP POST.
 - **[`automation-host`](../hosting/host-daemon.md)** (off by default): the host's plugins, backups, triage,
-  updates, reports and GPU leases: bulk volume access and the host's container engine.
+  updates, reports and GPU leases: bulk volume access and the host's container engine. With it
+  comes `automation-host-alloy`, which ships every run on the host to the controller's
+  [Loki](../hosting/loki.md).
 
 Each is its own decree project with its own runs. Automation is on wherever the stack runs:
 `EXIST_IS_SERVICES_AUTOMATION=false` in `.env.shared` turns it off, which leaves the stack without its

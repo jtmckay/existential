@@ -268,12 +268,12 @@ reporting, sends one ntfy notification on the `host` topic: Grafana's `container
 A host in the last day's reports with none in the last 15 minutes sends one too, `host stopped reporting`:
 it is down, off the network, or its host daemon stopped.
 
-Each report also makes sure alloy is shipping this host's decree runs to that Loki, in a
-container, `report-host-alloy` (on a host without an engine, the tmux session `reporting-alloy`):
-every step of every run in `automation` and the host's project (the checkout's `.decree`), as `{job="decree"}`, and each script's
+Alloy ships this host's decree runs to that Loki, live: the service `automation-host-alloy`, on
+with `automation-host` (on a host without an engine, the reporting plugin keeps it in the tmux
+session `reporting-alloy`): every step of every run in `automation` and the host's project (the checkout's `.decree`), as `{job="decree"}`, and each script's
 output, as `{job="decree_script"}`, labelled with `host` and `project` ([Loki](./loki.md)). It
 keeps its place in each run's files, so a run that ends while it is down, or while the Loki is
-away, is sent once it is back, within the 7 days Loki accepts. A new Loki address restarts it.
+away, is sent once it is back, within the 7 days Loki accepts.
 
 When the controller can't be reached, the report fails and the next one tries again; alloy
 sends the runs it missed once it is back. With no controller named, nothing is sent and nothing

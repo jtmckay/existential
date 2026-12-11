@@ -78,7 +78,7 @@ A message something else publishes to ntfy (your own `curl`) is not here.
 
 ```
 each host: <project>/runs/<id>/events.jsonl, <NNNN>-<state>[-<script>].log
-  └─ alloy (reporting-alloy, started by the reporting plugin)
+  └─ alloy (automation-host-alloy; reporting-alloy on a host without an engine)
        └─ Loki {job="decree"}, {job="decree_script"}, labelled host and project
 
 each host: the reporting plugin, every 5 minutes

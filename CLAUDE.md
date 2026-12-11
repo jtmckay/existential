@@ -35,9 +35,13 @@ management, productivity apps. All services are Docker containers on a bridge ne
 No registry, no plugin system. `EXIST_IS_<CATEGORY>_<SLUG>` is derived from the folder path, so
 *adding a service is adding a folder*. If a change makes that sentence less true, it is probably
 the wrong change. User-facing version: `site/docs/how-it-works.md`. `services/automation` is
-decree, the glue (Core everywhere, not in `service`'s picker): four containers, two of them
+decree, the glue (Core everywhere, not in `service`'s picker): five containers, two of them
 (`automation-host`, `automation-host-api`) under a flag of their own,
-`EXIST_IS_SERVICES_AUTOMATION_<CONTAINER>`, which a container named for it follows.
+`EXIST_IS_SERVICES_AUTOMATION_<CONTAINER>`, which a container named for it follows
+(`automation-host-alloy` follows `automation-host`'s). **A long-running container is a
+compose service**, not a plugin's `docker run` (open exceptions: `lease_gpu`'s GPU containers
+and gate; `pull_existential`'s 15-second `automation-host-update`; `report_host`'s `nvidia-smi`
+probe).
 
 **Every decree machine the repo ships is in one place, the catalog,
 `workspace.example/.decree/plugins/`.** A plugin is a file: `<name>.md` there is one **decree

@@ -236,6 +236,7 @@ declare -a CHECKS=(
     # github, not hub*: every alloy tag is v-prefixed (hub_clean matches none)
     # and hub sorts the -distroless flavour above the plain tag.
     "loki-alloy	hosting/loki/docker-compose.exist.yml	grafana/alloy	github	grafana/alloy	v"
+    "automation-host-alloy	services/automation/docker-compose.exist.yml	grafana/alloy	github	grafana/alloy	v"
     "mcp-playwright	ai/mcp/docker-compose.exist.yml	mcr.microsoft.com/playwright/mcp	github	microsoft/playwright-mcp	v"
     "mealie	services/mealie/docker-compose.exist.yml	ghcr.io/mealie-recipes/mealie	github	mealie-recipes/mealie	v"
     "nextcloud	nas/nextcloud/docker-compose.exist.yml	nextcloud	hub_clean	library/nextcloud	bare"

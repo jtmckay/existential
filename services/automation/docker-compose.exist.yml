@@ -226,10 +226,45 @@ services:
       timeout: 3s
       retries: 3
 
+  # On with automation-host. Every decree run here, the workspace's and the repo's own, live
+  # into the controller's Loki through its gateway, with the fleet secret (the controller's
+  # own too: its Loki is on loopback). Read positions in its volume, so a run that ends while
+  # it is down is sent once it is back.
+  automation-host-alloy:
+    container_name: automation-host-alloy
+    image: grafana/alloy:v1.22.0
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    x-exist-engine:
+      rootless-podman:
+        userns_mode: keep-id
+    restart: unless-stopped
+    command: [run, /etc/alloy/config.alloy, --storage.path=/var/lib/alloy, --server.http.listen-addr=127.0.0.1:12346, --disable-reporting]
+    # It reads the whole checkout, which is not relabelled (as automation-host).
+    security_opt:
+      - label=disable
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    networks:
+      - exist
+    environment:
+      - EXIST_REPO=/repo
+      - EXIST_HOST=${EXIST_HOST_NAME:-existential}
+      - EXIST_CONTROLLER=${EXIST_CONTROLLER:-}
+      - EXIST_DOMAIN=${EXIST_DOMAIN:-}
+      - EXIST_LOKI_TOKEN=${EXIST_FLEET_SECRET:-}
+    volumes:
+      - ./automation-host-alloy-config.alloy:/etc/alloy/config.alloy:ro
+      - ../../:/repo:ro
+      - automation_host_alloy_data:/var/lib/alloy
+
 x-exist-volumes:
   decree_data: {}
   # automation-host's HOME and run state, apart from automation's decree_data.
   decree_host_data: {}
+  # automation-host-alloy's read positions in each run's files.
+  automation_host_alloy_data: {}
   # The user's workspace, shared with nextcloud, code-server and qmd. Declared identically everywhere.
   workspace: {}
   # code-server's, for its Claude Code login.

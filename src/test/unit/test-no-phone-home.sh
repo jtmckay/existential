@@ -22,6 +22,7 @@ _has() {
 _has "grafana usage stats off"       hosting/grafana/docker-compose.exist.yml  "GF_ANALYTICS_REPORTING_ENABLED=false"
 _has "loki usage reporting off"      hosting/loki/loki-config.yaml             "analytics: reporting_enabled: false"
 _has "alloy usage reporting off"     hosting/loki/docker-compose.exist.yml     "- --disable-reporting"
+_has "automation-host-alloy's too"    services/automation/docker-compose.exist.yml "--disable-reporting"
 _has "code-server telemetry off"     services/code-server/entrypoint.sh        "--disable-telemetry"
 _has "claude telemetry off"          services/code-server/docker-compose.exist.yml "DISABLE_TELEMETRY=1"
 _has "claude error reporting off"    services/code-server/docker-compose.exist.yml "DISABLE_ERROR_REPORTING=1"

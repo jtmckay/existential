@@ -132,12 +132,13 @@ assert_eq "...and who waits, since when" "gateway llm waiting 2026-12-07T01:10:0
     "$(lines lease | grep R2 | jq -r '"\(.holder) \(.wants) \(.state) \(.since)"')"
 assert_eq "it starts alloy, once" "1" "$(started)"
 assert_has "...in its own tmux session" "$(cat "${TMP}/tmux")" "-s reporting-alloy"
-assert_has "...shipping to the same Loki" "$(cat "${TMP}/tmux")" "EXIST_LOKI='https://model-gateway.ctl.example/loki/api/v1/push'"
+assert_has "...shipping to the same Loki" "$(cat "${TMP}/tmux")" "EXIST_CONTROLLER='ctl.example'"
 assert_has "...this install's runs" "$(cat "${TMP}/tmux")" "EXIST_REPO='$(cd "$I" && pwd)'"
-assert_has "...with the config the plugin ships" "$(cat "${TMP}/tmux")" "'.decree/lib/reporting/decree.alloy'"
+assert_has "...with automation-host-alloy's config" "$(cat "${TMP}/tmux")" "'services/automation/automation-host-alloy-config.alloy'"
+assert_eq "...and the secret on no command line" "" "$(grep -o s3cret "${TMP}/tmux")"
 assert_has "it says so" "$out" "runs shipped live by alloy"
 if command -v alloy >/dev/null 2>&1 && [[ "$(command -v alloy)" != "${TMP}/bin/alloy" ]]; then
-    assert_eq "the config is one alloy reads" "0" "$(alloy fmt "${I}/.decree/lib/reporting/decree.alloy" >/dev/null 2>&1; echo $?)"
+    assert_eq "the config is one alloy reads" "0" "$(alloy fmt "${REPO_DIR}/services/automation/automation-host-alloy-config.alloy" >/dev/null 2>&1; echo $?)"
 fi
 
 echo ""; echo "=== again ==="
@@ -210,7 +211,7 @@ printf 'EXIST_CONTROLLER=\nEXIST_DOMAIN=me.example\nEXIST_IS_HOSTING_LOKI=true\n
 report >/dev/null
 assert_eq "a controller pushes to its own Loki, through its own gateway" "https://model-gateway.me.example/loki/api/v1/push" "$(cat "${TMP}/pushed-to" 2>/dev/null)"
 assert_eq "...and a new Loki restarts alloy" "kill" "$(tail -2 "${TMP}/tmux" | head -1)"
-assert_has "...on that Loki" "$(tail -1 "${TMP}/tmux")" "EXIST_LOKI='https://model-gateway.me.example/loki/api/v1/push'"
+assert_has "...on that Loki" "$(tail -1 "${TMP}/tmux")" "EXIST_DOMAIN='me.example'"
 assert_eq "no ntfy here: no notify-relay" "0" "$(grep -c 's notify-relay' "${TMP}/tmux")"
 printf 'EXIST_CONTROLLER=\nEXIST_DOMAIN=me.example\nEXIST_IS_HOSTING_LOKI=true\nEXIST_IS_SERVICES_NTFY=true\n' > "${I}/.env.shared"
 report >/dev/null
