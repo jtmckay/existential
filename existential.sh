@@ -113,6 +113,14 @@ _migrate_plugins() {
         fi
         REPO_DIR="$r" bash "${r}/src/plugins.sh" seed host
     fi
+    # Rendered compose files mounted the plugins from their old folder (the model
+    # gateway's fleet lib, Caddy's plugin pages): rendered once, they would mount nothing.
+    local f
+    for f in "${r}"/*/*/docker-compose.yml; do
+        [[ -f "$f" ]] && grep -q '\.\./\.\./automation/plugins:' "$f" || continue
+        _sed_i 's#\.\./\.\./automation/plugins:#../../workspace.example/.decree/plugins:#' "$f"
+        echo "  ✓ ${f#"${r}/"} mounts the plugin catalog"
+    done
     # The daemon is restarted by the new unit once no ./existential.sh runs: this one
     # may be pull_existential's, a run of that very daemon.
     local u="${HOME}/.config/systemd/user/existential-host.service" l="${HOME}/Library/LaunchAgents/company.existential.host.plist"
