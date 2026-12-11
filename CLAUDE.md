@@ -76,9 +76,9 @@ which a person reads and moves into `.decree/plugins/`; no machine installs. No 
 machine's `state/` (decree 0.6's rule: code is `scripts/`, from the plugin file); data a person
 edits lives in the store (`.decree/store/<plugin>/`, a plugin's `state:`, which each machine's
 `state/` links to). User-facing: `site/docs/plugins/offer-and-accept.md`. The workspace's own
-config (`handlers.yml`, `decree-go.yml`) is seeded once from `workspace.example/`; a config file
-of the repo's that is yours (`decree.env`) ships as `<name>.example.<ext>` and is copied once
-(`.exist.` is for what renders in place). → `.claude/reference/decree.md`
+config (`handlers.yml`, `decree-go.yml`, `.env`) is seeded once from `workspace.example/` or is
+the workspace's own; a config file of the repo's that is yours ships as `<name>.example.<ext>`
+and is copied once (`.exist.` is for what renders in place). → `.claude/reference/decree.md`
 
 ---
 
@@ -367,8 +367,8 @@ anything else that needs that bulk access and makes no AI call (`triage`, `notes
 `workspace_sync`).
 **`/repo` is mounted there and nowhere else**: `automation` puts what it reads in front of a
 model, so what that container can read is what a prompt injection can read.
-`automation` mounts none of the repo but `services/automation/decree.env` and `/secrets`: not the
-catalog, not the repo's `.decree`. Nothing secret goes under `workspace/`: `.env` and `/secrets` stay in `services/automation/`. A service gets **no** `*-decree` sidecar; a new
+`automation` mounts none of the repo but `/secrets`: not the catalog, not the repo's `.decree`.
+Nothing secret goes under `workspace/`: secrets stay in `services/automation/` (`.env`, `secrets/`). A service gets **no** `*-decree` sidecar; a new
 backup is a line in a backup plugin's cron files.
 
 **Automations never change your notes.** In `automation`, `workspace/notes/` is mounted

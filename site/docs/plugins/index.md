@@ -144,11 +144,12 @@ plugin, and yours can ask theirs. Nothing is installed anywhere without a person
   list in `PLUGIN_SHARE_ALLOW`, otherwise once you say yes on your phone. Asked for no machine
   (`POST /plugins/share/<client>`), it sends the list of your machines, each marked free or asks.
   A machine is sent as the plugin file it was installed from.
-  Only clients with a `PLUGIN_SHARE_CALLBACK_<CLIENT>` in `services/automation/decree.env` (and its `_TOKEN`)
+  Only clients with a `PLUGIN_SHARE_CALLBACK_<CLIENT>` in `services/automation/secrets/plugin-share.env` (and its `_TOKEN`)
   can be sent anything.
 - `plugin_request`: you ask another stack for its list, or for one machine. Set
   `PLUGIN_SHARE_NAME` (this stack's name, as the other stack knows it) and `PLUGIN_PEER_<FROM>`
-  (its automation API's address) with `PLUGIN_PEER_<FROM>_TOKEN` in `services/automation/decree.env`, then `POST
+  (its automation API's address) with `PLUGIN_PEER_<FROM>_TOKEN` in `services/automation/secrets/plugin-share.env` (out of the
+  workspace, so no automation can send a token elsewhere), then `POST
   /request/plugins/<from>[/<machine>]`.
 - `plugin_offer`: what comes back, at `/plugins/offer/<from>`. A list goes to your phone, with
   the line that asks for one; a plugin waits in `ai/proposed/` until you

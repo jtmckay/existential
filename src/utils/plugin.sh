@@ -30,6 +30,7 @@ CATALOG="${REPO_DIR:?}/workspace.example/.decree/plugins"
 REST=".decree/decree-go.yml"
 # What a new workspace project is given, beside its kernel: what every install does
 # without being asked.
+# shellcheck disable=SC2034  # read by src/plugins.sh, which sources this file
 PLUGIN_DEFAULTS="note_watch reconcile service_health pi file_advise you_were_here"
 
 # What a project has whatever is on: notify (every machine tells you things; a host

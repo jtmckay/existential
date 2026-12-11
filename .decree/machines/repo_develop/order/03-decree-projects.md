@@ -17,7 +17,7 @@ plugin) and one switch per project.
   - `automation` runs `workspace/.decree`: everything that reasons, routes or reaches a
     service API, and every order file, and serves the automation API (decree-go, beside the
     daemon in the same container, at `automation.<domain>`). It mounts none of the repo but
-    `services/automation/decree.env` and `/secrets`, and `workspace/notes/` read-only.
+    `/secrets`, and `workspace/notes/` read-only.
   - The repo's own `.decree` is run by `automation-backup` (off by default, not Core,
     `EXIST_IS_SERVICES_AUTOMATION_BACKUP`), which runs only its plugins tagged `backup`, mounts
     `volumes/` wholesale and the repo read-only (the project's code read-only too), takes the

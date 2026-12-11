@@ -242,8 +242,8 @@ on when any of them is. Each daemon is its own decree project:
   once (`src/plugins.sh seed`), and never touches an installed plugin; everything else is
   `./existential.sh plugin on|off|update` (`.claude/reference/decree.md`). `lib/` is each
   installed plugin's `x-exist-lib`;
-  `.env` (`services/automation/decree.env`) and `/secrets` (`services/automation/secrets/`) are mounted from the repo
-  so nothing secret is ever written under `workspace/`. With `FILE_HANDLERS=1` the entrypoint
+  `/secrets` (`services/automation/secrets/`) is mounted from the repo so nothing secret is
+  ever written under `workspace/`; `.decree/.env` is the workspace's own, config only. With `FILE_HANDLERS=1` the entrypoint
   writes the decree skill a `decree init` writes to `workspace/.claude/skills/decree/`
   (the `existential` skill beside it is the `skill` plugin's `x-exist-skills`, written by `plugin on`),
   whenever the image's decree version or those notes change (stamped in `/data`). With

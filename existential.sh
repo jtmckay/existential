@@ -113,6 +113,26 @@ _migrate_plugins() {
         fi
         REPO_DIR="$r" bash "${r}/src/plugins.sh" seed host
     fi
+    # decree.env, mounted over workspace/.decree/.env, is gone: the stacks a plugin is
+    # traded with (PLUGIN_*, addresses and tokens) go to secrets/plugin-share.env, and
+    # anything else is the workspace's own .decree/.env.
+    local de="${r}/services/automation/decree.env"
+    if [[ -f "$de" ]]; then
+        mkdir -p "${r}/services/automation/secrets" "${r}/workspace/.decree"
+        if grep -q '^PLUGIN_' "$de"; then
+            grep '^PLUGIN_' "$de" >> "${r}/services/automation/secrets/plugin-share.env"
+            chmod 600 "${r}/services/automation/secrets/plugin-share.env"
+        fi
+        grep -v '^PLUGIN_' "$de" | grep -Ev '^[[:space:]]*(#|$)' >> "${r}/workspace/.decree/.env" || true
+        rm -f "$de"
+        echo "  ✓ services/automation/decree.env: PLUGIN_* in secrets/plugin-share.env, the rest in workspace/.decree/.env"
+    fi
+    local dc="${r}/services/automation/docker-compose.yml"
+    if [[ -f "$dc" ]] && grep -q '\./decree\.env:' "$dc"; then
+        _sed_i '/Config, never secrets, kept out of the synced workspace/d' "$dc"
+        _sed_i '/\.\/decree\.env:/d' "$dc"
+        echo "  ✓ services/automation/docker-compose.yml no longer mounts decree.env"
+    fi
     # Rendered compose files mounted the plugins from their old folder (the model
     # gateway's fleet lib, Caddy's plugin pages): rendered once, they would mount nothing.
     local f

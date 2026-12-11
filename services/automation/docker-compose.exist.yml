@@ -65,8 +65,7 @@ services:
       - EXIST_FLEET_SECRET=${EXIST_FLEET_SECRET:-}
       - EXIST_FLEET_LOKI=${EXIST_FLEET_LOKI:-}
     volumes:
-      # Config, never secrets, kept out of the synced workspace.
-      - ./decree.env:/workspace/.decree/.env:ro,z
+      # What no run may change or read into the workspace: tokens, keys, peers.
       - ./secrets:/secrets:z
       - decree_data:/data:z
       - ../../docker-compose.yml:/work/docker-compose.yml:ro,z

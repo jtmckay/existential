@@ -73,7 +73,7 @@ A machine's Claude runs unattended in Claude Code's `auto` mode.
 - It can use everything else the container reaches: the rest of the workspace, automation's
   service credentials, the network. Output goes to `workspace/ai/`.
 - **That includes your stored passwords.** `/secrets` (rclone, Gmail, Actual Budget, SSH keys)
-  and `services/automation/decree.env` are in the same container. A machine that hands Claude something from
+  are in the same container. A machine that hands Claude something from
   outside, an email, a newsletter, a web page, hands it whatever instructions are hidden in
   it, and in `auto` mode a prompt injection that gets past Claude's own checks could read those
   files and send them out over the network. Turn on only the machines that feed Claude outside

@@ -63,9 +63,6 @@ fi
 # before compose starts: a missing one is created root-owned by Docker, and
 # the API queuing into a root-owned inbox/ is a daemon that can never claim a message.
 mkdir -p "${PROJECT}"/{inbox,runs,store,machines,plugins,lib}
-# decree reads .decree/.env; it is bind-mounted from decree.env here so config
-# never lands in the synced workspace. A file mount needs its source to exist.
-touch "${SCRIPT_DIR}/decree.env" "${PROJECT}/.env"
 
 # The defaults, installed once into a new project, and file_advise's list of what
 # the catalog has (src/plugins.sh seed). Nothing installed is ever changed here: a

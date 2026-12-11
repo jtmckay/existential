@@ -38,7 +38,7 @@ or write is what a prompt injection can. Three things keep it from `backup` and 
 
 - **`/repo` is mounted only into `automation-backup`**, read-only, with the repo's `.decree`
   writable but its `machines/`, `plugins/` and `lib/` read-only. `automation` mounts the
-  workspace, `services/automation/decree.env` and `/secrets`, and nothing else of the repo.
+  workspace and `/secrets`, and nothing else of the repo.
 - **A project gets only what is tagged for it** (`plugin_closure`), and what a plugin
   `needs:` must carry each of its own tags (validate conventions), so turning something on
   never pulls an automation-only plugin into the repo's `.decree`.
@@ -177,9 +177,11 @@ its `plugin on` line on some docs page (validate conventions).
 - **Chaining is `decree emit --machine X --param k=v`**, and the emitting state
   lists `emits: [X]` so `decree check` and `decree graph` see the chain.
 - **A script starts `#!`**: decree installs a plugin's script executable only then.
-- **Config, not secrets, goes in `services/automation/decree.env`** (gitignored, mounted over
-  `workspace/.decree/.env` so it never syncs; `decree.env.example` is the template). Secrets come
-  from compose `environment:`, which wins over it. Shared code is library plugins'
+- **Config, not secrets, goes in `workspace/.decree/.env`**, the workspace's own (the seeded
+  `.gitignore` keeps it from syncing), which any automation can read and change. What must not
+  be is in `/secrets` (`services/automation/secrets/`): keys, tokens, and the stacks plugins
+  are traded with, addresses beside their tokens (`plugin-share.env`, sourced by
+  `plugin_share` and `plugin_request`). Secrets also come from compose `environment:`. Shared code is library plugins'
   `x-exist-lib`, at `.decree/lib/`; state a machine keeps between runs is in
   `$DECREE_STATE_DIR`, declared under the machine's `state_files:`.
 - **A wait no person answers is `attention: false`** (`decree_lease`'s line and hold), so it

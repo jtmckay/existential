@@ -55,7 +55,6 @@ done
 check "lib/ holds the lib of plugins that are on (note-to-automation: model)" "[[ -f '${P}/lib/model.sh' ]]"
 check "...and no plugin's lib that is not on" "[[ ! -e '${P}/lib/comfy' ]]"
 check "no secret lands under workspace/" "! grep -rqx 'secret' '${R}/workspace'"
-check "the .env mount point is empty" "[[ -f '${P}/.env' && ! -s '${P}/.env' ]]"
 check "the catalog is not copied: only what is on is in plugins/" "[[ ! -e '${P}/plugins/newsletter.md' && -f '${P}/plugins/note_watch.md' ]]"
 check "nothing tagged for another project is installed (x-exist-project: backup, host)" "[[ ! -e '${P}/machines/triage/machine.yml' && ! -e '${P}/machines/pull_existential/machine.yml' ]]"
 check "pi and the model are installed, for code-server's agents" "[[ -f '${P}/lib/pi.sh' && -f '${P}/lib/model.sh' ]]"

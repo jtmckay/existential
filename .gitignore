@@ -60,6 +60,7 @@
 **/dashy-conf.yml
 
 # Decree
+# Gone since December 2026 (_migrate_plugins moves it): delete with that.
 services/automation/decree.env
 services/automation/secrets/*
 # What an install kept in the old top-level automation/ (store, inbox, outbox...),

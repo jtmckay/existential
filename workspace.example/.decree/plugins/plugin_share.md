@@ -41,13 +41,16 @@ scripts:
   permit.sh: |
     #!/usr/bin/env bash
     # The client has a callback and the machine exists. No machine asks for the list,
-    # and that, or a machine listed in PLUGIN_SHARE_ALLOW (services/automation/decree.env, space or
+    # and that, or a machine listed in PLUGIN_SHARE_ALLOW (services/automation/secrets/plugin-share.env, space or
     # comma separated), needs no yes.
     set -euo pipefail
+    # The stacks this one trades with, their addresses and tokens: in /secrets, which no
+    # run can change, never in the workspace, where an automation could redirect a token.
+    [[ ! -f /secrets/plugin-share.env ]] || . /secrets/plugin-share.env
     m="${DECREE_DATA_MACHINE:-}" c="${DECREE_DATA_CLIENT:-}"
     [[ "$c" =~ ^[a-z0-9_-]{1,40}$ ]] || { echo "plugin_share: '${c}' is not a client name" >&2; exit 1; }
     var="PLUGIN_SHARE_CALLBACK_$(tr 'a-z-' 'A-Z_' <<<"$c")"
-    [[ -n "${!var:-}" ]] || { echo "plugin_share: no ${var} in services/automation/decree.env, so nothing can be sent to ${c}" >&2; exit 1; }
+    [[ -n "${!var:-}" ]] || { echo "plugin_share: no ${var} in services/automation/secrets/plugin-share.env, so nothing can be sent to ${c}" >&2; exit 1; }
     if [[ -z "$m" ]]; then echo allowed > "$DECREE_EVENT_FILE"; exit 0; fi
     [[ "$m" =~ ^[a-z][a-z0-9_]{0,40}$ && -f ".decree/machines/${m}/machine.yml" ]] || { echo "plugin_share: there is no machine '${m}'" >&2; exit 1; }
     if [[ " $(tr ',' ' ' <<<"${PLUGIN_SHARE_ALLOW:-}") " == *" ${m} "* ]]; then
@@ -62,6 +65,9 @@ scripts:
     # PLUGIN_SHARE_CALLBACK_<CLIENT>, with PLUGIN_SHARE_CALLBACK_<CLIENT>_TOKEN as its
     # bearer if set. A machine no plugin installed (one of yours) is not sent.
     set -euo pipefail
+    # The stacks this one trades with, their addresses and tokens: in /secrets, which no
+    # run can change, never in the workspace, where an automation could redirect a token.
+    [[ ! -f /secrets/plugin-share.env ]] || . /secrets/plugin-share.env
     var="PLUGIN_SHARE_CALLBACK_$(tr 'a-z-' 'A-Z_' <<<"$DECREE_DATA_CLIENT")"; tok="${var}_TOKEN"
     m="${DECREE_DATA_MACHINE:-}"
     file="${DECREE_RUN_DIR}/${m:-machines}.md"
