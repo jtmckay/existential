@@ -206,13 +206,13 @@ assert_eq "...and nothing sent" "no" "$([[ -f "${TMP}/body" ]] && echo yes || ec
 assert_has "...and it says why" "$out" "no controller named"
 
 echo ""; echo "=== controller ==="
-printf 'EXIST_CONTROLLER=\nEXIST_IS_HOSTING_LOKI=true\n' > "${I}/.env.shared"
+printf 'EXIST_CONTROLLER=\nEXIST_DOMAIN=me.example\nEXIST_IS_HOSTING_LOKI=true\n' > "${I}/.env.shared"
 report >/dev/null
-assert_eq "a controller pushes to its own Loki, on loopback" "http://127.0.0.1:43100/loki/api/v1/push" "$(cat "${TMP}/pushed-to" 2>/dev/null)"
+assert_eq "a controller pushes to its own Loki, through its own gateway" "https://model-gateway.me.example/loki/api/v1/push" "$(cat "${TMP}/pushed-to" 2>/dev/null)"
 assert_eq "...and a new Loki restarts alloy" "kill" "$(tail -2 "${TMP}/tmux" | head -1)"
-assert_has "...on that Loki" "$(tail -1 "${TMP}/tmux")" "EXIST_LOKI='http://127.0.0.1:43100/loki/api/v1/push'"
+assert_has "...on that Loki" "$(tail -1 "${TMP}/tmux")" "EXIST_LOKI='https://model-gateway.me.example/loki/api/v1/push'"
 assert_eq "no ntfy here: no notify-relay" "0" "$(grep -c 's notify-relay' "${TMP}/tmux")"
-printf 'EXIST_CONTROLLER=\nEXIST_IS_HOSTING_LOKI=true\nEXIST_IS_SERVICES_NTFY=true\n' > "${I}/.env.shared"
+printf 'EXIST_CONTROLLER=\nEXIST_DOMAIN=me.example\nEXIST_IS_HOSTING_LOKI=true\nEXIST_IS_SERVICES_NTFY=true\n' > "${I}/.env.shared"
 report >/dev/null
 assert_has "the controller with ntfy starts notify-relay" "$(cat "${TMP}/tmux")" "-s notify-relay"
 assert_has "...with the relay the plugin ships" "$(cat "${TMP}/tmux")" "'.decree/lib/reporting/relay.sh'"

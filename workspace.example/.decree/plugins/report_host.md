@@ -25,7 +25,8 @@ scripts:
     # decree project on the box is in reach. EXIST_CONTROLLER in .env.shared is the
     # controller's domain: reports go to https://model-gateway.<that>, its Caddy, which hands them
     # to its gateway, which takes the fleet secret. Blank, with Loki on, this host is the
-    # controller and reports to its own Loki on loopback. Neither is not a failure:
+    # controller and reports the same way, to its own gateway: its Loki is on loopback, which
+    # automation-host and its alloy cannot reach. Neither is not a failure:
     # nothing is sent and the run ends done.
     #
     # One push, labelled {job="exist", host, kind}: kind=disk per disk, kind=load
@@ -54,7 +55,7 @@ scripts:
     if [[ "$ctl" =~ ^[0-9.]+$ ]]; then
         echo "reporting: EXIST_CONTROLLER=${ctl} is an address; set it to the controller's domain (its EXIST_DOMAIN), so reports go over HTTPS"; exit 1
     elif [[ -n "$ctl" ]]; then loki="https://model-gateway.${ctl}"
-    elif grep -q '^EXIST_IS_HOSTING_LOKI=true' "${repo}/.env.shared" 2>/dev/null; then loki="http://${me}:43100"
+    elif grep -q '^EXIST_IS_HOSTING_LOKI=true' "${repo}/.env.shared" 2>/dev/null; then loki="https://model-gateway.$(env_get EXIST_DOMAIN)"
     else echo "reporting: no controller named (set EXIST_CONTROLLER to its domain), so nothing is sent"; exit 0; fi
     printf '%s\n' "$loki" > "${store}/loki"
 
@@ -284,14 +285,15 @@ x-exist-lib:
     # On the host, so bash 3.2 and BSD tools on a Mac: no date +%N.
     set -uo pipefail
     store="$1" repo="$2"
-    ntfy="http://${EXIST_HOST_ADDRESS:-127.0.0.1}:44680"   # where services/ntfy publishes itself on the host
+    # ntfy publishes itself on the host's loopback; from automation-host it is a container away.
+    ntfy="http://127.0.0.1:44680"; [[ -z "${EXIST_HOST_ADDRESS:-}" ]] || ntfy="http://ntfy"
     command -v jq >/dev/null 2>&1 || { echo "notify-relay: needs jq on this host"; exit 1; }
     env_get() { sed -n "s/^$1=//p" "${repo}/.env.shared" 2>/dev/null | head -1; }
     cursor="${store}/relay-cursor"
     [[ -s "$cursor" ]] || echo "$(date +%s)000000000" > "$cursor"
     while :; do
         loki="$(cat "${store}/loki" 2>/dev/null || true)"
-        if [[ -n "$loki" ]] && out="$(curl -fsSG --max-time 10 "${loki%/}/loki/api/v1/query_range" \
+        if [[ -n "$loki" ]] && out="$(curl -fsSG --max-time 10 -H @"${store}/loki-header" "${loki%/}/loki/api/v1/query_range" \
                 --data-urlencode 'query={job="exist", kind="notify"}' --data-urlencode "start=$(( $(cat "$cursor") + 1 ))" \
                 --data-urlencode direction=forward --data-urlencode limit=200)"; then
             printf '%s' "$out" | jq -c '[.data.result[] | .stream.host as $h | .values[]

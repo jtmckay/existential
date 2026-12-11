@@ -41,8 +41,9 @@ scripts:
     sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
     tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 
-    names="$(get "" | grep -oE '"name": *"[A-Za-z0-9._-]+\.sh"' | sed 's/.*"\([^"]*\)"$/\1/' | sort)" || {
-        echo "fleet_order: ${api}/fleet/orders did not answer" >&2; exit 1; }
+    list="$(get "")" || { echo "fleet_order: ${api}/fleet/orders did not answer" >&2; exit 1; }
+    # No orders is not a failure: the grep finds nothing.
+    names="$(printf '%s' "$list" | grep -oE '"name": *"[A-Za-z0-9._-]+\.sh"' | sed 's/.*"\([^"]*\)"$/\1/' | sort || true)"
     failed=0 ran=0
     for n in $names; do
         get "/${n}" > "${tmp}/${n}" || { echo "fleet_order: ${n}: could not fetch it" >&2; failed=1; continue; }
