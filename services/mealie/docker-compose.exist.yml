@@ -73,7 +73,7 @@ services:
       # SMTP_PASSWORD=
   mealie-postgres:
     container_name: mealie-postgres
-    image: postgres:17
+    image: docker.io/library/postgres:17
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     restart: unless-stopped
     # Measured against the real image on a freshly initialized volume: ~93-100MiB

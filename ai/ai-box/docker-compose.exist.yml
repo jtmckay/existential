@@ -8,7 +8,7 @@
 services:
   ai-box-gate:
     container_name: ai-box-gate
-    image: caddy:2.11.9
+    image: docker.io/library/caddy:2.11.9
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     restart: unless-stopped
     init: true

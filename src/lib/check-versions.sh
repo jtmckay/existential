@@ -289,6 +289,13 @@ for entry in "${CHECKS[@]}"; do
     # A hub_dated prefix is "repo:family" so its grep hits one image: line in a
     # multi-vendor file; the registry only ever wants the repo.
     image_repo="${image_prefix%%:*}"
+    # What the file spells: every ref there is fully qualified (docker.io/library/<name>, docker.io/<org>/<name>),
+    # while the table and the registry lookup keep the short form.
+    file_prefix="$image_prefix"
+    if [[ "${image_prefix%%/*}" != *.* ]]; then
+        file_prefix="docker.io/${image_prefix}"
+        [[ "$image_prefix" == */* ]] || file_prefix="docker.io/library/${image_prefix}"
+    fi
 
     # Current tag. Compose files carry `image: <prefix>:<tag>`; Dockerfiles
     # carry `FROM <prefix>:<tag>@sha256:<digest> [AS stage]`, where the digest
@@ -300,7 +307,7 @@ for entry in "${CHECKS[@]}"; do
 
     if [[ "$is_dockerfile" == "true" ]]; then
         current_line=$(grep -v "^[[:space:]]*#" "$REPO/$file" 2>/dev/null \
-            | grep -m1 "^FROM ${image_prefix}[:@]" || true)
+            | grep -m1 "^FROM ${file_prefix}[:@]" || true)
         if [[ -z "$current_line" ]]; then
             print_row "$name" "(not found in file)" "" "SKIP"
             continue
@@ -315,7 +322,7 @@ for entry in "${CHECKS[@]}"; do
         fi
     else
         current_line=$(grep -v "^[[:space:]]*#" "$REPO/$file" 2>/dev/null \
-            | grep -m1 "image:.*${image_prefix}" || true)
+            | grep -m1 "image:.*${file_prefix}" || true)
         if [[ -z "$current_line" ]]; then
             print_row "$name" "(not found in file)" "" "SKIP"
             continue
@@ -352,10 +359,10 @@ for entry in "${CHECKS[@]}"; do
                 # reports success on a pin shape it never matched, and every
                 # later run then reports DIGEST DRIFT forever.
                 if [[ "$is_dockerfile" == "true" ]]; then
-                    sed -i -E "s|^FROM ${image_prefix}(:[^[:space:]@]+)?(@sha256:[0-9a-f]+)?|FROM ${image_prefix}:${current_tag}@${latest_digest}|" \
+                    sed -i -E "s|^FROM ${file_prefix}(:[^[:space:]@]+)?(@sha256:[0-9a-f]+)?|FROM ${file_prefix}:${current_tag}@${latest_digest}|" \
                         "$REPO/$file"
                 else
-                    sed -i -E "s|(image:[[:space:]]*)${image_prefix}(:[^[:space:]@]+)?(@sha256:[0-9a-f]+)?|\\1${image_prefix}:${current_tag}@${latest_digest}|" \
+                    sed -i -E "s|(image:[[:space:]]*)${file_prefix}(:[^[:space:]@]+)?(@sha256:[0-9a-f]+)?|\\1${file_prefix}:${current_tag}@${latest_digest}|" \
                         "$REPO/$file"
                 fi
                 if grep -qF "@${latest_digest}" "$REPO/$file"; then
@@ -447,7 +454,7 @@ for entry in "${CHECKS[@]}"; do
                     # digest-only `FROM prefix@sha256:…` line, which the
                     # grep above happily selects. Match both shapes, then
                     # verify rather than assuming the rewrite landed.
-                    sed -i -E "s|^FROM ${image_prefix}(:[^[:space:]@]+)?(@sha256:[0-9a-f]+)?|FROM ${image_prefix}:${latest_tag}@${new_digest}|" \
+                    sed -i -E "s|^FROM ${file_prefix}(:[^[:space:]@]+)?(@sha256:[0-9a-f]+)?|FROM ${file_prefix}:${latest_tag}@${new_digest}|" \
                         "$REPO/$file"
                     if grep -qF "@${new_digest}" "$REPO/$file"; then
                         status="→ UPDATED"

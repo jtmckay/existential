@@ -120,7 +120,7 @@ services:
 
   firecrawl-redis:
     container_name: firecrawl-redis
-    image: redis:8.10.3-alpine3.23
+    image: docker.io/library/redis:8.10.3-alpine3.23
     restart: unless-stopped
     # No volume, so nothing to chown — same as nas/redis.
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
@@ -145,7 +145,7 @@ services:
 
   firecrawl-rabbitmq:
     container_name: firecrawl-rabbitmq
-    image: rabbitmq:4.4.0-management
+    image: docker.io/library/rabbitmq:4.4.0-management
     restart: unless-stopped
     # Erlang broker; ~94 MiB idle. A backed-up crawl queue is what grows it.
     deploy:
@@ -170,7 +170,7 @@ services:
   # pi connects here (streamable HTTP at /mcp), not to the REST API directly.
   firecrawl-mcp:
     container_name: firecrawl-mcp
-    image: node:24.22.1-bookworm-slim
+    image: docker.io/library/node:24.22.1-bookworm-slim
     restart: unless-stopped
     # Node MCP bridge; ~173 MiB idle.
     deploy:

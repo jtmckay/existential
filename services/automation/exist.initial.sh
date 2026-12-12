@@ -66,10 +66,10 @@ fi
 WORKSPACE_DIR="${REPO}/workspace"
 PROJECT="${WORKSPACE_DIR}/.decree"
 
-# A new workspace's first contents: workspace.example/, copied once, the first time
-# there is no workspace/.decree. From then on every file is yours: an edit or a
-# delete stays, and nothing here writes one again.
-if [[ ! -d "$PROJECT" ]]; then
+# A new workspace's first contents: workspace.example/, copied once, while the workspace has
+# neither its README.md nor its decree-go.yml (the folder itself is no sign: compose's mount
+# of workspace/.decree makes it first). From then on every file is yours: an edit stays.
+if [[ ! -e "${WORKSPACE_DIR}/README.md" && ! -e "${PROJECT}/decree-go.yml" ]]; then
     # Not the catalog: a plugin is copied in when it is turned on (src/plugins.sh).
     ( cd "${REPO}/workspace.example" && find . -type f ! -path './.decree/plugins/*' ) | while IFS= read -r _f; do
         [[ -e "${WORKSPACE_DIR}/${_f}" ]] && continue

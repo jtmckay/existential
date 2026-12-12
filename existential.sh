@@ -766,7 +766,7 @@ _core_url() {
     local f="${SCRIPT_DIR}/.env.shared" tailnet domain
     tailnet=$(grep -m1 '^EXIST_TAILNET_NAME=' "$f" 2>/dev/null | cut -d= -f2-)
     if [[ -n "$tailnet" ]] && grep -q '^EXIST_CORE_BIND=127.0.0.1' "$f" 2>/dev/null; then
-        echo "https://${tailnet}$2"; return 0
+        echo "https://${tailnet}${2:-}"; return 0
     fi
     domain=$(grep -m1 '^EXIST_DOMAIN=' "$f" 2>/dev/null | cut -d= -f2-)
     echo "http://${domain:-$(_detect_host_ip)}:$1"
@@ -1042,12 +1042,17 @@ _stage_images() {
     if ! out="$($DOCKER_CMD "${compose[@]}" pull --quiet --ignore-buildable 2>&1)" &&
         # podman-compose takes neither flag: a plain pull, whose miss on an image built here is expected.
         { [[ "$out" != *"unrecognized arguments"* ]] || ! out="$($DOCKER_CMD "${compose[@]}" pull 2>&1)"; }; then
-        printf '%s\n' "$out" | tail -5
-        echo "  ⚠ Some images could not be pulled; docker compose up -d tries again."
+        # The images built here are not in any registry, so podman's miss on them is no failure: only what else failed is shown.
+        out="$(printf '%s\n' "$out" | grep -iE 'error|denied|unauthorized|failed' | grep -vE 'localhost/|Error: executing ' || true)"
+        if [[ -n "$out" ]]; then
+            printf '%s\n' "$out" | tail -5
+            echo "  ⚠ Some images could not be pulled; docker compose up -d tries again."
+        fi
     fi
     grep -q '^    build:' "${SCRIPT_DIR}/docker-compose.yml" || return 0
     echo "Building images..."
-    $DOCKER_CMD "${compose[@]}" build --quiet \
+    # podman-compose takes no --quiet: the same build without it.
+    { $DOCKER_CMD "${compose[@]}" build --quiet 2>/dev/null || $DOCKER_CMD "${compose[@]}" build >/dev/null; } \
         || echo "  ⚠ A build failed; docker compose up -d --build shows why."
 }
 

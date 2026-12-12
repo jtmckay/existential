@@ -7,6 +7,9 @@ services:
     working_dir: /workspace
     pull_policy: never
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    x-exist-engine:
+      rootless-podman:
+        userns_mode: keep-id
     # The image ships setuid binaries and a world-writable /etc/passwd (entrypoint.sh
     # adds the runtime uid); together they would be root. This neuters every setuid binary.
     security_opt:
@@ -232,7 +235,7 @@ services:
   # it is down is sent once it is back.
   automation-host-alloy:
     container_name: automation-host-alloy
-    image: grafana/alloy:v1.22.0
+    image: docker.io/grafana/alloy:v1.22.0
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     x-exist-engine:
       rootless-podman:

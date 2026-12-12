@@ -17,6 +17,9 @@ services:
     image: existential/decree:local  # shared image, built by existential-adhoc
     pull_policy: never
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    x-exist-engine:
+      rootless-podman:
+        userns_mode: keep-id
     # The decree image is debian-based and ships setuid binaries (su, mount,
     # passwd). Its /etc/passwd is world-writable so entrypoint.sh can add an
     # entry for the runtime uid — see decree/Dockerfile. Without this, those

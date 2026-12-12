@@ -1,5 +1,5 @@
 ARG PG_MAJOR=17
-FROM postgres:${PG_MAJOR}
+FROM docker.io/library/postgres:${PG_MAJOR}
 
 RUN set -eux; \
     apt-get update; \

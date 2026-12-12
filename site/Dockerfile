@@ -6,7 +6,7 @@
 
 # Pinned to the current Node LTS patch. @docusaurus/faster ships native (glibc)
 # binaries — use the Debian-based image, not Alpine/musl.
-FROM node:24.22.1-bookworm-slim
+FROM docker.io/library/node:24.22.1-bookworm-slim
 
 WORKDIR /app
 # The node image ships a `node` user at uid 1000 (matches a typical host user),

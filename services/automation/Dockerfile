@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim
+FROM docker.io/library/debian:bookworm-slim
 # Third-party binaries installed as root. Each is pinned to a version AND
 # verified against a checksum recorded here, because a version alone only says
 # what we asked for, not what we got. Bumping any of these means bumping its

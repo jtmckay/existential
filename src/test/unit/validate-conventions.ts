@@ -420,6 +420,38 @@ function checkRestartPolicy(): string[] {
   return errors;
 }
 
+// Podman refuses a bare image name (`short-name resolution enforced`), and a fresh install must start
+// without anyone configuring a registry: every image a template or Dockerfile names carries its registry.
+function checkImageNames(): string[] {
+  const errors: string[] = [];
+  const refRe = /^\s*(?:image:\s*|FROM\s+)["']?([^\s"'$]+)/;
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === "node_modules" || e.name.startsWith(".") || e.name === "volumes" || e.name === "workspace" || e.name === "archive") continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name === "docker-compose.exist.yml" || e.name.startsWith("Dockerfile")) files.push(p);
+    }
+  };
+  for (const cat of [...CATEGORY_DIRS, "site"]) {
+    const d = path.join(REPO_ROOT, cat);
+    if (fs.existsSync(d)) walk(d);
+  }
+  for (const file of files) {
+    fs.readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+      const m = refRe.exec(line);
+      if (!m) return;
+      const ref = m[1];
+      if (/^(existential\/|scratch$)/.test(ref) || /^[A-Z]/.test(ref)) return; // built here, or a build stage
+      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?\//.test(ref)) {
+        errors.push(`${path.relative(REPO_ROOT, file)}:${i + 1}: image '${ref}' needs its registry (docker.io/library/<name>, docker.io/<org>/<name>)`);
+      }
+    });
+  }
+  return errors;
+}
+
 // One decree version: the decree image's DECREE_TAG, which CI installs and the host
 // daemon's page says to install. decree-go (the two automation APIs) bundles decree too, and is released
 // on its own: its version only has to share the minor (0.6.x), as patches stay compatible.
@@ -576,6 +608,7 @@ function main(): number {
   // No hardcoded uid/gid — containers run as the host user via ${EXIST_PUID:-1000}
   errors.push(...checkHardcodedUids());
   errors.push(...checkRestartPolicy());
+  errors.push(...checkImageNames());
   errors.push(...checkDecreeVersions());
 
 

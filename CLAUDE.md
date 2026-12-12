@@ -287,6 +287,9 @@ from the repo root against the generated `docker-compose.yml`.
 - **Container naming.** Every container is prefixed with the service slug (folder name): `loki`,
   `loki-alloy` ✓; `alloy` ✗. Same for identity-bearing support files
   (`loki-alloy-config.alloy`). `docker ps` should make ownership obvious.
+- **Images are fully qualified.** `docker.io/library/<name>` or `docker.io/<org>/<name>` (or `ghcr.io/...`), in
+  every template and `FROM`: podman refuses a bare name without a configured registry, and a fresh
+  install must start with nothing configured. Enforced by `validate conventions`.
 - **Container user.** Least privilege by default: `user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"`.
   **Never hardcode the literal `1000:1000`**, never `user: "0:0"`. Images with an s6/`PUID`-style
   init take `PUID`/`PGID` env instead of `user:`. The one sanctioned `privileged: true` is inside

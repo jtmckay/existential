@@ -252,8 +252,8 @@ on when any of them is. Each daemon is its own decree project:
   `FILE_HANDLERS=1` it keeps `services/automation/file-handlers.ts` running (plain `node`, not
   `tsx`: it never exits, and tsx holds a second node beside it), which watches `/workspace`
   and emits the machines `handlers.yml` and the installed plugins' `x-exist-handlers` name; it
-  and `attention-notify.sh` are the image's, in `/usr/local/lib/exist/`. A new workspace is `workspace.example/`, copied in by `exist.initial.sh` once, when there is no
-  `workspace/.decree`: `README.md`, `notes/my-first-note.md`, `AGENTS.md` (every agent stays in the
+  and `attention-notify.sh` are the image's, in `/usr/local/lib/exist/`. A new workspace is `workspace.example/`, copied in by `exist.initial.sh` once, while there is neither a
+  `workspace/README.md` nor a `workspace/.decree/decree-go.yml`: `README.md`, `notes/my-first-note.md`, `AGENTS.md` (every agent stays in the
   workspace; how the daemon runs), `CLAUDE.md` (`@AGENTS.md`) and `.decree/`'s `.gitignore`,
   `handlers.yml` and `decree-go.yml`. From then on each is the person's.
   `workspace/notes/` is mounted read-only over `/workspace`, so nothing it runs, Claude in

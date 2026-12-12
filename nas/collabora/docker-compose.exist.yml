@@ -2,7 +2,7 @@ services:
   # UI interface at http://localhost:9980/
   collabora:
     container_name: collabora
-    image: collabora/code:26.04.6.1.1
+    image: docker.io/collabora/code:26.04.6.1.1
     restart: unless-stopped
     # ~540MiB idle with the default 4 pre-spawned children (num_prespawn_children
     # in coolwsd.xml) before a single document is open; each open document forks

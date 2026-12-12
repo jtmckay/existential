@@ -1,8 +1,11 @@
 services:
   ntfy:
     container_name: ntfy
-    image: binwiederhier/ntfy:v2.37.2
+    image: docker.io/binwiederhier/ntfy:v2.37.2
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    x-exist-engine:
+      rootless-podman:
+        userns_mode: keep-id
     restart: unless-stopped
     # Go binary with a SQLite message cache; 14-17 MiB measured idle, publishing,
     # holding open subscriber connections, and receiving an attachment upload.

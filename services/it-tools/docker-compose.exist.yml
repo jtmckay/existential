@@ -4,7 +4,7 @@ services:
     # Pinned to upstream's most recent dated release — verified against Docker
     # Hub: it and `latest` were published together on 2024-10-22, and upstream
     # has cut no dated tag since (only a rolling `nightly` moves after that).
-    image: 'corentinth/it-tools:2024.10.22-7ca5933'
+    image: 'docker.io/corentinth/it-tools:2024.10.22-7ca5933'
     # Plain nginx:1.26.2 (verified via `docker inspect`, entrypoint
     # /docker-entrypoint.sh) serving a prebuilt static SPA — no backend, no
     # database, nothing per-request beyond disk reads. Runs and stays root: the
