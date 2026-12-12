@@ -181,16 +181,12 @@ _ensure_host_access() {
 # files): loopback while Tailscale serves them, else the LAN, so a fresh install
 # is reachable either way. Set every run, since it follows Tailscale.
 _core_bind() {
-    local f="${SCRIPT_DIR}/.env.shared" ip
+    local f="${SCRIPT_DIR}/.env.shared"
     if grep -q '^EXIST_CORE_BIND=' "$f"; then _sed_i "s|^EXIST_CORE_BIND=.*|EXIST_CORE_BIND=$1|" "$f"
     else printf 'EXIST_CORE_BIND=%s\n' "$1" >> "$f"; fi
     [[ "$1" == 0.0.0.0 ]] || return 0
-    ip="$(_detect_host_ip)"
-    echo "Core is on your network (password: EXIST_PASSWORD in .env.shared):"
-    grep -q '^EXIST_IS_SERVICES_CODE_SERVER=true' "$f" && echo "  code-server  http://${ip:-<this host>}:42080"
-    grep -q '^EXIST_IS_SERVICES_NTFY=true' "$f" && echo "  ntfy         http://${ip:-<this host>}:44680"
-    echo "  Tailscale gives both HTTPS, which code-server's previews need: https://tailscale.com/download"
-    return 0
+    echo "Core is on your network over plain HTTP. Tailscale gives it HTTPS, which code-server's"
+    echo "previews need: https://tailscale.com/download"
 }
 
 # This host's short name (EXIST_HOST_NAME), the name report_host gives it too: notify
@@ -716,26 +712,19 @@ _report_model() {
     echo "  LLM, or your controller's) and, for a hosted LLM, EXIST_MODEL_KEY. Then run this again."
 }
 
-# The first run's one question: what this computer is. The default is Core, as it ships; a
-# worker reports this host to a controller and runs nothing else (_worker_without_engine,
+# The first run's one question: Core or not. The default is Core, as it ships; no makes a
+# worker, which reports this host to a controller and runs nothing else (_worker_without_engine,
 # which asks for the controller). Making a host the controller is never part of setup: it is
 # ./existential.sh run fleet controller, by choice. Without a terminal nothing is asked: Core.
 # The answer is EXIST_HOST_ROLE: core or worker.
 _ask_role() {
     [[ -t 0 ]] || { echo core; return 0; }
     local a
-    { echo ""
-      echo "What is this computer?"
-      echo "  a) Core: your editor, notifications, automation and search (default)"
-      echo "  b) A worker: it reports this host to a controller, and runs nothing else"; } >&2
-    while :; do
-        read -r -p "a or b [a]: " a || a=""
-        case "$a" in
-            ""|a|A) echo core; return 0 ;;
-            b|B)    echo worker; return 0 ;;
-        esac
-        echo "  Type a or b." >&2
-    done
+    echo "" >&2
+    echo "Core is your editor, notifications, automation and search. No makes this host a worker:" >&2
+    echo "it reports to a controller and runs nothing else." >&2
+    read -r -p "Set up with Core? [Y/n]: " a || a=""
+    case "$a" in n|N|no|No|NO) echo worker ;; *) echo core ;; esac
 }
 
 # The answer to the first run's question: .env.shared's EXIST_HOST_ROLE, else the .env.role the
@@ -756,21 +745,32 @@ _record_role() {
     rm -f "${SCRIPT_DIR}/.env.role"
 }
 
-# The first run made the login (admin and a generated password): say it once, at
-# the end, where the next step (logging in) happens.
-_report_login() {
-    local f="${SCRIPT_DIR}/.env.shared" user pass tailnet
+# Where a Core app is: its tailnet name while Tailscale serves Core (EXIST_CORE_BIND=127.0.0.1),
+# else EXIST_DOMAIN (nip.io resolves it to this host) and the port it publishes.
+# $1: the published port, $2: what follows the tailnet name (blank or :8443).
+_core_url() {
+    local f="${SCRIPT_DIR}/.env.shared" tailnet domain
+    tailnet=$(grep -m1 '^EXIST_TAILNET_NAME=' "$f" 2>/dev/null | cut -d= -f2-)
+    if [[ -n "$tailnet" ]] && grep -q '^EXIST_CORE_BIND=127.0.0.1' "$f" 2>/dev/null; then
+        echo "https://${tailnet}$2"; return 0
+    fi
+    domain=$(grep -m1 '^EXIST_DOMAIN=' "$f" 2>/dev/null | cut -d= -f2-)
+    echo "http://${domain:-$(_detect_host_ip)}:$1"
+}
+
+# Every run ends where the next step is: code-server's address. The first run also made the
+# login (admin and a generated password), so it says that once, and ntfy's address for its app.
+_report_core() {
+    local f="${SCRIPT_DIR}/.env.shared" user pass
+    grep -q '^EXIST_IS_SERVICES_CODE_SERVER=true' "$f" 2>/dev/null &&
+        { echo ""; echo "  Open code-server:  $(_core_url 42080)"; }
+    [[ "${1:-}" == first ]] || return 0
     user=$(grep -m1 '^EXIST_USERNAME=' "$f" 2>/dev/null | cut -d= -f2-)
     pass=$(grep -m1 '^EXIST_PASSWORD=' "$f" 2>/dev/null | cut -d= -f2-)
-    echo ""
     echo "  Your login:  ${user}  ${pass}   (EXIST_USERNAME / EXIST_PASSWORD in .env.shared)"
-    grep -q '^EXIST_IS_SERVICES_NTFY=true' "$f" 2>/dev/null || return 0
-    tailnet=$(grep -m1 '^EXIST_TAILNET_NAME=' "$f" 2>/dev/null | cut -d= -f2-)
-    if [[ -n "$tailnet" ]]; then
-        echo "  ntfy's phone app: add the server https://${tailnet}:8443 and log in with the same."
-    else
-        echo "  ntfy's phone app: add the server http://$(_detect_host_ip):44680 and log in with the same."
-    fi
+    grep -q '^EXIST_IS_SERVICES_NTFY=true' "$f" 2>/dev/null &&
+        echo "  ntfy's phone app: add the server $(_core_url 44680 :8443) and log in with the same."
+    return 0
 }
 
 # ── Service init scripts (exist.initial.sh) ───────────────────────────────────
@@ -1237,10 +1237,10 @@ case "$action" in
         _record_role "$_role"
         _ask_hardware_if_needed
         _build
-        [[ "$_is_first_run" == "true" ]] && _report_login
+        _report_core "$([[ "$_is_first_run" == "true" ]] && echo first)"
         _report_model
         echo ""
-        echo "Tip: what else the stack can do, and how to turn it on: https://existential.company/docs/flows"
+        echo "More to turn on: https://existential.company/docs/flows"
         ;;
     reset)
         # Before anything is archived, while docker-compose.yml still exists.

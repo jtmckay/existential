@@ -22,7 +22,7 @@ each host. Setup never makes this happen on its own: a fleet is chosen, one comm
   the Hosts dashboard, relays the other hosts' notifications to its ntfy (`notify-relay`) and
   pushes its answer (its domain) for workers on your own network.
 - **A worker** is `./existential.sh run fleet join <controller's domain> [<secret> <report secret>]`, or the first run's
-  answer b: `report_host`, in `automation-host` where there is an engine, else in a decree
+  answer n: `report_host`, in `automation-host` where there is an engine, else in a decree
   daemon on the host, so it needs no Docker.
   Every 5 minutes it reports disks, CPU, RAM, VRAM, machines, plugins, crons, containers and
   offers, and alloy ships every decree run live.

@@ -36,18 +36,18 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
 
 With podman, use `podman run --rm --userns keep-id` in place of `docker run --rm -u "$(id -u):$(id -g)"`.
 
-The first run asks what this computer is:
+The first run asks `Set up with Core? [Y/n]`:
 
-- **Core** (Enter): [Core](./intro.md#what-core-installs) and nothing more. It asks for a
+- **Y** (Enter): [Core](./intro.md#what-core-installs) and nothing more. It asks for a
   username (Enter keeps `admin`) and a password (Enter generates one), prints both at the end,
   and keeps them in `.env.shared`.
-- **A worker**: for when you have more than one computer, set up as
+- **n** makes a worker: for when you have more than one computer, set up as
   [Controller and Workers](./hosting/controller-and-workers.md) describes. Not for your first.
 
 Every answer is kept as soon as you give it, and anything the computer is missing is offered
-for install with the command shown: Enter installs it and setup goes on. It prints where to
-open it: with Tailscale, `https://<computer>.<tailnet>.ts.net`; without,
-`http://<computer's address>:42080`.
+for install with the command shown: Enter installs it and setup goes on. Every run ends with
+where to open it: with Tailscale, `https://<computer>.<tailnet>.ts.net`; without,
+`http://<address-with-dashes>.nip.io:42080`.
 
 That is code-server, your workspace in a browser tab. Start `claude` in its terminal and `/login`
 once; that signs in the automations too.

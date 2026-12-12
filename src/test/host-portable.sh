@@ -70,7 +70,7 @@ out="$(es 'tailscale() { echo "{\"BackendState\":\"NeedsLogin\"}"; }; _tailscale
 assert_has "a logged-out Tailscale is a next step, and serves nothing" "$out" "rc=1"
 out="$(es '_core_bind 0.0.0.0')"
 assert_eq "...so Core listens on the network" "EXIST_CORE_BIND=0.0.0.0" "$(grep '^EXIST_CORE_BIND=' .env.shared)"
-assert_has "...and says where" "$out" ":42080"
+assert_has "...and the run ends with code-server at its nip.io address" "$(es _report_core)" "http://${ip//./-}.nip.io:42080"
 es '_core_bind 127.0.0.1' >/dev/null
 assert_eq "Tailscale serving it puts it back on loopback" "EXIST_CORE_BIND=127.0.0.1" "$(grep '^EXIST_CORE_BIND=' .env.shared)"
 # The host's decree project is not Core: nothing is said of it until something is on in it.

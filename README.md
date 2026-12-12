@@ -50,7 +50,7 @@ HTTP.
 git clone https://github.com/jtmckay/existential.git
 cd existential
 
-./existential.sh            # asks what this computer is and your login; prints where Core is
+./existential.sh            # asks Core or not, and your login; prints where Core is
 docker compose up -d
 ```
 

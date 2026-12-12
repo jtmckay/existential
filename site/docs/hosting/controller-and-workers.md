@@ -109,10 +109,9 @@ git clone https://github.com/jtmckay/existential && cd existential
 ### 2. Answer the questions
 
 ```
-What is this computer?
-  a) Core: your editor, notifications, automation and search (default)
-  b) A worker: it reports this host to a controller, and runs nothing else
-a or b [a]: b
+Core is your editor, notifications, automation and search. No makes this host a worker:
+it reports to a controller and runs nothing else.
+Set up with Core? [Y/n]: n
 Which host is the controller? This worker sends its reports there, over HTTPS.
 Controller: home.example.com
 ```

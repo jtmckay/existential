@@ -290,21 +290,31 @@ assert_output_contains "existential.sh --help → prints Actions" \
 assert_output_contains "existential.sh --help → mentions reset" \
     "reset" bash "$EXISTENTIAL" --help
 
-# ── Section: _report_login — the end of a first run ──────────────────────────
+# ── Section: _report_core — the end of every run ─────────────────────────────
 #
-# The first run made the login, so it says both and where they live, next to
-# ntfy's phone-app address.
+# Every run says where code-server is; the first also says the login and ntfy's
+# phone-app address. Served by Tailscale: its name. Otherwise: EXIST_DOMAIN (nip.io).
 
 FAKE_LOGIN="$(make_fake_repo login)"
-printf 'EXIST_USERNAME=admin\nEXIST_PASSWORD=s3cretPassw0rdValue\nEXIST_IS_SERVICES_NTFY=true\nEXIST_TAILNET_NAME=box.tail1.ts.net\n' \
-    > "${FAKE_LOGIN}/.env.shared"
-_login_out="$(_source_existential "$FAKE_LOGIN" "_report_login" 2>&1)"
-# Nobody chose the password, so the first run prints it, once.
-for _want in "admin" "s3cretPassw0rdValue" "EXIST_USERNAME / EXIST_PASSWORD in .env.shared" \
-             "https://box.tail1.ts.net:8443"; do
-    if grep -qF -- "$_want" <<<"$_login_out"; then _ok "_report_login names: ${_want}"
-    else _fail "_report_login names: ${_want}" "$_login_out"; fi
-done
+_core_env='EXIST_USERNAME=admin\nEXIST_PASSWORD=s3cretPassw0rdValue\nEXIST_IS_SERVICES_NTFY=true\nEXIST_IS_SERVICES_CODE_SERVER=true\nEXIST_TAILNET_NAME=box.tail1.ts.net\nEXIST_DOMAIN=10-0-0-5.nip.io\n'
+_core_check() { # <label> <out> <want>...
+    local label="$1" out="$2" w; shift 2
+    for w in "$@"; do
+        if grep -qF -- "$w" <<<"$out"; then _ok "${label} names: ${w}"
+        else _fail "${label} names: ${w}" "$out"; fi
+    done
+}
+printf "${_core_env}EXIST_CORE_BIND=127.0.0.1\n" > "${FAKE_LOGIN}/.env.shared"
+_core_check "_report_core first, Tailscale" "$(_source_existential "$FAKE_LOGIN" "_report_core first" 2>&1)" \
+    "https://box.tail1.ts.net" "admin" "s3cretPassw0rdValue" "EXIST_USERNAME / EXIST_PASSWORD in .env.shared" \
+    "https://box.tail1.ts.net:8443"
+printf "${_core_env}EXIST_CORE_BIND=0.0.0.0\n" > "${FAKE_LOGIN}/.env.shared"
+_out="$(_source_existential "$FAKE_LOGIN" "_report_core first" 2>&1)"
+_core_check "_report_core first, no Tailscale" "$_out" "http://10-0-0-5.nip.io:42080" "http://10-0-0-5.nip.io:44680"
+_out="$(_source_existential "$FAKE_LOGIN" "_report_core" 2>&1)"
+_core_check "_report_core later" "$_out" "http://10-0-0-5.nip.io:42080"
+if grep -qF s3cretPassw0rdValue <<<"$_out"; then _fail "_report_core later: no password" "$_out"
+else _ok "_report_core later: no password"; fi
 
 # ── Section: _start_on_boot — the stack comes back after a reboot ────────────
 #

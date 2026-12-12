@@ -88,7 +88,7 @@ _serve() {
     echo "rc=$rc"
 }
 
-# No binary: serves nothing, quietly (rc 1), so Core goes on the network (_core_bind says where).
+# No binary: serves nothing, quietly (rc 1), so Core goes on the network (_report_core says where).
 out="$(_serve "$WORK/nobin")"
 _has "no tailscale: serves nothing, without failing the run" "$out" "rc=1"
 

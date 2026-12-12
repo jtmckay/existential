@@ -57,11 +57,11 @@ is a chance to stall, and for this audience a stall on day one is often the end.
   **When** `./existential.sh` runs for the first time with no terminal
   **Then** it asks nothing, builds Core, and its output names the username and password and
   where they are kept
-- **Given** a first run that answers a, then Enter twice
+- **Given** a first run that answers Enter (Core), then Enter twice
   **Then** `EXIST_USERNAME=admin`, the generated password is kept, Loki, Grafana and the model
   gateway are off, `.decree/plugins/` has no `report_host`, and no
   `existential-host.service` was written
-- **Given** a first run that answers b and a controller's domain
+- **Given** a first run that answers n and a controller's domain
   **Then** every `EXIST_IS_*` is false, `EXIST_CONTROLLER` is that domain, and `report_host`
   is on
 - **Given** an install that then enables an add-on needing an email

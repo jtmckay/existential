@@ -60,8 +60,8 @@ the adhoc container, which has no docker socket.
 
 ## The first run
 
-The first run, with a terminal and an engine, asks one question (`_ask_role`): **a)** Core, the
-default, or **b)** a worker. **a)** is Core, what `.env.exist.shared` ships on
+The first run, with a terminal and an engine, asks one question (`_ask_role`): `Set up with Core? [Y/n]`, Y the
+default; n makes a worker. Y is Core, what `.env.exist.shared` ships on
 (code-server, ntfy, automation, qmd, Firecrawl); `templates.sh`'s `_ask_login` asks the login
 the moment `.env.shared` is made, before any service renders it (Enter keeps
 `EXIST_USERNAME=admin` and the generated `EXIST_PASSWORD`; a typed password is asked twice,
@@ -77,7 +77,8 @@ engine, a systemd user unit, `existential-host.service`, with linger, or a Launc
 `uninstall`). Run inside `automation-host` (`pull_existential`: `EXIST_HOST_ADDRESS` set), the
 build leaves `EXIST_CORE_BIND` as the host last set it: Tailscale is out of sight there. A
 worker's run ends with `_worker_summary`: controller, alloy, daemon, boot, last report. With no terminal nothing is asked:
-Core as it ships, `admin` and a generated password. `_report_login` prints the login once and
+Core as it ships, `admin` and a generated password. `_report_core` prints code-server's address every run (its tailnet name, else
+`EXIST_DOMAIN`, the nip.io one), the login and ntfy's address once, and
 `_report_model` says every run that there is no model until `EXIST_MODEL_URL` is set. Later,
 `run fleet controller` and `run fleet join <controller>` do either by hand. With every
 `EXIST_IS_*` false, `_build` stops at "nothing is on yet". A worker is any host whose repo `.decree` has `report_host` on
