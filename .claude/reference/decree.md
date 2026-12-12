@@ -255,13 +255,8 @@ plugin because offers decide where every host's model calls and the fleet secret
 cron every five minutes) lists the controller's `state/orders/*.sh` at `GET /fleet/orders` and runs
 each whose sha256 its `ran.txt` lacks (bash, from the checkout); both read endpoints take
 `EXIST_FLEET_REPORT_SECRET` (`secret_env`), so only `automation-host` reads them, and none writes one.
-**Writing an order** (learned the hard way, 2026-12-11): first read every host's last runs in Loki
-and which have no engine (an order there runs on the host, not in automation-host); send it to
-one host of each kind with `# hosts:` before all; hide no output; when one fails, read its output
-(`{job="decree_script", host=...}`) before editing, since an edit runs it again everywhere. An
-installed plugin changes only on `plugin update`, so a plugin fix that matters ships with the
-order that updates it. An order cannot unblock fleet_order itself: a checkout repo_lease refuses
-needs a person on the host. decree_lease's truth is `state/leases/<resource>/{holder,queue,mode}`
+**Before writing an order**, read the checklist in the orders folder's README (`fleet_order`'s `orders/README.md`).
+decree_lease's truth is `state/leases/<resource>/{holder,queue,mode}`
 (under `flock lock`); `status/*.json` is a view it rewrites on every change.
 The controller's model gateway serves the fleet lib as a plain decree plugin
 (`GET https://model-gateway.<domain>/plugins/fleet_gpu.md`, built from the repo's

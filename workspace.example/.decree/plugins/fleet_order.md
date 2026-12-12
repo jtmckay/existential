@@ -94,6 +94,21 @@ state:
     Orders run holding the checkout (repo_lease), so never during a pull, and the checkout is
     put back on main with nothing uncommitted after: an order changes it only by git pull. On a
     checkout someone is working in, orders wait.
+
+    ## Before you place one
+
+    1. Look at every host's last runs (Grafana's Decree Overview, or Loki): one already failing
+       will fail your order too, for its own reason, and one whose `notify` fails has never told
+       you. A host with no container engine runs the order on the host itself, with no docker.
+    2. Send it to two hosts first, one with an engine and one without (`# hosts:`), and to the
+       rest only once both are done.
+    3. Hide no output: no `>/dev/null` on a step that can fail. Its output is all you will see.
+    4. When it fails, read that output (Loki `{job="decree_script", host="<host>"}`) before you
+       edit it: every edit runs it again on every host.
+    5. An installed plugin changes only on `plugin update`: a fix to one reaches no host until an
+       order updates it there.
+    6. An order runs in automation-host, so it never recreates automation-host (that kills the
+       order); `pull_existential` does that safely at the next update.
 cron:
   fleet_order.md: |
     ---
