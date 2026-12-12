@@ -219,7 +219,19 @@ scripts:
     start_comfy() { run_comfy; ! ours comfy || answers "$comfy_c" "${comfy}/system_stats"; }
     free_comfy() {  # its queue empties, then its models are unloaded
         curl -fsS --max-time 5 "${auth[@]}" "${comfy}/queue" >/dev/null 2>&1 || { echo "comfy: no answer at ${comfy}"; return 0; }
-        until curl -fsS --max-time 5 "${auth[@]}" "${comfy}/queue" | jq -e '(.queue_running + .queue_pending) | length == 0' >/dev/null; do sleep 5; done
+        # A busy queue is waited for, however long; a ComfyUI that stops answering is not busy,
+        # and two minutes of that fails the swap instead of holding the card forever.
+        local q miss=0
+        while :; do
+            if q="$(curl -fsS --max-time 5 "${auth[@]}" "${comfy}/queue" 2>/dev/null)"; then
+                miss=0
+                jq -e '(.queue_running + .queue_pending) | length == 0' <<< "$q" >/dev/null && break
+            else
+                miss=$((miss + 1))
+                (( miss < 24 )) || { echo "comfy: no answer at ${comfy} for 2 minutes" >&2; return 1; }
+            fi
+            sleep 5
+        done
         curl -fsS --max-time 60 "${auth[@]}" -X POST "${comfy}/free" -H 'Content-Type: application/json' \
             -d '{"unload_models": true, "free_memory": true}' >/dev/null
         echo "comfy: models unloaded"
