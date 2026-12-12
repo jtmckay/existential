@@ -50,6 +50,7 @@ if [[ "${EXIST_IS_SERVICES_AUTOMATION_HOST_API:-false}" == true && ! -f "${REPO}
 listen: 0.0.0.0:8801 # open to the LAN, plain HTTP: the bearer secret is readable on the wire
 secret_env: EXIST_FLEET_SECRET # from .env.shared, the same on every host
 decree: decree
+limits: {rate_max: 600} # the whole fleet shares it, through the model gateway; the default 60 a minute is not enough
 daemon:
   enabled: false # automation-host works the queue
 endpoints: []
