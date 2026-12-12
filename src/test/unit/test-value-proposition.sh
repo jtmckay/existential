@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test-value-proposition.sh — the homepage, README and intro make one pitch.
 #
-# V1-V6 (order audience.md) are exact copy: V1 is the site tagline, V2-V3 the hero lede and V4-V6
+# V1-V7 (order audience.md) are exact copy: V1 is the site tagline, V2-V3 and V7 the hero lede, V4-V6
 # the one section after the hero ("Intentional attention"). Retired pitches, claims the repo does
 # not back, and any name for where "Diagram" comes from must not creep back in.
 set -euo pipefail
@@ -10,11 +10,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 [[ -d "${REPO_DIR}/site/docs" ]] || REPO_DIR="/repo"
 
-# shellcheck disable=SC2034  # V2-V6 are read by name, through ${!v}
+# shellcheck disable=SC2034  # V2-V7 are read by name, through ${!v}
 {
 V1='Your best brain day now accessible.'
 V2="Can't remember what you've forgotten? Change your environment to remember for you."
-V3="Existential is that environment. It's just a notepad, until you tell it what to do."
+V3="Existential is that environment: a portable workspace with durable workflows, and an always-on AI assistant that works offline."
+V7="Take notes the way you already do. When you notice a process worth keeping, capture it once, and from then on it runs at the right time without you starting it. The more you use it, the more it does for you."
 V4="Every system you've tried needed you to remember to use it. That's the first thing a bad day takes."
 V5="Everything else on your phone surfaces what someone else decided needs your attention. This surfaces what you decided."
 V6="What you're building is your Diagram: the plan from your best day, followed on the rest."
@@ -41,7 +42,7 @@ else
     _fail "hero shows the site tagline"
 fi
 
-for v in V2 V3; do
+for v in V2 V3 V7; do
     for f in site/src/pages/index.tsx README.md site/docs/intro.md; do
         _has "$v in $f" "$f" "${!v}"
     done

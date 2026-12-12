@@ -33,8 +33,9 @@ Who the copy is for. Check any change to the homepage, `README.md`'s opening or
   fix. What works is changing their environment: what they meant to do is already waiting
   where they'll be when it matters. Existential is that environment. The same structure is
   what makes an AI useful to them, because the AI forgets between conversations too, and a
-  structured environment lets it fill vague gaps well. Copy says "environment"; the
-  implementation's folder stays "workspace".
+  structured environment lets it fill vague gaps well. Copy says "environment" for what it does
+  for them; "portable workspace" (the repo's description) names the place they work, which is
+  also the folder's name.
 
 ## What their life looks like
 

@@ -12,7 +12,9 @@ time.
 
 **Your best brain day now accessible.**
 
-Can't remember what you've forgotten? Change your environment to remember for you. Existential is that environment. It's just a notepad, until you tell it what to do.
+Can't remember what you've forgotten? Change your environment to remember for you. Existential is that environment: a portable workspace with durable workflows, and an always-on AI assistant that works offline.
+
+Take notes the way you already do. When you notice a process worth keeping, capture it once, and from then on it runs at the right time without you starting it. The more you use it, the more it does for you.
 
 Everything else on your phone surfaces what someone else decided needs your attention. This
 surfaces what you decided. What you're building is your Diagram: the plan from your best day,

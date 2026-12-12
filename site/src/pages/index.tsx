@@ -27,8 +27,14 @@ function HomepageHeader() {
         </Heading>
         <p className="hero__subtitle">{siteConfig.tagline}</p>
         <p className={styles.heroLede}>
-          Can't remember what you've forgotten? Change your environment to remember for you. Existential is that environment. It's just a notepad, until you tell
-          it what to do.
+          Can't remember what you've forgotten? Change your environment to remember for you.
+          Existential is that environment: a portable workspace with durable workflows, and an
+          always-on AI assistant that works offline.
+        </p>
+        <p className={styles.heroLede}>
+          Take notes the way you already do. When you notice a process worth keeping, capture it
+          once, and from then on it runs at the right time without you starting it. The more you
+          use it, the more it does for you.
         </p>
         <div className={styles.buttons}>
           <Link
@@ -85,7 +91,7 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title={siteConfig.title}
-      description="Your best brain day now accessible. Can't remember what you've forgotten? Change your environment to remember for you. Existential is that environment. It's just a notepad, until you tell it what to do.">
+      description="Your best brain day now accessible. Can't remember what you've forgotten? Change your environment to remember for you. Existential is that environment: a portable workspace with durable workflows, and an always-on AI assistant that works offline.">
       <HomepageHeader />
       <main>
         <HomepageWhy />
