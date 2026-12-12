@@ -43,10 +43,11 @@ an AI of your choice that can act on everything in it.
 
 ## 🚀 Quick start
 
-Prerequisites: [Docker](https://www.docker.com/get-started/) usable without sudo and a machine to
-host it. [Tailscale](https://tailscale.com/download) logged in on that machine is optional: with
-it, Core is served over HTTPS on the machine's tailnet name; without it, on your network over
-HTTP.
+Prerequisites: [Docker](https://www.docker.com/get-started/) usable without sudo, on a computer
+you can leave on. [Tailscale](https://tailscale.com/download) logged in on that computer is
+optional: with it, Core is served over HTTPS on the computer's tailnet name; without it, on your
+network over HTTP. No git? [Getting Started](https://existential.company/docs/getting-started)
+clones it in a container.
 
 ```bash
 git clone https://github.com/jtmckay/existential.git
@@ -56,10 +57,12 @@ cd existential
 docker compose up -d
 ```
 
-Then point it at a model: in `.env.shared` set `EXIST_MODEL_URL` (any OpenAI-compatible `/v1`
-URL: a hosted LLM, or your existential controller, which leases a GPU host for each run of
-calls) and, for a hosted LLM, `EXIST_MODEL_KEY`. Run `./existential.sh && docker compose up -d`
-again. `EXIST_MODEL_CHAT` picks the model; blank is the first one the server lists.
+Core answers with a small model on the CPU, so everything works from the start. A smarter one
+is recommended: either a hosted model (in `.env.shared`, `EXIST_MODEL_URL`, any
+OpenAI-compatible `/v1` URL, with `EXIST_MODEL_KEY`; your existential controller's works too),
+or a GPU in this computer (`./existential.sh run models`). Then run
+`./existential.sh && docker compose up -d` again. `EXIST_MODEL_CHAT` picks the model; blank is
+the first one the server lists.
 
 `./existential.sh` renders each enabled service's templates and merges them into one
 `docker-compose.yml` and one `.env` at the repo root. Always run compose from the root, never
@@ -150,10 +153,14 @@ Everything else is an add-on: a service (`./existential.sh service on <slug>`) o
 | | |
 |---|---|
 | [Open WebUI](https://existential.company/docs/ai/open-web-ui) | Day-to-day chat |
+| [llama.cpp](https://existential.company/docs/ai/llama) | A model server for a GPU: every model behind one `/v1` URL |
+| [Strata](https://existential.company/docs/ai/strata) | Models too big for the card, spread across VRAM, RAM and SSD |
 | [WhisperX](https://existential.company/docs/ai/whisperx) | Speech → text, with speaker diarization |
-| [Chatterbox](https://existential.company/docs/ai/chatterbox) | Text → speech |
+| [Chatterbox](https://existential.company/docs/ai/chatterbox) · [Qwen3-TTS](https://existential.company/docs/ai/qwen3-tts) | Text → speech |
 | [ComfyUI](https://existential.company/docs/ai/comfyui) | Image and video generation |
+| [GLiNER](https://existential.company/docs/ai/gliner) | A small CPU classifier that routes decree's decisions |
 | [MCP](https://existential.company/docs/ai/mcp) | Tool servers for agents |
+| [AI box](https://existential.company/docs/hosting/ai-box) | A GPU computer that serves these to every other one, in turns |
 
 ### Voice & Home
 
@@ -175,9 +182,13 @@ Everything else is an add-on: a service (`./existential.sh service on <slug>`) o
 | | |
 |---|---|
 | [Immich](https://existential.company/docs/services/immich) | Photos and video |
+| [Actual Budget](https://existential.company/docs/services/actual-budget) | Budgeting |
 | [Mealie](https://existential.company/docs/services/mealie) | Recipes and meal planning |
+| [Dashy](https://existential.company/docs/services/dashy) | A start page for everything that's on |
 | [IT-Tools](https://existential.company/docs/services/it-tools) | Developer odds and ends |
+| [Caddy](https://existential.company/docs/hosting/caddy) | A hostname for each add-on, `https://<slug>.<domain>` |
 | [pi-hole](https://existential.company/docs/hosting/pihole) | LAN DNS and ad blocking |
+| [Grafana](https://existential.company/docs/hosting/grafana) · [Loki](https://existential.company/docs/hosting/loki) · [Prometheus](https://existential.company/docs/hosting/prometheus) · [Uptime Kuma](https://existential.company/docs/hosting/uptime-kuma) | Monitoring: logs, metrics, uptime |
 | [Portainer](https://existential.company/docs/hosting/portainer) | Container management |
 | [Docker log rotation](https://existential.company/docs/hosting/docker) | Caps container logs on the host |
 
@@ -189,8 +200,11 @@ Considered and rejected alternatives, with reasons:
 One page per problem, each with the lines that turn it on:
 
 - [Pick Up the Thread](https://existential.company/docs/flows/pick-up-the-thread) — yesterday every morning, the week and the year in review, the note you already wrote
+- [Everything in One Place](https://existential.company/docs/flows/one-place) — what you capture, wherever you capture it, lands in `workspace/` and is searchable
 - [Tell It Once](https://existential.company/docs/flows/tell-it-once) — write "next time…", and it offers to automate it
 - [Voice and Photos](https://existential.company/docs/flows/voice-and-photos) — recordings and photos become searchable text
+- [Money, Photos and the House](https://existential.company/docs/flows/home) — the rest of life, on the same hardware and in the same files
+- [It Looks After Itself](https://existential.company/docs/flows/looks-after-itself) — it says when something needs you, and otherwise stays quiet
 
 📖 **[What It Does](https://existential.company/docs/flows/)**
 

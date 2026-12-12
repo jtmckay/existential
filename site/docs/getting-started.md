@@ -2,6 +2,9 @@
 sidebar_position: 2
 ---
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
 # Getting Started
 
 One evening of setup, then it runs.
@@ -19,22 +22,41 @@ One evening of setup, then it runs.
 
 ## Install
 
+**1. Get the code.** Pick **one** tab and run only its command.
+
+<Tabs groupId="clone">
+<TabItem value="git" label="You have git" default>
+
 ```bash
 git clone https://github.com/jtmckay/existential.git
+```
+
+</TabItem>
+<TabItem value="docker" label="No git, Docker">
+
+```bash
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w docker.io/alpine/git:v2.56.1 clone https://github.com/jtmckay/existential.git
+```
+
+</TabItem>
+<TabItem value="podman" label="No git, Podman">
+
+```bash
+podman run --rm --userns keep-id -e HOME=/tmp -v "$PWD":/w -w /w docker.io/alpine/git:v2.56.1 clone https://github.com/jtmckay/existential.git
+```
+
+</TabItem>
+</Tabs>
+
+Without git, updates still work: they run in a container too.
+
+**2. Set it up and start it**, whichever tab you used:
+
+```bash
 cd existential
 ./existential.sh
 docker compose up -d
 ```
-
-No git on this computer? Clone in a container instead of `git clone` (the rest is the same;
-updates still work, since they run in a container too):
-
-```bash
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
-  alpine/git:v2.56.1 clone https://github.com/jtmckay/existential.git
-```
-
-With podman, use `podman run --rm --userns keep-id` in place of `docker run --rm -u "$(id -u):$(id -g)"`.
 
 The first run asks `Set up with Core? [Y/n]`:
 

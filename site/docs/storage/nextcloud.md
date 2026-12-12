@@ -128,11 +128,15 @@ docker exec nextcloud php /var/www/html/occ app:install calendar
 
 ## Maintenance
 
-```bash
-# Enter maintenance mode
-docker exec nextcloud php /var/www/html/occ maintenance:mode --on
+Turn maintenance mode on:
 
-# Exit maintenance mode
+```bash
+docker exec nextcloud php /var/www/html/occ maintenance:mode --on
+```
+
+Then, when you're done, turn it off:
+
+```bash
 docker exec nextcloud php /var/www/html/occ maintenance:mode --off
 ```
 

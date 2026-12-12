@@ -7,7 +7,7 @@ const Traits: string[] = [
   "Your best plans don't survive your first bad week.",
   "You want your phone to interrupt you for your reasons, not someone else's.",
   "You'd rather write a rule once than remember it forever.",
-  "You'd rather own a box in the closet than rent your own life back monthly.",
+  "You have an old computer lying around that you could leave on.",
   'You want to answer "what did I even do this year?" with something better than a guess.',
 ];
 
