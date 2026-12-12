@@ -10,12 +10,14 @@ x-exist-lib:
     #
     #   repo_lease_take     wait for the lease (REPO_LEASE_WAIT seconds, default 1800), then
     #                       hold it. Refused (returns 1, the reason on stderr, nothing held)
-    #                       when the checkout is not main, has uncommitted changes, or has
+    #                       when the checkout is not main, has a tracked file changed, or has
     #                       commits upstream lacks: someone is working here, and nothing
-    #                       of theirs is ever touched.
+    #                       of theirs is ever touched. Untracked files are not a change:
+    #                       a checkout gathers them (old data folders), and they stay.
     #   repo_lease_release  give it back, the checkout left as a lease found it: main, no
-    #                       uncommitted change, no commit upstream lacks, so the next pull
-    #                       fast-forwards. What the holder changed is dropped; a pull it made
+    #                       tracked file changed, no commit upstream lacks, so the next pull
+    #                       fast-forwards. What the holder changed in tracked files is
+    #                       dropped, and nothing untracked is ever deleted; a pull it made
     #                       stays (release never fetches: a newer main would skip that pull's
     #                       ./existential.sh). A no-op when not held. Call it on EXIT.
     #
@@ -41,7 +43,7 @@ x-exist-lib:
         echo "${DECREE_MACHINE:-${0##*/}} ${DECREE_MESSAGE_ID:-}" > "${repo_lease_dir}/who"
         local why=""
         [[ "$(git symbolic-ref -q --short HEAD || true)" == main ]] || why="it is not on main"
-        [[ -n "$why" || -z "$(git status --porcelain)" ]] || why="it has uncommitted changes: $(git status --porcelain | head -3 | tr '\n' ' ')"
+        [[ -n "$why" || -z "$(git status --porcelain -uno)" ]] || why="it has uncommitted changes: $(git status --porcelain -uno | head -3 | tr '\n' ' ')"
         [[ -n "$why" || -z "$(git rev-list '@{u}..HEAD' 2>/dev/null)" ]] || why="it has commits upstream does not"
         if [[ -n "$why" ]]; then
             rm -rf "$repo_lease_dir"
@@ -57,7 +59,6 @@ x-exist-lib:
         # A pull the holder made stays; anything else it committed goes.
         git merge-base --is-ancestor HEAD '@{u}' 2>/dev/null || git reset -q --hard "$repo_lease_head"
         git reset -q --hard HEAD
-        git clean -q -fd
         rm -rf "$repo_lease_dir"; repo_lease_head=""
     }
 ---
@@ -65,8 +66,9 @@ x-exist-lib:
 
 The checkout, held by one run at a time: `pull_existential` and `fleet_order` take it before
 they pull, run `./existential.sh` or run an order, so none of them works on top of another.
-Giving it back leaves the checkout on `main` with nothing uncommitted and no commit upstream
-lacks, ready for the next pull. A checkout someone is working in (another branch, uncommitted
-changes, a local commit) is never touched: the lease is refused, and the run says why.
+Giving it back leaves the checkout on `main` with no tracked file changed and no commit
+upstream lacks, ready for the next pull. A checkout someone is working in (another branch, a
+changed tracked file, a local commit) is never touched: the lease is refused, and the run says
+why. Untracked files are neither a reason to refuse nor ever deleted.
 
 A library, local to the host: it comes on with the plugins that need it.

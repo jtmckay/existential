@@ -2,7 +2,8 @@
 # test-repo-lease.sh — the repo_lease plugin's lib, against a scratch checkout with an upstream:
 #
 #   refused   another branch, an uncommitted change, a local commit: nothing held, nothing touched
-#   release   what the holder changed or committed goes; a pull it made stays; main, clean
+#   release   what the holder changed or committed goes; a pull it made stays; main, clean;
+#             an untracked file is never a refusal, and never deleted
 #   held      a second taker waits, and gives up after REPO_LEASE_WAIT
 #   stale     a lease whose holder is gone is taken over
 #
@@ -54,11 +55,18 @@ out="$(lease repo_lease_take 2>&1)"; rc=$?
 assert_eq "a local commit: refused" "1" "$rc"
 assert_has "...and it says why" "$out" "commits upstream does not"
 ( cd "$C" && g reset -q --hard HEAD~1 )
+mkdir -p "${C}/old_data" && echo keep > "${C}/old_data/db"
+out="$(lease bash -c '. "$1"; repo_lease_take && repo_lease_release' _ "$LIB" 2>&1)"; rc=$?
+assert_eq "an untracked folder (old data): not a reason to refuse" "0" "$rc"
+assert_eq "...and still there after" "keep" "$(cat "${C}/old_data/db" 2>/dev/null)"
+rm -rf "${C}/old_data"
 
 echo ""; echo "=== release ==="
 lease bash -c '. "$1"; repo_lease_take; echo junk > f; echo new > untracked; g() { git -c user.name=t -c user.email=t@t "$@"; }; g checkout -qb side; g commit -qam side; repo_lease_release' _ "$LIB"
 assert_eq "what the holder changed and committed goes: main" "main" "$(cd "$C" && git symbolic-ref --short HEAD)"
-assert_eq "...nothing uncommitted, nothing untracked" "" "$(cd "$C" && git status --porcelain)"
+assert_eq "...no tracked file changed" "" "$(cd "$C" && git status --porcelain -uno)"
+assert_eq "...and an untracked file is never deleted" "new" "$(cat "${C}/untracked")"
+rm -f "${C}/untracked"
 assert_eq "...at the commit it found" "1" "$(cat "${C}/f")"
 assert_eq "...and given back" "no" "$([[ -d "${C}/.decree/cache/repo.lease" ]] && echo yes || echo no)"
 lease bash -c '. "$1"; repo_lease_take; git merge -q --ff-only "@{u}"; repo_lease_release' _ "$LIB"
