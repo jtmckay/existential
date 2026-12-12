@@ -100,10 +100,10 @@ out="$(es '_SHELL_PATH=/usr/bin; _check_local_bin')"
 assert_has "a .local/bin off your PATH is named with the line that adds it" "$out" 'export PATH="$HOME/.local/bin:$PATH"'
 # plugin on, as a worker with no engine runs it: on the host, not in adhoc.
 if command -v yq >/dev/null 2>&1 && command -v decree >/dev/null 2>&1; then
-    out="$(REPO_DIR="$R" "$BASH" src/plugins.sh on report_host fleet_order 2>&1)"; rc=$?
+    out="$(REPO_DIR="$R" "$BASH" src/plugins.sh on report_host pull_existential 2>&1)"; rc=$?
     assert_eq "a worker's host plugins turn on without adhoc" "0" "$rc"
     [[ "$rc" == 0 ]] || printf '%s\n' "$out" | tail -5 | sed 's/^/        /'
-    assert_eq "...and the host daemon runs them, with its kernel's notify" "fleet_order notify report_host" "$(bash src/lib/host-daemon.sh machines | xargs)"
+    assert_eq "...and the host daemon runs them, with its kernel's notify" "notify pull_existential report_host" "$(bash src/lib/host-daemon.sh machines | xargs)"
     assert_eq "...installing the worker's report_host" "yes" "$([[ -f "${R}/.decree/machines/report_host/machine.yml" ]] && echo yes || echo no)"
     # A worker with no services never needs the image, even where an engine is,
     # and even missing a tool (_worker_setup names it).

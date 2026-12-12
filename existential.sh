@@ -523,7 +523,7 @@ _worker_setup() {
     local f="${SCRIPT_DIR}/.env.shared" ctl="" secret="" report=""
     # The answers first, kept at once, so a tool still to install never costs them.
     if [[ ! -f "$f" ]]; then
-        echo "A worker reports this host to a controller and runs the controller's fleet orders."
+        echo "A worker reports this host to a controller and keeps itself up to date."
         if [[ -t 0 ]]; then
             echo "Which host is the controller? Give its domain, EXIST_DOMAIN on the controller"
             echo "(e.g. home.example.com). Leave it blank to skip for now (EXIST_CONTROLLER in .env.shared)."
@@ -548,10 +548,10 @@ _worker_setup() {
         rm -f "${SCRIPT_DIR}/.env.role"
     fi
     _worker_needs || return 1
-    # A worker reports (report_host) and takes the controller's orders (fleet_order), both on
+    # A worker reports (report_host) and keeps itself up to date (pull_existential), both on
     # in the host project with the host's yq and decree.
     if grep -qx 'EXIST_HOST_ROLE=worker' "$f" && ! _is_worker; then
-        REPO_DIR="$SCRIPT_DIR" bash "${SCRIPT_DIR}/src/plugins.sh" on report_host fleet_order || return 1
+        REPO_DIR="$SCRIPT_DIR" bash "${SCRIPT_DIR}/src/plugins.sh" on report_host pull_existential || return 1
     fi
     if ! adhoc_find_runtime && grep -qE '^EXIST_IS_[A-Z0-9_]+=true' "$f" 2>/dev/null; then
         echo "  ✗ Services are on in .env.shared, and they need docker: https://docs.docker.com/engine/install/"
@@ -736,7 +736,7 @@ _ask_role() {
     local a
     echo "" >&2
     echo "Core is your editor, notifications, automation and search. No makes this host a worker:" >&2
-    echo "it reports to a controller and runs the controller's fleet orders, nothing else." >&2
+    echo "it reports to a controller and keeps itself up to date, nothing else." >&2
     read -r -p "Set up with Core? [Y/n]: " a || a=""
     case "$a" in n|N|no|No|NO) echo worker ;; *) echo core ;; esac
 }

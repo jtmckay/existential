@@ -86,7 +86,7 @@ cmd_controller() {
     fi
     if ! [[ -f "${REPO_DIR}/.decree/plugins/report_host.md" ]]; then
         echo "Recommended, to report this host too and relay the others' notifications (in automation-host):"
-        echo "  ./existential.sh plugin on report_host fleet_order && ./existential.sh run host-daemon install"
+        echo "  ./existential.sh plugin on report_host && ./existential.sh run host-daemon install"
     fi
     echo "Then on every other host:"
     echo "  ./existential.sh run fleet join ${domain} ${secret} ${report}"
@@ -109,7 +109,7 @@ cmd_join() {
     env_set "$ENV" EXIST_CONTROLLER "$ctl"
     [[ -z "$secret" ]] || env_set "$ENV" EXIST_FLEET_SECRET "$secret"
     [[ -z "$report" ]] || env_set "$ENV" EXIST_FLEET_REPORT_SECRET "$report"
-    exist plugin on report_host fleet_order
+    exist plugin on report_host pull_existential
     start_daemon
     exist
     # The daemon, and the lease API, which takes the secret only when it starts: (re)created.

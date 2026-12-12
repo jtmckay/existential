@@ -5,9 +5,9 @@ sidebar_position: 13
 # Controller and Workers
 
 One host keeps your notes; the others just need watching. A **worker** is a host that runs decree
-itself, with `report_host` and `fleet_order` on. Every 5 minutes it reports its free disk space, CPU, RAM and
+itself, with `report_host` and `pull_existential` on. Every 5 minutes it reports its free disk space, CPU, RAM and
 VRAM use, the decree machines and plugins it has installed and the containers it runs to one Loki, and ships every decree run there
-as it happens, and it runs the [fleet orders](#fleet-orders) you place on the controller. Grafana's **Hosts**
+as it happens, and it keeps itself up to date ([Updates](./updates.md)). Grafana's **Hosts**
 dashboard shows the hosts, and **Decree Overview** every run.
 
 - The **controller** is the one host the others report to: its Loki holds the reports, and its
@@ -49,14 +49,13 @@ command for each system).
 ### 2. Make it a worker too (recommended)
 
 ```bash
-./existential.sh plugin on report_host fleet_order
+./existential.sh plugin on report_host
 ./existential.sh run host-daemon install
 ```
 
-Most controllers want this. These two are what:
+Most controllers want this. Its own `report_host` is what:
 
 - puts the controller itself on the **Hosts** dashboard and ships its own decree runs;
-- runs the fleet orders too, so an order reaches the controller like any host;
 - relays the other hosts' notifications to its ntfy (`notify-relay`, [below](#services-a-host-has-off)).
 
 It is a separate step because it is the [host daemon](./host-daemon.md)'s, `automation-host`,
@@ -95,8 +94,7 @@ is back.
 ## Add a worker
 
 A worker is another computer of yours. It reports to the controller (its disks, CPU, RAM and
-VRAM, what it runs, every decree run) and runs the controller's [fleet orders](#fleet-orders),
-and runs no services of its own. Setup is one run of `./existential.sh` and its questions.
+VRAM, what it runs, every decree run), keeps itself up to date, and runs no services of its own. Setup is one run of `./existential.sh` and its questions.
 
 ### 1. Get the join line from the controller
 
@@ -126,7 +124,7 @@ Answer `n`, then give the three values from the join line, in order:
 
 ```
 Set up with Core? [Y/n]: n
-A worker reports this host to a controller and runs the controller's fleet orders.
+A worker reports this host to a controller and keeps itself up to date.
 Which host is the controller? Give its domain, EXIST_DOMAIN on the controller
 (e.g. home.example.com). Leave it blank to skip for now (EXIST_CONTROLLER in .env.shared).
 Controller: home.example.com
@@ -136,14 +134,13 @@ Report secret:
 ```
 
 The secrets don't show as you paste them. Without the fleet secret the controller turns away
-every report; without the report secret the host gets no fleet orders, and nothing it offers is
-listed. A computer with neither docker nor podman isn't asked the first question: it can only be
+every report; without the report secret nothing it offers is listed, and it gets no [fleet
+orders](#fleet-orders). A computer with neither docker nor podman isn't asked the first question: it can only be
 a worker. Every answer is kept as soon as you give it, so nothing is asked twice, even if setup
 stops halfway.
 
-This turns on the worker's two host plugins: `report_host`, which reports, and `fleet_order`,
-which runs the orders (with `repo_lease`, so an order and an update never change the checkout at
-once).
+This turns on the worker's two host plugins: `report_host`, which reports, and
+`pull_existential`, which pulls and applies updates every 15 minutes ([Updates](./updates.md)).
 
 ### 3. Let it install what's missing
 
@@ -178,7 +175,7 @@ The plugins run in the worker's [host daemon](./host-daemon.md). With docker or 
 one container, `automation-host`, and the run offers to turn it on:
 
 ```
-  The host's plugins (fleet_order report_host) run in automation-host, a container, and it is off.
+  The host's plugins (pull_existential report_host) run in automation-host, a container, and it is off.
   Turn it on [Y/n]:
 ```
 
@@ -225,7 +222,7 @@ step 1:
 ```
 
 It does what the questions do: names the controller, sets both secrets, turns on `report_host`
-and `fleet_order`, starts the host daemon and makes its containers again to read the secrets.
+and `pull_existential`, starts the host daemon and makes its containers again to read the secrets.
 Then it prints `fleet status`. Run it again any time; it changes only what is missing.
 
 ## The fleet command
@@ -247,14 +244,14 @@ its calls.
 
 ## Updating on its own
 
-A worker's decree daemon can also keep the install current: `./existential.sh plugin on
-pull_existential` runs `git pull`, `./existential.sh` and `docker compose up -d` every 15 minutes.
+A worker has `pull_existential` on from its setup (any other host: `./existential.sh plugin on
+pull_existential`). It runs `git pull`, `./existential.sh` and `docker compose up -d` every 15 minutes.
 On a host with neither docker nor podman, `plugin` works the same, with the host's own tools,
 and the update leaves out `docker compose`. See [Updates](./updates.md).
 
 ## Fleet orders
 
-`fleet_order`, a host plugin on every host, runs the controller's orders: bash scripts in the
+`fleet_order`, a host plugin, runs the controller's orders: bash scripts in the
 controller's `.decree/machines/fleet_order/state/orders/`, in name order. Every five minutes
 each host lists them at `GET /fleet/orders` (decree-go reads the folder, no run; workers through
 `https://model-gateway.<domain>/fleet/*`, the controller at its own `automation-host-api`), fetches
@@ -274,10 +271,9 @@ the fleet secret that `automation` has. No endpoint writes one: an order is a fi
 on the controller, so nothing in the workspace, and nothing a prompt can steer, orders the fleet.
 An order runs with all `automation-host` reaches: the checkout and the container engine.
 
-A worker gets `fleet_order` with its setup, or with `fleet join`; any other host turns it on with
-`./existential.sh plugin on fleet_order`. Before you place an order, read the checklist in the
-orders folder's `README.md`: check every host first, send it to two hosts before all, and hide none
-of its output.
+A host takes orders once `fleet_order` is on there: `./existential.sh plugin on fleet_order`.
+Before you place an order, read the checklist in the orders folder's `README.md`: check every
+host first, send it to two hosts before all, and hide none of its output.
 
 ## What each host reports
 

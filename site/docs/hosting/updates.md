@@ -4,8 +4,9 @@ sidebar_position: 14
 
 # Updates
 
-An install can follow its branch on its own. The `pull_existential` [plugin](../plugins/index.md), off until you
-turn it on, runs every 15 minutes:
+An install can follow its branch on its own. The `pull_existential` [plugin](../plugins/index.md), on from setup on a
+[worker](./controller-and-workers.md#add-a-worker) and off until you turn it on anywhere else, runs
+every 15 minutes:
 
 1. `git pull`, fast-forward only. A checkout someone is working in (not on `main`, with
    a tracked file changed or commits of its own; untracked files do not count), or an upstream that was rewritten, is left
