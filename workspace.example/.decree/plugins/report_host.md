@@ -103,7 +103,7 @@ scripts:
     }
     if command -v nvidia-smi >/dev/null 2>&1 || [[ -n "${EXIST_HOST_ROOT:-}" && -e "${EXIST_HOST_ROOT}/dev/nvidiactl" && -n "$engine" ]]; then
         vram="$(smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null \
-            | awk -F', *' '{ u += $1; t += $2 } END { if (NR) printf ",\"vram_used_mb\":%d,\"vram_total_mb\":%d", u, t }')"
+            | awk -F', *' '{ u += $1; t += $2 } END { if (NR) printf ",\"vram_used_mb\":%d,\"vram_total_mb\":%d", u, t }')" || true
     elif ls /sys/class/drm/card*/device/mem_info_vram_total >/dev/null 2>&1; then
         vram="$(for d in /sys/class/drm/card*/device; do if [[ -r "$d/mem_info_vram_total" ]]; then echo "$(cat "$d/mem_info_vram_used") $(cat "$d/mem_info_vram_total")"; fi; done \
             | awk '{ u += $1; t += $2 } END { printf ",\"vram_used_mb\":%d,\"vram_total_mb\":%d", u / 1048576, t / 1048576 }')"
