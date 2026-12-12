@@ -114,109 +114,66 @@ scripts:
   resources: |
     # A separate AI box's one card: one GPU-heavy service at a time.
     #   name  max_lease  linger  max_wait  modes         holders
-    # Modes: llm (the llama.cpp router), comfy (ComfyUI), tts (the TTS server), strata
-    # (Strata), whisperx (WhisperX) and free (none of them: the card is a person's); the swap
-    # starts tts, strata and whisperx. Up to four leases share the card in one mode;
-    # another mode waits for all of them.
+    # Modes: llm (llama.cpp's router), comfy (ComfyUI), tts (Qwen3-TTS), strata (Strata),
+    # whisperx (WhisperX) and free (none of them: the card is a person's); the swap starts tts,
+    # strata and whisperx. Up to four leases share the card in one mode; another mode waits for
+    # all of them.
     gpu     4h         5s      30m       llm,comfy,tts,strata,whisperx,free  4
   containers.sh: |
     #!/usr/bin/env bash
-    # containers.sh — every GPU service on this box, each in a container this plugin runs (no
-    # compose, whose `up -d` would start one again behind the lease; nothing else starts them).
-    # Sourced by swap/gpu.sh; `containers.sh up` creates the long-running ones (ComfyUI,
-    # llama.cpp), which restart always, so the engine brings them back at boot. ComfyUI pulls its
-    # newer code each time it starts, llama.cpp its newer image when it is created. Settings:
-    # .decree/.env, read by the daemon.
-    # Every one is an ai/<name> service of this repo, its data in volumes/: nothing outside the
-    # checkout. AI_BOX_SERVICES says which this box runs.
-    #   ComfyUI   ai/comfyui, AI_BOX_COMFYUI_ARGS. Long-running; freed by unloading its models.
-    #   llama     ai/llama (presets.ini), AI_BOX_LLAMA_ARGS. Long-running; freed by unloading.
-    #   tts       ai/qwen3-tts, AI_BOX_TTS_COMMAND (optional). Started for its lease, stopped after.
-    #   gliner    ai/gliner, on CPU: long-running, never leased.
-    #   strata, whisperx  the ai/<name> service's image. Started for its lease, stopped after.
-    # One left out of AI_BOX_SERVICES: your own, at its AI_BOX_*_URL, and only freed here.
-    # Every path here is the host's: automation-host, which runs this, has the checkout at the
-    # same path, and the engine it hands them to is the host's.
-    #
-    # None of them publishes a port: each is on the ai-box network, behind ai-box-gate, the
-    # ai/ai-box compose service (Caddy), which publishes each one's port and lets through only
-    # the fleet secret, and routes to each by the container name here. None of these servers
-    # checks a key of its own (but Strata, with the same one).
+    # containers.sh — this box's AI services, sourced by swap/gpu.sh and offers.sh. Each is an
+    # ai/<name> compose service, on here when its flag is (EXIST_IS_AI_<NAME> in .env.shared),
+    # its settings its own (ai/<name>/.env, its rendered docker-compose.yml), none repeated here.
+    #   llm       ai/llama      runs all the time; freed by unloading its models
+    #   comfy     ai/comfyui    runs all the time; freed once its queue empties, by unloading
+    #   tts       ai/qwen3-tts  started for its lease, stopped for another mode
+    #   strata    ai/strata     the same
+    #   whisperx  ai/whisperx   the same
+    # The last three are behind compose's `lease` profile on an AI box (x-exist-ai-box), so
+    # `up -d` leaves them alone and only `docker compose up -d <name>` here starts one.
+    # It runs in automation-host, in the checkout, on the exist network: each service is reached
+    # by its container name, with the fleet secret, which llama.cpp and Strata check.
     set -euo pipefail
-    # localhost is this host; from automation-host it is EXIST_HOST_ADDRESS (host.docker.internal).
-    here() { local h="${EXIST_HOST_ADDRESS:-}"; [[ -z "$h" ]] && echo "$1" || sed -E "s#//(localhost|127\.0\.0\.1)([:/]|\$)#//${h}\2#" <<<"$1"; }
-    llm="$(here "${AI_BOX_LLAMA_URL:-http://localhost:8080}")"
-    comfy="$(here "${AI_BOX_COMFYUI_URL:-http://localhost:8188}")"
-    tts_url="$(here "${AI_BOX_TTS_URL:-http://localhost:8000}")"
     engine="$(command -v podman || command -v docker || true)"
-    # The card (podman: CDI), and the gate's network, a bridge that ai/ai-box makes (a plain
-    # rootless run's pasta resets the IPv6 that localhost and the hostname resolve to first).
-    net=ai-box
-    gpu=(--gpus all --network "$net"); [[ "$engine" == *podman ]] && gpu=(--device nvidia.com/gpu=all --network "$net")
-    # The fleet secret: what the gate asks of every caller, these scripts included.
     key="$(sed -n 's/^EXIST_FLEET_SECRET=//p' .env.shared 2>/dev/null | head -n 1)"
     auth=(-H "Authorization: Bearer ${key}")
-    running() { [[ -n "$engine" ]] && [[ -n "$("$engine" ps -q --filter "name=^${1}\$" 2>/dev/null)" ]]; }
-    stop() {  # <container> [<seconds>]
-        running "$1" || return 0
-        "$engine" stop -t "${2:-60}" "$1" >/dev/null
-        "$engine" rm -f "$1" >/dev/null 2>&1 || true
-        echo "${1}: stopped"
-    }
-    run() {  # <container> <run args>...: started, unless it runs; restarted if it crashes
-        # (restart=always for a long-running one: podman's podman-restart.service then starts it at
-        # boot, while a leased one waits for its lease); exist.watch=false, since it comes and goes
-        # with its lease; --init, so a server that is PID 1 (which ignores SIGTERM) still stops.
-        local name="$1"; shift
-        [[ -n "$engine" ]] || { echo "${name}: no podman or docker here" >&2; return 1; }
-        running "$name" && return 0
-        "$engine" network inspect "$net" >/dev/null 2>&1 ||
-            { echo "${name}: no ${net} network: turn on ai/ai-box (its gate serves this box), ./existential.sh, docker compose up -d" >&2; return 1; }
-        "$engine" rm -f "$name" >/dev/null 2>&1 || true
-        "$engine" run -d --init --restart "${restart:-on-failure}" --label exist.watch=false --name "$name" "${gpu[@]}" \
-            --security-opt label=disable "$@" >/dev/null
-        echo "${name}: started"
-    }
-    answers() {  # <container> <url>: wait until it answers; its first start installs or downloads
+    llm=http://llama:8080 comfy=http://comfyui:8188
+    # A mode's compose service, and whether it is on here.
+    svc_of() { case "$1" in llm) echo llama ;; comfy) echo comfyui ;; tts) echo qwen3-tts ;; *) echo "$1" ;; esac; }
+    ours() { grep -q "^EXIST_IS_AI_$(svc_of "$1" | tr 'a-z-' 'A-Z_')=true" .env.shared 2>/dev/null; }
+    running() { [[ -n "$engine" && -n "$("$engine" ps -q --filter "name=^${1}\$" 2>/dev/null)" ]]; }
+    up() {  # <mode> <url>: started unless it runs, then held until the url answers (a first
+            # start downloads or builds, so it may take long)
+        local s; s="$(svc_of "$1")"
+        ours "$1" || { echo "$1: ${s} is off here: ./existential.sh service on ${s}" >&2; return 1; }
+        running "$s" || "$engine" compose up -d --no-deps "$s" >/dev/null
         until [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${auth[@]}" "$2" 2>/dev/null)" =~ ^[23] ]]; do
-            running "$1" || { echo "${1}: stopped while starting (${engine##*/} logs ${1})" >&2; return 1; }
+            running "$s" || { echo "${s}: stopped while starting (${engine##*/} logs ${s})" >&2; return 1; }
             sleep 5
         done
-        echo "${1}: serving"
+        echo "${s}: serving"
     }
-    # Each service is its ai/<name> folder's: the image its docker-compose.exist.yml names first
-    # (the nvidia one), built there when it has a `build:`, again when the folder's files change;
-    # its data in volumes/<the volume it declares>, so the stack's service and this one share it.
-    ai_image() {  # <service>: the image, pulled or built
-        local dir="ai/$1" img sum
-        img="$(sed -n 's/^ *image: *\([^ ]*\).*/\1/p' "${dir}/docker-compose.exist.yml" | head -n 1)"
-        if grep -q '^ *build:' "${dir}/docker-compose.exist.yml"; then
-            img="localhost/${img}"
-            sum="$(cd "$dir" && git ls-files -co --exclude-standard | grep -v '^docker-compose\|^exist\.\|^\.env' | sort | xargs cat | sha256sum | cut -c1-16)"
-            [[ "$("$engine" image inspect -f '{{index .Labels "exist.src"}}' "$img" 2>/dev/null)" == "$sum" ]] ||
-                "$engine" build -q --label exist.src="$sum" -t "$img" "$dir" >/dev/null || return 1
-        else
-            [[ "${img%%/*}" == *[.:]* ]] || img="docker.io/${img}"
-            "$engine" image inspect "$img" >/dev/null 2>&1 || "$engine" pull -q "$img" >/dev/null || return 1
-        fi
-        echo "$img"
+    down() {  # <mode> <seconds>
+        local s; s="$(svc_of "$1")"
+        running "$s" || return 0
+        "$engine" compose stop -t "$2" "$s" >/dev/null
+        echo "${s}: stopped"
     }
-    # A service of this box's: in AI_BOX_SERVICES (default llm,comfy,tts), as offers.sh reads it.
-    ours() { [[ ",${AI_BOX_SERVICES:-llm,comfy,tts}," == *",$1,"* ]]; }
 
-    # ComfyUI: ai/comfyui's image; /root is the whole install (code, models, custom_nodes,
-    # input/, output/, user/), volumes/comfyui_data.
-    comfy_c=ai-box-comfyui
-    run_comfy() {
-        ours comfy || return 0
-        running "$comfy_c" && return 0
-        local image; image="$(ai_image comfyui)" || return 1
-        mkdir -p volumes/comfyui_data
-        restart=always run "$comfy_c" -e HOME=/root -e CLI_ARGS="${AI_BOX_COMFYUI_ARGS:-}" \
-            -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video,display \
-            -v "$(pwd)/volumes/comfyui_data:/root" "$image"
+    start_llm() { up llm "${llm}/models"; }
+    free_llm() {  # unload every model the router has loaded or is loading
+        local models m
+        models="$(curl -fsS --max-time 10 "${auth[@]}" "${llm}/models" 2>/dev/null |
+            jq -r '.data[] | select(.status.value == "loaded" or .status.value == "loading") | .id')" ||
+            { echo "llm: no answer at ${llm}"; return 0; }
+        for m in $models; do
+            jq -nc --arg m "$m" '{model: $m}' |
+                curl -fsS --max-time 120 "${auth[@]}" -X POST "${llm}/models/unload" -H 'Content-Type: application/json' -d @- >/dev/null
+            echo "llm: unloaded ${m}"
+        done
     }
-    start_comfy() { run_comfy; ! ours comfy || answers "$comfy_c" "${comfy}/system_stats"; }
+
+    start_comfy() { up comfy "${comfy}/system_stats"; }
     free_comfy() {  # its queue empties, then its models are unloaded
         curl -fsS --max-time 5 "${auth[@]}" "${comfy}/queue" >/dev/null 2>&1 || { echo "comfy: no answer at ${comfy}"; return 0; }
         # A busy queue is waited for, however long; a ComfyUI that stops answering is not busy,
@@ -237,108 +194,25 @@ scripts:
         echo "comfy: models unloaded"
     }
 
-    # llama.cpp: ai/llama's image, the router, loading a model of ai/llama/presets.ini (made
-    # from presets.exist.ini when missing) on its first request; GGUFs in volumes/llama_models_cache.
-    llm_c=ai-box-llama
-    run_llm() {
-        ours llm || return 0
-        running "$llm_c" && return 0
-        local image; image="$(ai_image llama)" || return 1
-        [[ -f ai/llama/presets.ini ]] || cp ai/llama/presets.exist.ini ai/llama/presets.ini
-        mkdir -p volumes/llama_models_cache
-        # shellcheck disable=SC2086  # its args
-        restart=always run "$llm_c" -e LLAMA_CACHE=/models \
-            -v "$(pwd)/volumes/llama_models_cache:/models" -v "$(pwd)/ai/llama/presets.ini:/presets.ini:ro" \
-            "$image" ${AI_BOX_LLAMA_ARGS:--ngl 99 -fa on --models-max 1} --models-preset /presets.ini --host 0.0.0.0 --port 8080
-    }
-    start_llm() { run_llm; ! ours llm || answers "$llm_c" "${llm}/models"; }
-    free_llm() {  # unload every model the llama.cpp router has loaded or is loading
-        local models m
-        models="$(curl -fsS --max-time 10 "${auth[@]}" "${llm}/models" 2>/dev/null |
-            jq -r '.data[] | select(.status.value == "loaded" or .status.value == "loading") | .id')" ||
-            { echo "llm: no answer at ${llm}"; return 0; }
-        for m in $models; do
-            jq -nc --arg m "$m" '{model: $m}' |
-                curl -fsS --max-time 120 "${auth[@]}" -X POST "${llm}/models/unload" -H 'Content-Type: application/json' -d @- >/dev/null
-            echo "llm: unloaded ${m}"
-        done
-    }
+    start_tts() { up tts http://qwen3-tts:8000; }
+    free_tts() { down tts 30; }
 
-    # TTS: ai/qwen3-tts's image (built there: Qwen3-TTS at a pinned commit), serving on 8000;
-    # AI_BOX_TTS_COMMAND, when set, replaces its command (keep --port 8000). Models in
-    # volumes/qwen3_tts_cache.
-    tts_c=ai-box-tts
-    start_tts() {
-        local image; image="$(ai_image qwen3-tts)" || return 1
-        mkdir -p volumes/qwen3_tts_cache
-        # shellcheck disable=SC2086  # its command
-        run "$tts_c" -v "$(pwd)/volumes/qwen3_tts_cache:/root/.cache/huggingface" "$image" ${AI_BOX_TTS_COMMAND:-}
-        answers "$tts_c" "$tts_url"
-    }
-    free_tts() { stop "$tts_c" 30; }
+    start_whisperx() { up whisperx http://whisperx:8000/health; }
+    free_whisperx() { down whisperx 60; }
 
-    # GLiNER: ai/gliner's image, a CPU classifier (decree's typed router), so never leased: it
-    # runs all the time, behind the gate on :8090. Model in volumes/gliner_cache.
-    gliner_c=ai-box-gliner
-    run_gliner() {
-        ours gliner || return 0
-        running "$gliner_c" && return 0
-        local image gpu=(--network "$net"); image="$(ai_image gliner)" || return 1
-        mkdir -p volumes/gliner_cache
-        restart=always run "$gliner_c" --memory 4g -e HF_HOME=/cache/huggingface \
-            -v "$(pwd)/volumes/gliner_cache:/cache/huggingface" "$image"
-    }
-
-    # Strata: the ai/strata service's image and model pack. Its downloads are
-    # volumes/strata_cache, the service's, so a pack is fetched once.
-    strata=ai-box-strata
-    strata_url="$(here "http://127.0.0.1:${AI_BOX_STRATA_PORT:-8081}")"
+    # Strata loads its model when it starts: held once it serves one, which takes minutes. What
+    # it serves is kept for offers.sh, to offer while it is stopped.
     start_strata() {
-        local image mem mib=""
-        [[ -n "${AI_BOX_STRATA_FAMILY:-}" ]] || { echo "strata: set AI_BOX_STRATA_FAMILY (and AI_BOX_STRATA_MODEL) in .decree/.env" >&2; return 1; }
-        image="${AI_BOX_STRATA_IMAGE:-$(sed -n 's/^ *image: *\(ghcr\.io\/niko1221\/strata:[^ ]*-cuda[0-9]*\).*/\1/p' ai/strata/docker-compose.exist.yml | head -n 1)}"
-        mkdir -p volumes/strata_cache
-        # Its RAM cap, and the engine told it too, so it plans within it: Strata fills the RAM
-        # it is given with cached experts. 64g serves the full context at full speed on a 24 GB card.
-        mem="${AI_BOX_STRATA_MEMORY:-64g}"
-        case "$mem" in *g|*G) mib=$(( ${mem%[gG]} * 1024 )) ;; *m|*M) mib="${mem%[mM]}" ;; esac
-        run "$strata" --ulimit memlock=-1:-1 --shm-size 2g --memory "$mem" ${mib:+-e STRATA_MEMORY_LIMIT_MIB="$mib"} \
-            -v "$(pwd)/volumes/strata_cache:/data" \
-            -e FAMILY="$AI_BOX_STRATA_FAMILY" -e MODEL="${AI_BOX_STRATA_MODEL:-}" -e API_KEY="$key" \
-            -e CONTEXT="${AI_BOX_STRATA_CONTEXT:-65536}" "$image"
-        # Held once it serves a model: a load takes minutes, a first download much longer.
-        until curl -fsS --max-time 10 "${auth[@]}" "${strata_url}/v1/models" 2>/dev/null |
+        up strata http://strata:8080/health
+        until curl -fsS --max-time 10 "${auth[@]}" http://strata:8080/v1/models 2>/dev/null |
                 jq -e '.data | length > 0' >/dev/null 2>&1; do
-            running "$strata" || { echo "${strata}: stopped while loading (${engine##*/} logs ${strata})" >&2; return 1; }
+            running strata || { echo "strata: stopped while loading (${engine##*/} logs strata)" >&2; return 1; }
             sleep 5
         done
-        # What it serves, for offers.sh while it is stopped.
-        curl -fsS --max-time 10 "${auth[@]}" "${strata_url}/v1/models" \
+        curl -fsS --max-time 10 "${auth[@]}" http://strata:8080/v1/models \
             > .decree/machines/lease_gpu/state/strata-models.json || true
-        echo "${strata}: serving"
     }
-    free_strata() { stop "$strata" 120; }
-
-    # WhisperX: the ai/whisperx service's image. Its models download to volumes/whisperx_cache,
-    # its tasks to volumes/whisperx_db_data.
-    whisperx=ai-box-whisperx
-    start_whisperx() {
-        local image
-        image="${AI_BOX_WHISPERX_IMAGE:-$(sed -n 's/^ *image: *\([^ ]*whisperx[^ ]*\).*/\1/p' ai/whisperx/docker-compose.exist.yml | head -n 1)}"
-        mkdir -p volumes/whisperx_cache volumes/whisperx_db_data
-        # AI_BOX_WHISPERX_HF_TOKEN: transcribe labels speakers, which fails without it (ai/whisperx/.env.exist).
-        run "$whisperx" --memory "${AI_BOX_WHISPERX_MEMORY:-8g}" \
-            -v "$(pwd)/volumes/whisperx_cache:/root/.cache" -v "$(pwd)/volumes/whisperx_db_data:/data/db" \
-            -e WHISPER_MODEL="${AI_BOX_WHISPERX_MODEL:-large-v3}" -e DEVICE=cuda -e COMPUTE_TYPE="${AI_BOX_WHISPERX_COMPUTE_TYPE:-float16}" \
-            -e DEFAULT_LANG=en -e HF_TOKEN="${AI_BOX_WHISPERX_HF_TOKEN:-}" -e DB_URL=sqlite:////data/db/records.db \
-            -e PYANNOTE_METRICS_ENABLED=false -e HF_HUB_DISABLE_TELEMETRY=1 -e ENVIRONMENT=production -e DEV=false \
-            "$image"
-        # Held once it answers: it loads a model per task, so a first pull is the only wait.
-        answers "$whisperx" "$(here "http://127.0.0.1:${AI_BOX_WHISPERX_PORT:-8002}")/health"
-    }
-    free_whisperx() { stop "$whisperx" 60; }
-
-    if [[ "${BASH_SOURCE[0]}" == "$0" && "${1:-}" == up ]]; then run_comfy; run_llm; run_gliner; fi
+    free_strata() { down strata 120; }
   swap/gpu.sh: |
     #!/usr/bin/env bash
     # gpu.sh <from> <to>: free the card for <to> by freeing every other GPU user, then start
@@ -347,53 +221,51 @@ scripts:
     to="$2"
     # shellcheck source=/dev/null
     . "$(dirname "$0")/../containers.sh"
-    [[ "$to" == llm ]] || free_llm
-    [[ "$to" == comfy ]] || free_comfy
-    [[ "$to" == tts ]] || free_tts
-    [[ "$to" == strata ]] || free_strata
-    [[ "$to" == whisperx ]] || free_whisperx
-    case "$to" in
-        llm) start_llm ;; comfy) start_comfy ;; tts) start_tts ;;
-        strata) start_strata ;; whisperx) start_whisperx ;;
-    esac
+    for m in llm comfy tts strata whisperx; do
+        [[ "$to" == "$m" ]] || ! ours "$m" || "free_${m}"
+    done
+    [[ "$to" == free ]] || "start_${to}"
     echo "lease_gpu: the GPU is free for ${to}"
   offers.sh: |
     #!/usr/bin/env bash
+    # shellcheck disable=SC2154  # auth, llm and engine are containers.sh's, sourced below
     # offers — what this box serves to the other hosts, for report_host to send to the
-    # controller's fleet_registry: one JSON
-    # object per line, `localhost` meaning this host (reporting puts in the address the others
-    # reach it by). With a decree-go in front of the host's .decree, `lease` is where to
+    # controller's fleet_registry: one JSON object per line, each AI service on here (its
+    # EXIST_IS_AI_* flag) at the port ai-box-gate publishes for it, `localhost` meaning this host
+    # (reporting puts in the address the others reach it by). Nothing without the gate: nobody
+    # else could reach it. With a decree-go in front of the host's .decree, `lease` is where to
     # ask for the card: POST <lease>/<client>; the lease's status is GET <api>/gpu/lease/<id>,
     # and POST <api>/gpu/lease/<id>/release gives it back. llm, strata and tts carry `models`:
     # each model's id (and context, for the LLMs), read without loading anything.
     set -euo pipefail
-    llm="${AI_BOX_LLAMA_URL:-http://localhost:8080}"
-    comfy="${AI_BOX_COMFYUI_URL:-http://localhost:8188}"
-    tts="${AI_BOX_TTS_URL:-http://localhost:8000}"
-    strata="http://localhost:${AI_BOX_STRATA_PORT:-8081}"
-    whisperx="http://localhost:${AI_BOX_WHISPERX_PORT:-8002}"
+    grep -q '^EXIST_IS_AI_AI_BOX=true' .env.shared 2>/dev/null || exit 0
+    # shellcheck source=/dev/null
+    . "$(dirname "$0")/containers.sh"
+    # The port the gate publishes for a service's own: the rendered ai/ai-box file is where it is set.
+    gate() { local p; p="$(sed -n "s/^ *- \"\([0-9]*\):$1\".*/\1/p" ai/ai-box/docker-compose.yml 2>/dev/null | head -n 1)"; echo "http://localhost:${p:-$1}"; }
     rest=.decree/decree-go.yml api=""
     if [[ -f "$rest" ]] && grep -q 'path: /gpu/{mode}/{client}' "$rest"; then
         api="http://localhost:$(sed -n 's/^listen:[[:space:]]*[^#]*:\([0-9][0-9]*\).*/\1/p' "$rest" | head -n 1)"
     fi
-    offer() {  # <service> <url> <models JSON, or ""> [<key> <value>]...
-        local s="{\"service\":\"$1\",\"url\":\"$2\""
+    offer() {  # <mode> <url> <models JSON, or ""> [<key> <value>]...
+        local m="$1" s="{\"service\":\"$1\",\"url\":\"$2\""
         [[ -z "$3" ]] || s="${s},\"models\":$3"
         shift 3
         while [[ $# -gt 1 ]]; do s="${s},\"$1\":\"$2\""; shift 2; done
+        [[ -z "$api" ]] || s="${s},\"lease\":\"${api}/gpu/${m}\",\"api\":\"${api}\""
         echo "${s}}"
     }
     # llama.cpp's router lists every model it can load, with the --ctx-size each starts with.
     llm_models() {
-        local u="$llm"; [[ -z "${EXIST_HOST_ADDRESS:-}" ]] || u="$(sed -E "s#//(localhost|127\.0\.0\.1)#//${EXIST_HOST_ADDRESS}#" <<<"$llm")"
-        printf 'Authorization: Bearer %s\n' "$(sed -n 's/^EXIST_FLEET_SECRET=//p' .env.shared 2>/dev/null | head -n 1)" |
-            curl -fsS --max-time 5 -H @- "${u}/v1/models" 2>/dev/null | jq -c '[.data[] | {id,
+        curl -fsS --max-time 5 "${auth[@]}" "${llm}/v1/models" 2>/dev/null | jq -c '[.data[] | {id,
             context: ((.status.args // []) as $a | ($a | index("--ctx-size")) as $i
                 | if $i then ($a[$i + 1] | tonumber) else null end)}]' 2>/dev/null || echo '[]'
     }
-    # Strata: what it served when the lease last started it, with the context it is set to.
+    # Strata: what it served when a lease last started it, with the context it runs with.
     strata_models() {
-        jq -c --argjson c "${AI_BOX_STRATA_CONTEXT:-65536}" '[.data[] | {id, context: $c}]' \
+        local c
+        c="$("$engine" inspect strata --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^CONTEXT=//p')"
+        jq -c --argjson c "${c:-65536}" '[.data[] | {id, context: $c}]' \
             .decree/machines/lease_gpu/state/strata-models.json 2>/dev/null || echo '[]'
     }
     # Comfy: with the comfy plugin on here too, the workflows its machine runs, as `workflows`, and `generate`,
@@ -404,36 +276,30 @@ scripts:
         [[ ${#out[@]} -gt 0 ]] || { echo '[]'; return; }
         printf '%s\n' "${out[@]}" | jq -cR '{id: .}' | jq -cs .
     }
-    # TTS: the model AI_BOX_TTS_COMMAND runs, its first org/name argument (the demo server
-    # has no models endpoint).
+    # TTS: the model its command runs (the rendered compose file's, else the image's VoiceDesign):
+    # its first org/name argument, since the demo server has no models endpoint.
     tts_models() {
         local a args
-        read -ra args <<<"${AI_BOX_TTS_COMMAND:-qwen-tts-demo Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign}"  # containers.sh's default
+        read -ra args <<<"$(sed -n 's/^    command: *//p' ai/qwen3-tts/docker-compose.yml 2>/dev/null | head -n 1)"
+        [[ ${#args[@]} -gt 0 ]] || args=(Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign)
         for a in "${args[@]}"; do
             if [[ "$a" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then jq -cn --arg id "$a" '[{id: $id}]'; return; fi
         done
         echo '[]'
     }
-    # AI_BOX_SERVICES: what this box offers (default llm,comfy,tts; add strata to offer it,
-    # with AI_BOX_STRATA_FAMILY set, and whisperx). Taking one out moves it off
-    # this box: its next report drops it, leases held now run out, and new ones go elsewhere.
-    on() { [[ ",${AI_BOX_SERVICES:-llm,comfy,tts}," == *",$1,"* ]]; }
-    if [[ -n "$api" ]]; then
-        if on llm; then offer llm "${llm}/v1" "$(llm_models)" lease "${api}/gpu/llm" api "$api"; fi
-        if on comfy; then
-            if [[ -f .decree/machines/comfy/machine.yml ]]; then
-                offer comfy "$comfy" "" lease "${api}/gpu/comfy" api "$api" generate "${api}/comfy" | jq -c --argjson w "$(comfy_workflows)" '. + {workflows: $w}'
-            else
-                offer comfy "$comfy" "" lease "${api}/gpu/comfy" api "$api"
-            fi
+    if ours llm; then offer llm "$(gate 8080)/v1" "$(llm_models)"; fi
+    if ours comfy; then
+        if [[ -n "$api" && -f .decree/machines/comfy/machine.yml ]]; then
+            offer comfy "$(gate 8188)" "" generate "${api}/comfy" | jq -c --argjson w "$(comfy_workflows)" '. + {workflows: $w}'
+        else
+            offer comfy "$(gate 8188)" ""
         fi
-        if on tts; then offer tts "$tts" "$(tts_models)" lease "${api}/gpu/tts" api "$api"; fi
-        if on strata; then offer strata "${strata}/v1" "$(strata_models)" lease "${api}/gpu/strata" api "$api"; fi
-        if on whisperx; then offer whisperx "$whisperx" "" lease "${api}/gpu/whisperx" api "$api"; fi
-    else
-        if on llm; then offer llm "${llm}/v1" "$(llm_models)"; fi
-        if on comfy; then offer comfy "$comfy" ""; fi
     fi
+    # A lease starts these three, so they are offered only where one can be asked for.
+    [[ -n "$api" ]] || exit 0
+    if ours tts; then offer tts "$(gate 8000)" "$(tts_models)"; fi
+    if ours strata; then offer strata "$(gate 8081)/v1" "$(strata_models)"; fi
+    if ours whisperx; then offer whisperx "$(gate 8002)" ""; fi
   requirements: |
     # What lease_gpu's scripts need beyond decree, checked by decree_infra's `run.sh check`.
     # kind    name    version   source
@@ -477,10 +343,11 @@ x-exist-endpoints:
 
 The card on a separate AI box, as decree's `decree_lease` with one resource, `gpu`, in mode
 `llm`, `comfy`, `tts`, `strata`, `whisperx` or `free` (none of them). A lease in one mode stops the others first: the llama.cpp
-router unloads its models, ComfyUI finishes its queue and unloads, the TTS, Strata and WhisperX
-containers stop. A `tts`, `strata` or `whisperx` lease starts its server
-and is granted once it answers. It runs in `automation-host`, which reaches the services
-`localhost` names here at `host.docker.internal`, and the host's container engine through its socket.
+router unloads its models, ComfyUI finishes its queue and unloads, Qwen3-TTS, Strata and WhisperX
+stop. A `tts`, `strata` or `whisperx` lease starts its server and is granted once it answers.
+Each is the box's `ai/<name>` compose service, on where its flag is in `.env.shared`: the box
+offers what it has on. It runs in `automation-host`, which reaches each by its container name
+and starts and stops them with the host's engine, through its socket.
 
 With a decree-go in front of the host's `.decree`, another host asks over HTTP:
 `POST /gpu/<mode>/<client>` (the answer's `id` is the lease), `GET /gpu/lease/<id>` until its
@@ -495,20 +362,15 @@ Ask on the host with
 and give it back with `decree reply <lease id> release`. Only work that asks takes part: a
 model call or a ComfyUI prompt that does not ask uses the card anyway.
 
-None of them publishes a port: **turn on `ai/ai-box` on the box** (`EXIST_IS_AI_AI_BOX=true`),
-whose compose service `ai-box-gate` publishes each one's port (8188, 8080, 8000, 8090, 8081,
-8002) behind the fleet secret, and whose `exist.initial.sh` makes the `ai-box` network they share.
+None of them publishes a port: **turn on `ai/ai-box` on the box** (`EXIST_IS_AI_AI_BOX=true`,
+which turns Ollama off: llama.cpp serves the models here), whose compose service `ai-box-gate`
+publishes each one's port (8188, 8080, 8000, 8090, 8081, 8002) behind the fleet secret. With it
+on, the services a lease starts are behind compose's `lease` profile, so `up -d` leaves them
+alone.
 
-Linux only (decree_lease needs `flock`). Every service runs in a container of the plugin's own
-(`scripts/containers.sh`, which says what each reads from `.decree/.env`), from its `ai/<name>`
-folder's image, its data in `volumes/`: nothing outside the checkout. ComfyUI (`ai/comfyui`),
-llama.cpp (`ai/llama`, its `presets.ini`) and GLiNER (`ai/gliner`, CPU, never leased) run all the
-time, the GPU ones freed by unloading their models: create them once with
-`docker exec automation-host bash .decree/machines/lease_gpu/scripts/containers.sh up`, and they
-restart always, so the container engine brings them back at boot; TTS (`ai/qwen3-tts`,
-`AI_BOX_TTS_COMMAND` optional), Strata and WhisperX run only for their lease. `AI_BOX_SERVICES`
-(default `llm,comfy,tts`) says which this box runs: add `gliner`, `strata`, `whisperx`. Addresses are
-`AI_BOX_LLAMA_URL`, `AI_BOX_COMFYUI_URL` and `AI_BOX_TTS_URL` (`localhost:8080`, `:8188`, `:8000`)
-and `AI_BOX_WHISPERX_PORT` (8002), the gate's ports (a port changed in `ai/ai-box`'s rendered
-`docker-compose.yml` is changed here too); WhisperX needs `AI_BOX_WHISPERX_HF_TOKEN` for `transcribe`,
-which labels speakers.
+Linux only (decree_lease needs `flock`). ComfyUI, llama.cpp (`ai/llama`, its `presets.ini`) and
+GLiNER (CPU, never leased) run all the time, as compose starts them; Qwen3-TTS, Strata and
+WhisperX only for their lease. Each one's settings are its own service's (`ai/<name>/.env`, its
+rendered `docker-compose.yml`): WhisperX needs `WHISPERX_HF_TOKEN` for `transcribe`, which labels
+speakers, and Strata `STRATA_FAMILY`. A port changed in `ai/ai-box`'s rendered
+`docker-compose.yml` is what the box offers.

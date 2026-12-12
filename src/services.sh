@@ -72,6 +72,14 @@ services_on() {
     fi
     env_set "$var" true
     echo "  ${_G}✓${_R} ${var}=true"
+    # An AI box serves its models with llama.cpp, under lease_gpu: Core's Ollama would hold the
+    # card outside any lease.
+    if [[ "$var" == EXIST_IS_AI_AI_BOX ]] && svc_on "${REPO_DIR}/ai/ollama"; then
+        services_off "${REPO_DIR}/ai/ollama"
+        echo "    Ollama is off: an AI box serves its models with llama.cpp (service on llama)"
+        [[ "$(env_get EXIST_MODEL_URL)" != http://ollama:11434/v1 ]] ||
+            echo "    EXIST_MODEL_URL still names Ollama: point it at llama.cpp (http://llama:8080/v1) or another model"
+    fi
 }
 
 services_off() {

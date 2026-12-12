@@ -184,6 +184,12 @@ applied when `existential.sh` finds rootless podman (`ROOTLESS_PODMAN`): automat
 `userns_mode: keep-id`, without which its `user:` is a sub-uid that cannot read `.decree`. Opt-in per
 service: a blanket keep-id would change who owns the files of volumes that already exist.
 
+**What a service is on an AI box** (`EXIST_IS_AI_AI_BOX=true`) goes in `x-exist-ai-box.on`: the
+services `lease_gpu` starts for a lease and stops after (qwen3-tts, strata, whisperx) get
+`profiles: [lease]`, so `up -d` never starts one behind a lease, and `exist.watch=false`, so
+`report_host` doesn't count it gone. Naming one starts it (`docker compose up -d qwen3-tts`), and
+`./existential.sh` pulls and builds with `--profile lease`, so their images stay current.
+
 **Vendor config lives with the service**, as an `x-exist-gpu.<vendor>` block in its
 `docker-compose.exist.yml` — never as a table of container names in the generator, which would
 mean editing two places to add a GPU service:

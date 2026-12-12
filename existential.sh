@@ -1047,7 +1047,9 @@ _offer_image_updates() {
 # compose swaps a container only on `up`. Offline, a pull is skipped, not fatal.
 _stage_images() {
     adhoc_detect_runtime
-    local compose=(compose -f "${SCRIPT_DIR}/docker-compose.yml") out
+    # --profile lease: on an AI box, the services lease_gpu starts for a lease (x-exist-ai-box)
+    # are behind that profile, and pull and build would otherwise skip them.
+    local compose=(compose -f "${SCRIPT_DIR}/docker-compose.yml" --profile lease) out
     echo ""
     echo "Fetching images (running containers are left alone)..."
     if ! out="$($DOCKER_CMD "${compose[@]}" pull --quiet --ignore-buildable 2>&1)" &&

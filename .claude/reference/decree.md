@@ -129,7 +129,7 @@ its `plugin on` line on some docs page (validate conventions).
   Used: `decree_order` (order files), `decree_ai` (`agent.sh`'s `ai`), `decree_prune`
   (the kernel's); extended: `decree_lease` (on a GPU box's host, `lease_gpu`: its `resources`
   and `swap/gpu.sh` are scripts, so they install read-only; modes `llm`, `comfy`, `tts`, `strata`, `whisperx`, its swap unloading llama.cpp's router and
-  ComfyUI, and stopping or starting the TTS tmux session and Strata's and WhisperX's containers; a separate host-only plugin, so a host that also runs the stack
+  ComfyUI, and stopping or starting the qwen3-tts, strata and whisperx compose services by name; a separate host-only plugin, so a host that also runs the stack
   never has two queues for one card; its lease is served over decree-go's emit, read and
   reply endpoints, no release machine; that decree-go is the box's `automation-host-api`
   service, pulled as an image and run by Compose, never started from the host), `decree_skill`

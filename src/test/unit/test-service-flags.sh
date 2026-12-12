@@ -19,7 +19,7 @@ assert_lacks() { if [[ "$2" != *"$3"* ]]; then _ok "$1"; else _fail "$1" "found:
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 R="${TMP}/repo"
-mkdir -p "${R}/src/utils" "${R}/ai/ollama" "${R}/services/it-tools" "${R}/services/ntfy"
+mkdir -p "${R}/src/utils" "${R}/ai/ollama" "${R}/ai/ai-box" "${R}/services/it-tools" "${R}/services/ntfy"
 cp "${SRC_DIR}/services.sh" "${R}/src/"
 cp "${SRC_DIR}/utils/service-common.sh" "${SRC_DIR}/utils/gpu-vendor.sh" "${R}/src/utils/"
 grep -E '^EXIST_IS_' "${REPO_DIR}/.env.exist.shared" > "${R}/.env.shared"
@@ -40,6 +40,10 @@ out="$(svc on ollama)"
 assert_eq "the GPU answer outranks it" "false" "$(env_of EXIST_IS_AI_OLLAMA)"
 assert_has "...and says so" "$out" "stays off"
 assert_eq "an unknown service fails" "1" "$(svc on nope >/dev/null; echo $?)"
+sed -i "s/^EXIST_GPU_VENDOR=.*/EXIST_GPU_VENDOR=nvidia/; s/^EXIST_IS_AI_OLLAMA=.*/EXIST_IS_AI_OLLAMA=true/" "${R}/.env.shared"
+out="$(svc on ai-box)"
+assert_eq "an AI box turns Ollama off" "false" "$(env_of EXIST_IS_AI_OLLAMA)"
+assert_has "...and says why" "$out" "llama.cpp"
 
 echo ""; echo "=== list ==="
 out="$(svc list)"; rc=$?

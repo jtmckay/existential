@@ -406,6 +406,9 @@ function stripGpuReservations(svc: Record<string, unknown>): Record<string, unkn
 /** The per-service, per-vendor overlay key. */
 const GPU_OVERLAY_KEY = 'x-exist-gpu';
 const ENGINE_OVERLAY_KEY = 'x-exist-engine';
+// x-exist-ai-box.on: what a service is on an AI box (EXIST_IS_AI_AI_BOX=true), where lease_gpu starts
+// it for a lease and stops it after: a profile `up -d` leaves alone, and exist.watch=false.
+const AI_BOX_OVERLAY_KEY = 'x-exist-ai-box';
 
 /** Vendors this generator knows how to wire. Mirrors src/utils/gpu-vendor.sh. */
 const GPU_VENDORS = ['nvidia', 'amd', 'none', 'external'] as const;
@@ -536,7 +539,8 @@ function adjustServicePaths(svc: Record<string, unknown>, ctx: VolumeContext): R
   const gpu = ctx.gpuVendor === 'nvidia'
     ? applyOverlay(svc, GPU_OVERLAY_KEY, ctx.gpuVendor)
     : applyOverlay(stripGpuReservations(svc), GPU_OVERLAY_KEY, ctx.gpuVendor);
-  const out = repoDir(applyOverlay(gpu, ENGINE_OVERLAY_KEY, ctx.rootlessPodman ? 'rootless-podman' : 'docker'), ctx.hostRepoRoot);
+  const engine = applyOverlay(gpu, ENGINE_OVERLAY_KEY, ctx.rootlessPodman ? 'rootless-podman' : 'docker');
+  const out = repoDir(applyOverlay(engine, AI_BOX_OVERLAY_KEY, ctx.env['EXIST_IS_AI_AI_BOX'] === 'true' ? 'on' : 'off'), ctx.hostRepoRoot);
   if (Array.isArray(out['volumes'])) {
     out['volumes'] = (out['volumes'] as VolumeEntry[]).map(v => adjustVolume(v, ctx));
   }

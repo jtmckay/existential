@@ -287,7 +287,7 @@ The `report_host` plugin sends one push to Loki every 5 minutes, labelled `job="
 | `machine` | decree machine installed, in each project on the host (`automation`, `host`) |
 | `plugin` | plugin installed, in each of those projects: the ones turned on and the ones they need |
 | `cron` | active cron (`cron/`) in each of those projects, with its schedule and machine |
-| `container` | container running that is meant to stay up, by name and image (docker or podman, when the host has one): one with a restart policy, as every service has, or the label `exist.watch=true`; never an adhoc run, a `docker run --rm`, or one labelled `exist.watch=false` (Strata, which comes and goes with its lease) |
+| `container` | container running that is meant to stay up, by name and image (docker or podman, when the host has one): one with a restart policy, as every service has, or the label `exist.watch=true`; never an adhoc run, a `docker run --rm`, or one labelled `exist.watch=false` (on an AI box, Qwen3-TTS, Strata and WhisperX, which come and go with their leases) |
 | `offer` | service a host plugin offers the other hosts, and how to lease it ([Peers](#peers-what-the-other-hosts-offer)) |
 
 A container in the last day's reports that is missing from the last 10 minutes', on a host still
@@ -310,7 +310,7 @@ fails.
 
 Every host knows its controller, so every host can ask it what the others offer. A host plugin
 that serves something to the others sends it to the controller's `fleet_registry` with each
-report: the [AI box](./ai-box.md)'s llama.cpp, ComfyUI and TTS, with the address of the lease
+report: the [AI box](./ai-box.md)'s AI services (llama.cpp, ComfyUI, TTS...), with the address of the lease
 each needs. Any host reads them back (`GET /fleet/offers`, with the fleet secret); a host that
 has not reported for 15 minutes is left out:
 
@@ -406,8 +406,9 @@ update it, run the command again.
 
 ### Moving a service to another host
 
-What a box offers is `AI_BOX_SERVICES` in its `.decree/.env` (default `llm,comfy,tts`). To
-move ComfyUI, take `comfy` out there and offer it on the other host. The box's next report,
+What a box offers is the AI services it has on. To move ComfyUI, turn it off there
+(`./existential.sh service off comfyui`, then `docker compose up -d --remove-orphans`) and on
+where it goes. The box's next report,
 within 5 minutes, leaves it out (`echo | docker exec -i automation-host decree emit --machine report_host` sends one now).
 A lease held on the old host runs until it is given back, and the next lease is asked of the
 new one, so no run is cut off and no caller's settings change.

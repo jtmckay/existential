@@ -39,8 +39,9 @@ decree, the glue (Core everywhere, not in `service`'s picker): five containers, 
 (`automation-host`, `automation-host-api`) under a flag of their own,
 `EXIST_IS_SERVICES_AUTOMATION_<CONTAINER>`, which a container named for it follows
 (`automation-host-alloy` follows `automation-host`'s). **A long-running container is a
-compose service**, not a plugin's `docker run` (open exceptions: `lease_gpu`'s GPU containers,
-which come and go with the card's leases; `pull_existential`'s `automation-host-update`, which pauses decree and waits for running steps before it recreates `automation-host`; `report_host`'s `nvidia-smi`
+compose service**, not a plugin's `docker run` (a service a lease starts and stops is still one: on an AI box,
+`lease_gpu` runs `docker compose up -d`/`stop` on it by name, behind a `lease` profile
+(`x-exist-ai-box`) that keeps `up -d` from starting it; open exceptions: `pull_existential`'s `automation-host-update`, which pauses decree and waits for running steps before it recreates `automation-host`; `report_host`'s `nvidia-smi`
 probe).
 
 **Every decree machine the repo ships is in one place, the catalog,
@@ -220,7 +221,8 @@ them. No run changes an installed plugin: `plugin update` does, when asked. The
 optional `pull_existential` plugin pulls, re-runs and `up -d`s on its own, `report_host`
 reports the host to its controller, `check_versions` says weekly which pinned images are
 behind, and `lease_gpu` (a `decree_lease`) has a GPU box's llama.cpp, ComfyUI, TTS, Strata and
-WhisperX, each a container it runs, take turns on its card (with `comfy` on there too, the box runs ComfyUI workflows for any host behind
+WhisperX, each the box's own compose service, on where its flag is (which is what the box offers;
+turning `ai-box` on turns Ollama off), take turns on its card (with `comfy` on there too, the box runs ComfyUI workflows for any host behind
 its `automation-host-api`); all are host plugins (`x-exist-project: host`), run by `automation-host`
 in the repo's own `.decree`, turned on by `./existential.sh run host-daemon install`, which every run
 offers while it is off (with no container engine: a daemon on the host, in a systemd user unit or a

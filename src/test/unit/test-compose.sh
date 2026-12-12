@@ -406,6 +406,29 @@ out="$(cat "$repo/docker-compose.yml")"
 assert_not_contains "docker does not get keep-id"            "userns_mode" "$out"
 assert_not_contains "docker drops the x-exist-engine key"    "x-exist-engine" "$out"
 
+# ── AI box: x-exist-ai-box.on ───────────────────────────────────────────────
+# On an AI box, a service lease_gpu starts for a lease is behind the lease profile, so
+# `up -d` never starts it behind the lease; anywhere else it is an ordinary service.
+repo="$(mktemp -d "$TMP/boxrepo.XXXXXX")"; mkdir -p "$repo/ai/tts"
+cat > "$repo/ai/tts/docker-compose.yml" <<'YAML'
+services:
+  tts:
+    image: tts:1
+    x-exist-ai-box:
+      on:
+        profiles: [lease]
+YAML
+printf 'EXIST_IS_AI_TTS=true\nEXIST_IS_AI_AI_BOX=true\n' > "$repo/.env.shared"
+tsx "$GC" "$repo" docker-compose.yml "/host/realrepo" >/dev/null 2>&1 || true
+out="$(cat "$repo/docker-compose.yml")"
+assert_contains     "an AI box puts a leased service behind its profile" "- lease"        "$out"
+assert_not_contains "an AI box drops the x-exist-ai-box key"             "x-exist-ai-box" "$out"
+printf 'EXIST_IS_AI_TTS=true\nEXIST_IS_AI_AI_BOX=false\n' > "$repo/.env.shared"
+tsx "$GC" "$repo" docker-compose.yml "/host/realrepo" >/dev/null 2>&1 || true
+out="$(cat "$repo/docker-compose.yml")"
+assert_not_contains "elsewhere it has no profile"              "profiles"       "$out"
+assert_not_contains "elsewhere the x-exist-ai-box key is gone" "x-exist-ai-box" "$out"
+
 # Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own
 # FAIL→non-zero-exit path is itself testable (src/test/run-all.sh selfcheck).
 # automation-host holds the engine's socket (root, with docker); automation hands what it reads

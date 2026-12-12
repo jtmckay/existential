@@ -1,9 +1,8 @@
-# A separate AI box (lease_gpu, site/docs/hosting/ai-box.md). Its GPU services are containers
-# lease_gpu runs itself, on the ai-box network: they come and go with the card's leases, and
-# compose's `up -d` would start one behind a lease. This is the one that stays up: the gate,
-# Caddy, the only container there that publishes a port, one per GPU service, letting a
-# request through only with the fleet secret (the Bearer header, or user `fleet` and the
-# secret as the password in a browser). A route to a service not running answers 502.
+# A separate AI box (lease_gpu, site/docs/hosting/ai-box.md). Its AI services are the ai/ services
+# turned on in .env.shared; with this on, lease_gpu starts and stops the GPU-heavy ones for
+# their leases (x-exist-ai-box). The gate is Caddy, the only container there that publishes a
+# port, one per AI service, letting a request through only with the fleet secret (the Bearer
+# header, or user `fleet` and the secret as the password in a browser). A route to a service not running answers 502.
 # A port taken by something else on the box: change it here, in the rendered docker-compose.yml.
 services:
   ai-box-gate:
@@ -17,7 +16,6 @@ services:
         limits:
           memory: 128M
     networks:
-      - ai-box
       - exist
     ports:
       - "8188:8188"   # ComfyUI
@@ -38,10 +36,3 @@ services:
       - sh
       - -c
       - '[ "$${#KEY}" -ge 32 ] || { echo "ai-box-gate: no EXIST_FLEET_SECRET in .env.shared: nothing is served without it" >&2; exit 1; }; HASH="$$(caddy hash-password --plaintext "$$KEY")" && export HASH && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile'
-
-# Made by exist.initial.sh, before compose: lease_gpu's containers join it too, and an
-# external network that is missing would fail the whole `up`.
-networks:
-  ai-box:
-    name: ai-box
-    external: true

@@ -4,6 +4,13 @@ services:
   # EXIST_MODEL_URL (or _CHAT) at http://strata:8080/v1. Health at /health.
   strata:
     container_name: strata
+    # On an AI box (ai/ai-box on) lease_gpu starts it for a lease and stops it after, so `up -d`
+    # leaves it alone (`docker compose up -d strata` starts it by name).
+    x-exist-ai-box:
+      on:
+        profiles: [lease]
+        labels:
+          exist.watch: "false"
     # One image per GPU flavour, no CPU build. cuda13 needs driver 580+; on a
     # 575-579 driver or a Pascal/Volta card use 0.2.21-cuda12 instead.
     image: ghcr.io/niko1221/strata:0.2.21-cuda13

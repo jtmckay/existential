@@ -10,8 +10,9 @@ can run on another box, `<ai-box>` below, and the stack reaches them over a URL.
 through one real setup: a single 24 GB card, rootless podman with NVIDIA CDI, llama.cpp in
 router mode, ComfyUI, Qwen3-TTS, and a GLiNER classifier on CPU.
 
-On `<ai-box>` the stack runs only what serves the card: `automation-host` (the lease) and
-`ai-box-gate` (`ai/ai-box`, below); the rest of the stack only ever sees the addresses below. Which keys exist and how they fall back is in
+On `<ai-box>` the stack runs what serves the card: its AI services, `automation-host` (the
+lease) and `ai-box-gate` (`ai/ai-box`, below); the rest of the stack only ever sees the addresses
+below. Which keys exist and how they fall back is in
 [Configuration → Endpoints](../configuration.md#endpoints--where-model-calls-go).
 
 ## One card, taken in turns
@@ -41,28 +42,32 @@ decree reply <lease id> release
 Only work that asks takes part. A chat request or a ComfyUI prompt sent straight to the box
 still loads its model, so keep llama.cpp at `--models-max 1` (loading a model unloads the last)
 and check `nvidia-smi` when a request fails for memory. `lease_gpu` needs Linux (`flock`) and
-podman or docker: **every GPU service on the box is a container `lease_gpu` runs itself**
-(`scripts/containers.sh`), nothing else. ComfyUI and llama.cpp run all the time and are freed by
-unloading their models; TTS, Strata and WhisperX run only for their lease. Each is the image of
-its `ai/<name>` service, its data in `volumes/`: the box needs this checkout and nothing else. It reads `.decree/.env` on the box, each section below naming
-its keys; `AI_BOX_LLAMA_URL`, `AI_BOX_COMFYUI_URL` and `AI_BOX_TTS_URL` set the ports, when not
-`localhost:8080`, `:8188` and `:8000`. It runs in [`automation-host`](./host-daemon.md), which
-reaches the box's engine through its socket and its `localhost` at `host.docker.internal`.
+podman or docker.
 
-None of these servers asks for a key, so none publishes a port: they share the `ai-box`
-network behind **`ai-box-gate`**, the `ai/ai-box` service, a Caddy container that publishes
-each one's port (8188, 8080, 8000, 8090, 8081, 8002) and lets a request through only with the
-fleet secret, `Authorization: Bearer <EXIST_FLEET_SECRET>`. The stack's own calls send it. In a
-browser (ComfyUI's page), sign in as `fleet` with the secret as the password. Turn it on on the
-box, with the network it shares with the lease's containers:
+**Every AI service on the box is its own `ai/<name>` service**, turned on the usual way, and
+what the box has on is what it offers the other hosts. Each one's settings are in its own
+`ai/<name>/.env` and rendered `docker-compose.yml`, the only place to change them. ComfyUI,
+llama.cpp and GLiNER run all the time, and the lease frees the card by unloading their models;
+TTS, Strata and WhisperX run only for their lease, which starts and stops them by name
+(`docker compose up -d qwen3-tts`). With the AI box on, those three are behind compose's `lease`
+profile, so a plain `docker compose up -d` leaves them alone. `lease_gpu` runs in
+[`automation-host`](./host-daemon.md), which reaches each service by its container name and the
+box's engine through its socket.
+
+None of them publishes a port. **`ai-box-gate`**, the `ai/ai-box` service, is a Caddy container
+that publishes each one's port (8188, 8080, 8000, 8090, 8081, 8002) and lets a request through
+only with the fleet secret, `Authorization: Bearer <EXIST_FLEET_SECRET>`. The stack's own calls
+send it. In a browser (ComfyUI's page), sign in as `fleet` with the secret as the password. Turn
+it on with the services the box runs:
 
 ```bash
-./existential.sh service on ai-box   # EXIST_IS_AI_AI_BOX=true
-docker compose up -d ai-box-gate
+./existential.sh service on ai-box llama comfyui qwen3-tts gliner   # and strata, whisperx
+./existential.sh && docker compose up -d
 ```
 
-A port something else on the box already uses: change it in `ai/ai-box/docker-compose.yml`
-(rendered) and in the address key below that names it.
+Turning `ai-box` on turns Ollama off, and says so: llama.cpp serves the models here, and Ollama
+would hold the card outside any lease. A port something else on the box already uses: change it
+in `ai/ai-box/docker-compose.yml` (rendered); the box offers the port it says.
 
 ### From another host
 
@@ -81,9 +86,11 @@ The box also tells the other hosts what it serves and where to lease it, in each
 they find it by asking the controller: `./existential.sh run peers` on any host
 ([Peers](./controller-and-workers.md#peers-what-the-other-hosts-offer)). The stack's own
 model calls and ComfyUI runs lease it this way on their own ([Leases](./controller-and-workers.md#leases)).
-`AI_BOX_SERVICES` in `.decree/.env` (default `llm,comfy,tts`) is what the box offers: take one
-out to [move it to another host](./controller-and-workers.md#moving-a-service-to-another-host).
-The `llm`, `strata` and `tts` offers list their `models` (tts: the one `AI_BOX_TTS_COMMAND` runs).
+What the box has on is what it offers: turn one off to
+[move it to another host](./controller-and-workers.md#moving-a-service-to-another-host).
+The `llm`, `strata` and `tts` offers list their `models` (tts: the one its command runs). A box
+offers TTS, Strata and WhisperX only with its lease API on ([below](#leases-from-another-host)):
+nothing else starts them.
 
 ### Images and video for any host
 
@@ -110,14 +117,9 @@ step after a driver upgrade.
 
 Started with no `-m`, `llama-server` runs as a **router**. It loads the model each request
 names, from a preset file, in a child process of its own. Every model then sits behind one
-OpenAI-compatible `/v1`. `lease_gpu` runs it as `ai-box-llama`, the [`ai/llama`](../ai/llama.md) service's image,
-its presets `ai/llama/presets.ini` (made from `presets.exist.ini` on first use, yours to edit)
-and its downloads in `volumes/llama_models_cache`:
-
-```bash
-# .decree/.env on <ai-box>
-AI_BOX_LLAMA_ARGS=-ngl 99 -fa on --models-max 1   # the router's own flags (this is the default)
-```
+OpenAI-compatible `/v1`. It is the [`ai/llama`](../ai/llama.md) service, its presets
+`ai/llama/presets.ini` (yours to edit), its downloads in `volumes/llama_models_cache`, and
+its router flags `--models-max 1 -ngl 99 -fa on`, plus `LLAMA_ARGS` in `ai/llama/.env`.
 
 The presets are an INI file. Each section is a model name, and its keys are `llama-server`
 flags without the leading `--`. `[*]` holds what every model shares:
@@ -156,30 +158,15 @@ floor included. Only ollama enforces them for you, so here they are yours to kee
 
 ## ComfyUI
 
-ComfyUI runs on the box as `lease_gpu`'s container `ai-box-comfyui`, the
-[`ai/comfyui`](../ai/comfyui.md) service's image. Its whole install (code, `models/`,
-`custom_nodes/`, `input/`, `output/`, `user/`) is `volumes/comfyui_data`, the stack service's own
-volume, unpacked there on the first start. Nothing to clone:
+ComfyUI is the [`ai/comfyui`](../ai/comfyui.md) service. Its whole install (code, `models/`,
+`custom_nodes/`, `input/`, `output/`, `user/`) is `volumes/comfyui_data`, unpacked there on the
+first start; extra flags are `COMFYUI_ARGS` in `ai/comfyui/.env`.
 
-```bash
-# .decree/.env on <ai-box>
-AI_BOX_COMFYUI_ARGS=                      # extra ComfyUI flags, if any
-```
-
-Create ComfyUI's, llama.cpp's and GLiNER's containers once; they restart always, so the
-container engine brings them back after every reboot:
-
-```bash
-docker exec automation-host bash .decree/machines/lease_gpu/scripts/containers.sh up
-```
-
-Run it again after removing one, to recreate it (with the image its `ai/` folder names now).
-
-It serves on `:8188` behind the gate; on another port, set `AI_BOX_COMFYUI_URL` in `.decree/.env`.
-For `https://comfyui.<domain>`, point the controller's Caddy at it: `CADDY_COMFYUI_UPSTREAM=<ai-box>:8188`
-in `hosting/caddy/.env` there, then `./existential.sh && docker compose up -d caddy`; the browser
-then asks for the gate's login (`fleet`, the fleet secret). The other hosts lease it; on
-each, `EXIST_IS_AI_COMFYUI=false` keeps a local one from starting.
+It serves on `:8188` behind the gate. For `https://comfyui.<domain>`, point the controller's
+Caddy at it: `CADDY_COMFYUI_UPSTREAM=<ai-box>:8188` in `hosting/caddy/.env` there, then
+`./existential.sh && docker compose up -d caddy`; the browser then asks for the gate's login
+(`fleet`, the fleet secret). The other hosts lease it; on each, `EXIST_IS_AI_COMFYUI=false` keeps
+a local one from starting.
 
 The workflows stay in this repo. The checkpoints they name must exist on the box, under
 `volumes/comfyui_data/ComfyUI/models/`. See
@@ -190,62 +177,44 @@ A `comfy` lease frees the card first: `--models-max 1` keeps one model loaded, n
 
 [Strata](../ai/strata.md) serves a mixture-of-experts model too big for the card across VRAM,
 RAM and SSD. Unlike llama.cpp it loads its model when it starts, so on an AI box the lease runs
-it: a `strata` lease stops everything else and starts Strata, and any other mode stops it. It
-is the `ai/strata` service's image and model pack, in a container of the lease's own
-(`ai-box-strata`), so leave the `strata` service off on the box: compose's `up -d` would start
-it again behind the lease. Its downloads stay in `volumes/strata_cache`.
+it: a `strata` lease stops everything else and starts the `strata` service, and any other mode
+stops it. Its pack is `STRATA_FAMILY` and `STRATA_MODEL` in `ai/strata/.env`, its context
+`EXIST_MODEL_CHAT_NUM_CTX` (262144 for the model's full context), its downloads
+`volumes/strata_cache`.
 
-```bash
-# .decree/.env on <ai-box>
-AI_BOX_SERVICES=llm,comfy,tts,strata
-AI_BOX_STRATA_FAMILY=qwen
-AI_BOX_STRATA_MODEL=IQ3_S
-# AI_BOX_STRATA_PORT=8081   # where it listens on the box (8080 is llama.cpp's)
-AI_BOX_STRATA_CONTEXT=262144  # the model's full context (default 65536)
-# AI_BOX_STRATA_MEMORY=64g    # its RAM cap (the default)
-```
-
-Strata fills the RAM it is given with cached experts. On a 24 GB card, 64 GB serves the full
-262144 context at full speed (about 100 tokens/s; a 250k-token prompt in about 90 s) and uses
-about 57 GiB of it. Below about 64 GB Strata keeps more of its context in VRAM, which leaves
-less room for experts and slows it down; more than 64 GB gains nothing. Less RAM means more reads
-from the SSD, not a failure. Its key is `EXIST_FLEET_SECRET` from the box's `.env.shared`, the same on every host that calls
-it. A lease that starts Strata is granted once it serves a model, which takes minutes; fetch a
-new pack first (`ai/strata`'s own `docker compose up -d strata` on the box, then stop it) so a
-download never runs inside a lease. A host whose model calls should go to Strata sets its
-`EXIST_MODEL_CHAT` to the id Strata serves (`./existential.sh run peers strata --json` lists it).
+Strata fills the RAM it is given with cached experts, and plans from the host's RAM, so keep its
+memory limit (96G in its `docker-compose.yml`) above what the pack needs. On a 24 GB card, about
+64 GB serves the full 262144 context at full speed (about 100 tokens/s; a 250k-token prompt in
+about 90 s). Less RAM means more reads from the SSD, not a failure. Its key is
+`EXIST_FLEET_SECRET` from the box's `.env.shared`, the same on every host that calls it. A lease
+that starts Strata is granted once it serves a model, which takes minutes; fetch a new pack first
+(`docker compose up -d strata` on the box, then `docker compose stop strata`) so a download never
+runs inside a lease. A host whose model calls should go to Strata sets its `EXIST_MODEL_CHAT` to
+the id Strata serves (`./existential.sh run peers strata --json` lists it).
 
 ## WhisperX, for transcription
 
-With `whisperx` in `AI_BOX_SERVICES`, the box transcribes for every host: a `whisperx` lease stops
-everything else and starts the `ai/whisperx` service's image in a container of the lease's own
-(`ai-box-whisperx`, on `AI_BOX_WHISPERX_PORT`, default 8002), so leave the `whisperx` service off
-on the box. Any other mode stops it. Its models download to `volumes/whisperx_cache` on the first
-task. [`transcribe`](../flows/voice-and-photos.md) on any host leases it, uploads the recording, and deletes
-the task on the box once it has the transcript. `transcribe` labels speakers, so the box needs
-`AI_BOX_WHISPERX_HF_TOKEN` (the token `ai/whisperx` documents): without it every task fails.
+With the `whisperx` service on, the box transcribes for every host: a `whisperx` lease stops
+everything else and starts it, and any other mode stops it. Its models download to
+`volumes/whisperx_cache` on the first task. [`transcribe`](../flows/voice-and-photos.md) on any
+host leases it, uploads the recording, and deletes the task on the box once it has the
+transcript. `transcribe` labels speakers, so the box needs `WHISPERX_HF_TOKEN` in
+`ai/whisperx/.env`: without it every task fails.
 
 ## TTS, a lease like the others
 
 Qwen3-TTS needs most of the card while it runs, so it runs only under a `tts` lease. The lease
-frees everything else, then starts the `ai-box-tts` container, the [`ai/qwen3-tts`](../ai/qwen3-tts.md)
-service's image (built on the box from its Dockerfile, Qwen3-TTS at a pinned commit, again when
-that changes); it is granted once the server answers on `AI_BOX_TTS_URL`
-(default `http://localhost:8000`). Any other mode stops the container. Released, it stays up
-until another mode needs the card, so the next TTS lease is granted at once.
+frees everything else, then starts the [`ai/qwen3-tts`](../ai/qwen3-tts.md) service (built on the
+box from its Dockerfile, Qwen3-TTS at a pinned commit); it is granted once the server answers.
+Any other mode stops it. Released, it stays up until another mode needs the card, so the next
+TTS lease is granted at once.
 
-Nothing to clone or set: it runs the VoiceDesign model. The model downloads to
-`volumes/qwen3_tts_cache` the first time the server starts (a few GB), and the first lease builds
-the image too, so it is slow. Another model or flags replace its command, in `.decree/.env`
-(keep `--port 8000`, the gate's; without FlashAttention 2, keep `--no-flash-attn`):
-
-```bash
-AI_BOX_TTS_COMMAND=qwen-tts-demo Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice --device cuda:0 --dtype bfloat16 --no-flash-attn --ip 0.0.0.0 --port 8000
-```
-
-`VoiceDesign` makes a voice from a description; the README's other models are `CustomVoice`
-(its named speakers) and `Base` (clones a voice from a sample). The server answers on `:8000`,
-the Gradio UI and its API.
+It runs the VoiceDesign model, downloaded to `volumes/qwen3_tts_cache` the first time the server
+starts (a few GB), so the first lease is slow. Another model or flags is its `command:` in
+`ai/qwen3-tts/docker-compose.yml` (keep `--port 8000`; without FlashAttention 2, keep
+`--no-flash-attn`). `VoiceDesign` makes a voice from a description; the README's other models
+are `CustomVoice` (its named speakers) and `Base` (clones a voice from a sample). The server
+answers on `:8000`, the Gradio UI and its API.
 
 ## Leases from another host
 
@@ -279,7 +248,7 @@ calls Qwen3-TTS leases it and uses the box's address directly.
 With `automation-host` running and `lease_gpu` on:
 
 1. `id=$(./existential.sh run peers lease <ai-box> tts check)` returns once TTS answers:
-   `podman ps` on the box lists `ai-box-tts`, and `curl -I http://<ai-box>:8000/` answers.
+   `podman ps` on the box lists `qwen3-tts`, and `curl -I http://<ai-box>:8000/` answers.
 2. `jq . .decree/machines/lease_gpu/state/status/resources/gpu.json` shows mode `tts` and one
    holder.
 3. `./existential.sh run peers release <ai-box> tts "$id"`: the holders list is empty. A lease
@@ -291,15 +260,14 @@ A run that failed is in `decree status`, its log under `.decree/runs/<id>/`.
 
 The [GLiNER](../ai/gliner.md) classifier runs on the CPU, so it uses no VRAM and can stay up
 next to everything else. A decree machine can use it as a typed router, a classifier that picks
-one of the labels it is given. Add `gliner` to `AI_BOX_SERVICES` and `containers.sh up` runs it
-as `ai-box-gliner`, behind the gate on `:8090`, its model in
-`volumes/gliner_cache`. Like TTS, it has no stack key.
+one of the labels it is given. With the `gliner` service on, it runs behind the gate on `:8090`,
+its model in `volumes/gliner_cache`. Like TTS, it has no stack key.
 
 ## Summary of stack keys
 
 | Service on `<ai-box>` | Stack keys |
 |---|---|
-| llama.cpp router | `EXIST_MODEL_*` set to model ids it offers (leased), `EXIST_MODEL_URL` for apps that cannot lease, `EXIST_IS_AI_OLLAMA=false` |
+| llama.cpp router | `EXIST_MODEL_*` set to model ids it offers (leased), `EXIST_MODEL_URL` for apps that cannot lease |
 | ComfyUI | `EXIST_IS_AI_COMFYUI=false` (leased) |
 | Qwen3-TTS | none (lease it: `tts`) |
 | GLiNER | none |

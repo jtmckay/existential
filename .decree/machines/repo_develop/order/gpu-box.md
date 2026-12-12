@@ -22,14 +22,16 @@ so the card is taken in turns.
   - GPU containers under rootless podman with CDI;
   - llama.cpp's router-mode command and presets, including why the V-cache type sits per
     model in the preset rather than on the command line;
-  - every GPU service a container `lease_gpu` runs from `automation-host` through the engine's
-    socket, each the image of its `ai/<name>` service (comfyui, llama, qwen3-tts, gliner, strata,
-    whisperx), its data in `volumes/`, so a box needs the checkout and nothing outside it:
-    ComfyUI, llama.cpp and GLiNER (CPU) long-running (restart always, so the engine brings them
-    back at boot), TTS, Strata and WhisperX per lease; none publishes a port: `ai-box-gate`
-    (Caddy) does, letting through only the fleet secret;
-  - checking it works, GLiNER on CPU, and which stack keys to set (`AI_BOX_*` in the box's
-    `.decree/.env`; the stack reaches models through the controller's offers, `04-models.md`).
+  - every AI service on the box is its own `ai/<name>` compose service (comfyui, llama,
+    qwen3-tts, gliner, strata, whisperx), on where its flag is in `.env.shared`, which is also what
+    the box offers; its settings are that service's alone. ComfyUI, llama.cpp and GLiNER (CPU)
+    run all the time; TTS, Strata and WhisperX run per lease, which `lease_gpu` (in
+    `automation-host`, through the engine's socket) starts and stops by name with compose, and
+    which `up -d` leaves alone (their `lease` profile on an AI box). None publishes a port:
+    `ai-box-gate` (Caddy) does, letting through only the fleet secret. Turning the AI box on
+    turns Ollama off and says so: llama.cpp serves the models there;
+  - checking it works, GLiNER on CPU, and which stack keys to set (each service's own `.env`;
+    the stack reaches models through the controller's offers, `04-models.md`).
 - The guide links from the hosting docs, Configuration's model endpoints, and Controller and
   Workers.
 

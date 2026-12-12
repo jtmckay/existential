@@ -42,8 +42,7 @@ It starts with the rest of the stack, and comes back with the container engine a
   for the backups and their restore (`./existential.sh run backup-restore`).
 - **The host's `/`, read-only** at `/host`, for `report_host`'s disks; `nvidia-smi`, on an nvidia
   host, for its VRAM.
-- **The host's own ports** at `host.docker.internal`: a plugin's `localhost` (`.decree/.env`'s
-  `AI_BOX_*_URL`) is swapped for it.
+- **The host's own ports** at `host.docker.internal`: a plugin's `localhost` is swapped for it.
 
 Its reports, leases and notifications name the host (`EXIST_HOST_NAME`), not the container.
 Nothing here puts what it reads in front of a model, which is why it is not `automation`.

@@ -33,7 +33,9 @@ the SSD.
 ```
 
 Pick the pack in `ai/strata/.env` (`STRATA_FAMILY`, `STRATA_MODEL`), or leave both blank to
-let Strata pick one for the card. The packs and their sizes are in
+let Strata pick one. It picks from the card and the whole host's RAM, not the container's limit
+(it only logs a warning about the limit), so on a host with more than 96 GB of RAM, name a pack
+that fits the limit. The packs and their sizes are in
 [upstream's model guide](https://github.com/Niko1221/Strata/blob/main/docs/MODELS.md).
 `./existential.sh && docker compose up -d`, then watch the first download:
 
