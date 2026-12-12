@@ -78,7 +78,7 @@
 // host's lease_gpu (its card, each lease, a hold), reached through the model gateway's pipe
 // (/gpu/box/<host>/..., /gpu/comfy/<host>), since an HTTPS page cannot call a host on plain HTTP.
 document.querySelectorAll('nav a').forEach(a => { a.href = a.dataset.to; });
-const MODES = { llm: ['Language models', 'llama.cpp'], comfy: ['Images', 'ComfyUI'], tts: ['Speech', 'Text to speech'],
+const MODES = { llm: ['Language models', 'llama.cpp'], comfy: ['Images', 'ComfyUI'], tts: ['Speech', 'Qwen3-TTS'],
   strata: ['Strata', 'Large models'], whisperx: ['Transcription', 'WhisperX'], free: ['Free', 'Nothing on the card'] };
 const HOUR = 3600e3, SPANS = { '30m': HOUR / 2, '1h': HOUR, '2h': 2 * HOUR, '4h': 4 * HOUR };
 let span = SPANS[localStorage.getItem('gpuSpan')] ? localStorage.getItem('gpuSpan') : '1h';
