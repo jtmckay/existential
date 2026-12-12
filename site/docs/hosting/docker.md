@@ -32,8 +32,9 @@ sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80
 
 ## Log Rotation
 
-Docker Engine's default `json-file` driver never rotates, so a chatty container can fill the
-disk. `hosting/docker-daemon/daemon.json` caps it at 50 MB × 3 files:
+Every container of the stack already has its log capped (3 × 10 MB, written into each service by
+`./existential.sh`). For other containers on the host, `hosting/docker-daemon/daemon.json` sets
+Docker's default to 50 MB × 3 files:
 
 ```bash
 ./existential.sh run docker-daemon log-rotation

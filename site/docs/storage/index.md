@@ -2,23 +2,16 @@
 sidebar_position: 1
 ---
 
-# Storage Overview
+# Storage
 
-Use what you need. For example, Google Drive for files instead of TrueNAS and Nextcloud.
-
-## What's Important
-
-- **NFS** — Container persistence
-- **Nextcloud** — Desktop and mobile app file sync (image/video upload, etc.), and the file
-  events automations react to
-
-## Components
+Everything the stack keeps is on this host: each service's data under `volumes/<name>`, and your
+own files in `workspace/`. Two things change that, both optional: a NAS, for the bulk files
+([below](#a-nas-for-the-bulk-files)), and Nextcloud, which syncs your files to your devices.
 
 | Service                     | Purpose                | Alternatives                    |
 | --------------------------- | ---------------------- | ------------------------------- |
 | [Nextcloud](./nextcloud.md)    | File sharing & sync    | Dropbox, OneDrive, Google Drive |
 | [Collabora](./collabora.md)    | Nextcloud document editor | OnlyOffice                   |
-| TrueNAS                     | File redundancy & NFS  | —                               |
 
 ## A NAS for the bulk files
 

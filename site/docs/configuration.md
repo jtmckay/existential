@@ -42,8 +42,18 @@ enabled image without touching running containers; `docker compose up -d` switch
 
 ## Models
 
-Every model is named once, in the *Model Selection* block; everything else reads it. Three keys
-point the stack at a model:
+Every model is named once, in the *Model Selection* block; everything else reads it.
+
+Core starts with a small model on the CPU (`qwen3-vl:2b`, through its own Ollama), so everything
+works from the first run, slowly. **A smarter model is the recommended next step**, either:
+
+- **A hosted model:** in `.env.shared`, set `EXIST_MODEL_URL` and `EXIST_MODEL_KEY` below, and
+  `EXIST_MODEL_CHAT` and `EXIST_MODEL_VISION` to its model (or blank), then `./existential.sh` and
+  `docker compose up -d`. Turn Ollama off (`./existential.sh service off ollama`) if nothing else needs it.
+- **A GPU on this host:** `./existential.sh run models` asks which card and how much memory,
+  and picks the biggest model that fits.
+
+Three keys point the stack at a model:
 
 | Key | |
 |---|---|
@@ -51,9 +61,8 @@ point the stack at a model:
 | `EXIST_MODEL_KEY` | The API key that URL wants. Blank sends `EXIST_FLEET_SECRET`, which a controller takes. |
 | `EXIST_MODEL_CHAT` | The chat model. Blank: the first model the URL lists (`/v1/models`). |
 
-With a local GPU, the block is filled from a tier table when the first GPU service is enabled
-(**GPU vendor**, then **VRAM**), and turning on Ollama points `EXIST_MODEL_URL` at it. To change
-the tier:
+With a local GPU, the block is filled from a tier table (**GPU vendor**, then **VRAM**): by
+`run models`, or when the first GPU service beyond Core is turned on. To change the tier:
 
 ```bash
 ./existential.sh run models
@@ -114,8 +123,8 @@ Download sizes:
 
 ## Endpoints — where model calls go
 
-`EXIST_MODEL_URL` (default `http://ollama:11434/v1`) is this host's **OpenAI-compatible `/v1`
-URL**: local ollama, ollama elsewhere, llama.cpp (`http://192.168.1.20:8080/v1`), anything that
+`EXIST_MODEL_URL` is this host's **OpenAI-compatible `/v1` URL** (blank until you set it; turning on
+Ollama sets `http://ollama:11434/v1`): local ollama, ollama elsewhere, llama.cpp (`http://192.168.1.20:8080/v1`), anything that
 answers `/v1/chat/completions`.
 
 - Every caller speaks only `/v1`, so the backend doesn't matter.
@@ -156,7 +165,7 @@ What it changes, in `src/generate-compose.ts`:
 - One nvidia reservation on a host without the runtime fails `docker compose up` for the whole
   stack, which is why it's stripped.
 - Blank falls back to `EXIST_VRAM_GB` (`0` → `none`, a number → `nvidia`); both blank → `none`.
-- `external` turns off local Ollama and asks for a model URL. That's how a GPU-less machine runs
+- `external` turns off local Ollama and asks for a model URL. That's how a GPU-less host runs
   the agent path.
 - e2e runs a tiny model set on CPU (`src/test/fixtures/env.shared`), so it needs no card.
 
@@ -171,7 +180,7 @@ What it changes, in `src/generate-compose.ts`:
 - **`EXIST_USERNAME` / `EXIST_PASSWORD`**: your login for ntfy and every admin account a service
   creates. Blank until a service that needs them is first turned on (Core does), then asked
   once. Enter gives `admin` and a generated 24-character
-  password, which is never printed. A typed password must be 8+ characters of `A-Za-z0-9._-`
+  password, printed once at the end of that run. A typed password must be 8+ characters of `A-Za-z0-9._-`
   (it's written unquoted into many files).
 - **`EXIST_EMAIL`**: blank until an add-on that needs one (Open WebUI, Immich) is first
   enabled, then asked once.
@@ -220,7 +229,7 @@ The rest are for Caddy ([Hostnames that just work](./networking.md#every-other-a
   vault `notes-pull` copies into `workspace/notes/`, read-only). See
   [Storage](./storage/index.md#a-nas-for-the-bulk-files).
 - **`EXIST_BACKUP_RCLONE_REMOTE`**: an rclone remote (`<remote>:<path>`), set by
-  `./existential.sh run rclone`. Blank disables scheduled DB backups.
+  `./existential.sh run rclone`. Blank, each backup run fails and says to run it.
 
 ## Shared service credentials
 

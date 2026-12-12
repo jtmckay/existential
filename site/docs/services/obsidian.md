@@ -24,10 +24,10 @@ is what connects it to everything else here.
 
 ## Why it's the recommendation
 
-The vault is a folder of markdown. That means every automation in this stack can read and
-write your notes with no API, no export step, and no vendor in the middle — the same way
-[LightRAG indexed a vault](../flows/index.md) and the same way any routine you write can drop a file
-into it.
+The vault is a folder of markdown. That means search and every automation in this stack can
+read your notes with no API, no export step and no vendor in the middle, and an agent in
+code-server can edit them with you. Automations never change them: what they write goes in
+`workspace/ai/`.
 
 It also replaces a second app: with the Kanban plugin below, tasks live in the vault too,
 so there's no separate task service, database, or backup sidecar to maintain.
@@ -40,8 +40,8 @@ Task boards live in the vault as markdown, via the community **Kanban** plugin.
 2. Create a note, then right-click it → **New Kanban board** (or use the command palette)
 3. Cards are list items; columns are markdown headings
 
-Because the board is a `.md` file, the same automations that touch notes can add cards.
-Appending a checklist line to the file adds a card to that column.
+Because the board is a `.md` file, an agent in code-server can add cards too: appending a
+checklist line to the file adds a card to that column.
 
 This replaces [Vikunja](../graveyard/index.md), which was retired from the stack — it
 was a second app, database, and backup sidecar for something the vault now does.

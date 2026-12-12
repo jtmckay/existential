@@ -236,19 +236,19 @@ don't memorize the list here. The rest: `test` (bare `test` runs every suite),
 `validate [conventions|drift]`, `e2e` (Core, from a fresh clone), `service [list|on|off]` (a
 picker) and `plugin [list|on|off|update|export]`. The
 first bare run asks one question, `Set up with Core? [Y/n]`: **Core**, the default (code-server,
-ntfy, automation, qmd, Firecrawl; then the login, Enter keeping `admin` and a generated
+ntfy, automation, qmd, Firecrawl, and Ollama with the CPU tier's small model, asking nothing; then the login, Enter keeping `admin` and a generated
 password, printed once; no controller: Loki, Grafana, the model gateway and `fleet_registry` come only with `run
 fleet controller`, by choice; **nothing on the host itself**, no systemd unit, no host daemon)
 or, on n, **a worker** (it asks the controller and its two secrets, and runs nothing but `report_host` and `pull_existential`). With
 no terminal it asks nothing and builds Core as it ships. **An answer is never asked twice**:
 each is kept the moment it is given (`EXIST_HOST_ROLE` and the rest in `.env.shared`), and a tool
 a step lacks is offered for install, commands shown, Enter to run (sudo only on that yes), so
-setup goes on with Enter after Enter. Either way one step is left, the model
-(`EXIST_MODEL_URL`, `EXIST_MODEL_KEY`). Later, `run fleet controller|join` does either by hand. A
+setup goes on with Enter after Enter. Core's run ends recommending a smarter model (a hosted
+`EXIST_MODEL_URL` and `EXIST_MODEL_KEY`, or a GPU tier with `run models`). Later, `run fleet controller|join` does either by hand. A
 host with neither docker nor podman is always a worker, set up with the host's own decree and
 yq, so `plugin on` is host code (bash 3.2). Only an email is asked, when an enabled
 service first uses one; the hardware questions
-(`src/lib/models.sh`) wait for the first enabled service that reserves a GPU. e2e answers one question — **does a fresh
+(`src/lib/models.sh`) wait for the first enabled service beyond Core that reserves a GPU. e2e answers one question — **does a fresh
 install come up working?** — and **an e2e check is a markdown file in `src/test/e2e/checks/`**,
 so adding a check is adding a file. → `setup.md`
 
@@ -311,7 +311,7 @@ from the repo root against the generated `docker-compose.yml`.
 - **Every notification names its ntfy topic** (`decree emit --machine notify --param
   ntfy_topic=<topic>`), one of the Topics table on `site/docs/services/ntfy.md`: `host` for the
   server's own news (Grafana, health, backups, updates; a plugin doing that work carries
-  `x-exist-topic: host`, which routes its failed runs too), `decree`, `suggestions`, `digest`,
+  `x-exist-topic: host`, which routes its failed runs too), `decree`, `suggestions`, `digest`, `meals`,
   `exist`. A new topic is a row there first; `test plugins` checks both ways.
 - **Every container's log is capped** (json-file, 3 × 10 MB): `generate-compose.ts` writes
   it into each service, because docker never trims one. A template sets `logging:` only to
@@ -347,7 +347,7 @@ from the repo root against the generated `docker-compose.yml`.
   `.env.exist.shared`'s *Model Selection* block. **Never hardcode a model tag in a service** —
   consumers read those keys (ollama migrations name an `OLLAMA_ROLE`, not a tag). → `models.md`
 - **One model address; the fleet spreads models.** `EXIST_MODEL_URL` is this host's
-  **OpenAI-compatible `/v1` base URL** (blank: no model yet), with `EXIST_MODEL_KEY` its key
+  **OpenAI-compatible `/v1` base URL** (blank: no model yet; with Core's Ollama on, `http://ollama:11434/v1`), with `EXIST_MODEL_KEY` its key
   (blank: the fleet secret) and `EXIST_MODEL_CHAT` blank meaning the first model it lists; a
   hosted LLM, ollama, llama.cpp, Strata and the controller's `ai/model-gateway` all serve it;
   ollama-only steps (pull, unload, `/api/*`) run only when ollama is enabled. Decree scripts
@@ -425,8 +425,8 @@ like any other (`decree install --cron <name>` installs its cron files again aft
 know and skip what is off here. The daemon rescans cron files every tick.
 
 **Opt-in is the rule.** A new `automation` project starts with `PLUGIN_DEFAULTS`: `note_watch`,
-`reconcile`, `service_health`, `pi` (code-server's agents need its lib), `file_advise` and
-`you_were_here`, and nothing else; a project's kernel (`plugin_kernel`: `notify`, `decree_prune`
+`reconcile`, `service_health`, `pi` (code-server's agents need its lib), `file_advise`,
+`you_were_here` and `ollama_pull` (Core's Ollama gets its model), and nothing else; a project's kernel (`plugin_kernel`: `notify`, `decree_prune`
 and, in `automation`, `skill`) comes with the first plugin turned on there. Anything new ships off, as a plugin a
 person turns on with its section on a Guide page; never add a default, an always-installed
 machine, or an example file to copy by hand.

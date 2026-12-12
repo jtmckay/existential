@@ -13,15 +13,7 @@ Simple HTTP-based pub-sub notification service. Send notifications to your phone
 
 ## Getting Started
 
-1. Enable it in `.env.shared`:
-   ```
-   EXIST_IS_SERVICES_NTFY=true
-   ```
-2. Render and start, from the repo root:
-   ```bash
-   ./existential.sh && docker compose up -d
-   ```
-That is the whole setup. ntfy's `server.yml` denies every publish by default, so a fresh
+It is in [Core](../intro.md#what-core-installs), on from the start: there is nothing to set up. ntfy's `server.yml` denies every publish by default, so a fresh
 install would otherwise accept nothing until someone ran a manual command — which is exactly
 the sort of step that gets missed and then looks like a broken notification path. Its
 `entrypoint.sh` creates two users on first boot: your admin login, from `NTFY_ADMIN_USER` /
@@ -35,7 +27,7 @@ run that fails or waits for you says so ([Decree](../decree/decree.md#when-a-run
 
 ### Subscribe
 
-Install the ntfy app (or open ntfy in a browser: `https://<machine>.<tailnet>.ts.net:8443` in
+Install the ntfy app (or open ntfy in a browser: `https://<host>.<tailnet>.ts.net:8443` in
 Core), sign in with the admin login above, and subscribe to each topic below that you want on
 your phone. Check it with `./existential.sh test ntfy`.
 
@@ -47,7 +39,7 @@ Every notification the stack sends goes to one of these, and nothing else
 
 | Topic | What arrives |
 |---|---|
-| `host` | The server: every [Grafana](../hosting/grafana.md) alert (a failed backup or host run, a backup that stopped, a container that stopped, a host that stopped reporting), health checks, service tests (`triage`), image and Ubuntu updates, `pull-existential`, workspace sync holding a large delete, and a failed run of any plugin tagged `x-exist-topic: host` |
+| `host` | The server: every [Grafana](../hosting/grafana.md) alert (a failed backup or host run, a backup that stopped, a container that stopped, a host that stopped reporting), health checks, service tests (`triage`), pinned images behind (`check_versions`), `pull_existential`, workspace sync holding a large delete, and a failed run of any plugin tagged `x-exist-topic: host` |
 | `decree` | Your automations: a run that failed or waits for you, an automation built for you to review (`develop`, `reconcile`), an agent task done, Gmail needing a new grant |
 | `suggestions` | What you could turn on: [file advice](../flows/tell-it-once.md#drop-a-file-in-a-folder-and-the-next-step-happens), automations proposed from a note, machines another stack offers or asks for |
 | `digest` | What you read: you-were-here, look-back, the newsletter, note connections, a developed idea |
@@ -69,7 +61,7 @@ Ntfy emojis: https://docs.ntfy.sh/emojis/
 ```bash
 curl -d "Backup completed successfully" \
   -H "Authorization: Bearer tk_REPLACE_BOT_TOKEN" \
-  https://<machine>.<tailnet>.ts.net:8443/exist/backup
+  https://<host>.<tailnet>.ts.net:8443/exist/backup
 ```
 
 ## Services
@@ -83,9 +75,9 @@ overrides it.
 
 | Endpoint | Core (Tailscale) | Caddy add-on |
 |---|---|---|
-| Web Interface | `https://<machine>.<tailnet>.ts.net:8443` | `https://ntfy.<domain>` |
-| API | `https://<machine>.<tailnet>.ts.net:8443/{topic}` | `https://ntfy.<domain>/{topic}` |
-| Health Check | `https://<machine>.<tailnet>.ts.net:8443/v1/health` | `https://ntfy.<domain>/v1/health` |
+| Web Interface | `https://<host>.<tailnet>.ts.net:8443` | `https://ntfy.<domain>` |
+| API | `https://<host>.<tailnet>.ts.net:8443/{topic}` | `https://ntfy.<domain>/{topic}` |
+| Health Check | `https://<host>.<tailnet>.ts.net:8443/v1/health` | `https://ntfy.<domain>/v1/health` |
 
 ## Debugging
 

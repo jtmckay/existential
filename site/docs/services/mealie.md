@@ -44,9 +44,9 @@ compose file or `.env`. There is nothing here for `.env.exist.shared`'s model-ro
 into, so this is a manual, one-time step if you want it:
 
 1. Log in as an admin and go to **Admin > AI Providers**.
-2. Add a provider pointing at this stack's ollama over Docker DNS:
-   - Base URL: `http://ollama:11434/v1`
-   - API key: anything non-empty — ollama doesn't check it (`ollama` works)
+2. Add a provider pointing at this stack's model:
+   - Base URL: your `EXIST_MODEL_URL` (`http://ollama:11434/v1` with Ollama on)
+   - API key: your `EXIST_MODEL_KEY`, or the fleet secret when that is blank (Ollama takes any)
    - Model: whatever this stack's `.env.shared` currently has for `EXIST_MODEL_CHAT` (text
      parsing) or `EXIST_MODEL_VISION` (image parsing) — both point at the same tag by default
    - Assign it as the **Default** provider (text) and/or **Image** provider
@@ -55,6 +55,5 @@ into, so this is a manual, one-time step if you want it:
    untested end-to-end against Mealie's audio-import flow, but worth trying if you want that role
    filled too.
 
-Because this is UI/DB config rather than an env var, it does **not** get reset by
-`./existential.sh` or survive a `reset` — it lives in the `mealie_pg_data` volume like everything
-else you enter in the app.
+Because this is UI/DB config rather than an env var, neither `./existential.sh` nor `reset`
+touches it: it lives in the `mealie_pg_data` volume like everything else you enter in the app.

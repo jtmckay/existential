@@ -11,7 +11,7 @@ sidebar_position: 3
 - Alternatives: a small LLM constrained by a reply schema
 
 A small classifier on the CPU: given a text and a set of labels, it picks one, with a
-confidence. decree uses it as a **typed router** (`router:` on a model decision), which cannot
+confidence. decree can use it as a **typed router** (`router:` on a model decision), which cannot
 answer outside the options and costs no GPU time.
 
 ```bash

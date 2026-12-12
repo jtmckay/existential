@@ -19,13 +19,13 @@ const FeatureList: FeatureItem[] = [
     ),
     description: (
       <>
-        Notes, photos, voice memos, voice assistant, every question you ask an AI — captured the
-        moment they happen, from whatever app is already open.
+        Notes, photos, voice memos, what you say to the house: each lands in the same place, from
+        whatever app you already use.
       </>
     ),
   },
   {
-    title: 'Workspace',
+    title: 'Environment',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={styles.featureIcon}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257v-1.007m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25m18 0A2.25 2.25 0 0018.75 3H5.25A2.25 2.25 0 003 5.25m18 0V12a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 12V5.25" />
@@ -33,8 +33,8 @@ const FeatureList: FeatureItem[] = [
     ),
     description: (
       <>
-        One shared space where your notes, files, and tools live side by side, synced to
-        everywhere you work.
+        One folder of plain text: your notes, the routines you set up, and what the AI writes back,
+        side by side.
       </>
     ),
   },
@@ -47,8 +47,8 @@ const FeatureList: FeatureItem[] = [
     ),
     description: (
       <>
-        Rules that watch the workspace and act on it — filing, tagging, reminding — so nothing
-        needs revisiting by hand.
+        Routines you turn on watch that folder and act: they file, summarize and remind, and your
+        phone hears when one needs you.
       </>
     ),
   },

@@ -486,8 +486,8 @@ assert_exit "validate unknown-name → exit 1"         1 bash "$EXISTENTIAL" val
 echo ""
 echo "=== Core: membership ==="
 
-assert_eq "Core ships exactly its five services on" \
-    "EXIST_IS_AI_FIRECRAWL EXIST_IS_AI_QMD EXIST_IS_SERVICES_AUTOMATION EXIST_IS_SERVICES_CODE_SERVER EXIST_IS_SERVICES_NTFY" \
+assert_eq "Core ships exactly its six services on" \
+    "EXIST_IS_AI_FIRECRAWL EXIST_IS_AI_OLLAMA EXIST_IS_AI_QMD EXIST_IS_SERVICES_AUTOMATION EXIST_IS_SERVICES_CODE_SERVER EXIST_IS_SERVICES_NTFY" \
     "$(grep -oE '^EXIST_IS_[A-Z_]+=true' "${REPO}/.env.exist.shared" | cut -d= -f1 | sort | xargs)"
 _beyond_core="$(for n in $(sed -n 's/^PLUGIN_DEFAULTS="\(.*\)"$/\1/p' "${REPO}/src/utils/plugin.sh"); do
     grep -qx 'x-exist-project: automation' "${REPO}/workspace.example/.decree/plugins/${n}.md" 2>/dev/null || echo "$n"; done | xargs)"

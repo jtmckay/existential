@@ -9,7 +9,7 @@ sidebar_position: 5
 - License: [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 - Alternatives: Nginx, Traefik, Nginx Proxy Manager, HAProxy
 
-Reverse proxy — access everything hosted on different machines and ports through a single externally accessible port.
+The reverse proxy that gives every app beyond Core its own `https://<slug>.<domain>` name, on one port.
 
 ## Turning it on
 
@@ -48,7 +48,7 @@ Re-mint the leaf (the CA, and every device's trust in it, survives):
 For a certificate every device already trusts, with nothing to install, use
 [a domain you own](../networking.md#a-domain-you-own). For names that
 resolve with the internet down, add [piHole](./pihole.md) and point your router's DNS at this
-machine.
+host.
 
 ## Auth at the edge
 
@@ -77,20 +77,7 @@ Nothing in the stack publishes a service to the internet. If you do it yourself,
 and create each service's first account before you open the port: on several of them, whoever
 arrives first becomes the admin.
 
-## Port Binding Note
-
-Ports exposed to the Docker host using `port: 8421:80` bind the host port to the Docker port at `:80`. However, if another container within the Docker network is accessing that container, it will still use `:80` — not `:8421`.
-
 ## Privileged Port Error
 
-To allow binding to port 80 without root, add to `/etc/sysctl.conf`:
-
-```
-net.ipv4.ip_unprivileged_port_start=80
-```
-
-Apply immediately:
-
-```bash
-sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80
-```
+Caddy listens on 80 and 443. Where it can't bind them without root (rootless podman), see
+[Docker → Privileged Port Error](./docker.md#privileged-port-error).

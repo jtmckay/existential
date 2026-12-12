@@ -1,0 +1,23 @@
+.folder {
+  padding: 5rem 0;
+  text-align: center;
+  background: var(--ifm-color-emphasis-100);
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.title {
+  margin-bottom: 1.5rem;
+}
+
+.lede {
+  max-width: 38rem;
+  margin: 0 auto 1.25rem;
+  font-size: 1.15rem;
+  line-height: 1.65;
+  color: var(--ifm-color-emphasis-800);
+}
+
+.lede:last-child {
+  margin-bottom: 0;
+}

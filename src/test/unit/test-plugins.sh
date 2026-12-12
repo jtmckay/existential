@@ -45,7 +45,7 @@ installed() { (cd "${1:-$D}/plugins" && ls *.md 2>/dev/null | sed 's/\.md$//' | 
 echo ""; echo "=== new ==="
 plug seed automation >/dev/null
 assert_eq "a new project gets the defaults, its kernel and what they need" \
-    "agent automation_propose decree_ai decree_order decree_prune decree_skill develop file_advise firecrawl fleet model note_watch notify pi reconcile rss service_health skill you_were_here" "$(installed)"
+    "agent automation_propose decree_ai decree_order decree_prune decree_skill develop file_advise firecrawl fleet model note_watch notify ollama_pull pi reconcile rss service_health skill you_were_here" "$(installed)"
 assert_eq "...each installed" "yes" "$(is_file "${D}/machines/you_were_here/machine.yml")"
 assert_eq "...and their cron files (service_health's)" "yes" "$(is_file "${D}/machines/service_health/cron/health-checks.md")"
 assert_has "file_advise's list names what is off" "$(cat "${D}/plugins.tsv")" "newsletter	off"

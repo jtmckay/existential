@@ -12,7 +12,7 @@ their own. When you stop paying attention is exactly when it keeps going.
 
 ### Won't setting it up become the procrastination?
 
-Setup is one evening: [install](./getting-started.md), point it at a model, turn on what you
+Setup is one evening: [install](./getting-started.md), give it a smarter model, turn on what you
 want from [What It Does](./flows/index.md). After that it runs. Tinkering is there if you want
 it, and optional.
 
@@ -31,8 +31,9 @@ them. After setup, you write notes and answer your phone.
 
 ### What if I don't have a GPU?
 
-Core doesn't need one. Point it at a hosted model, or at another computer that has a GPU
-([Configuration](./configuration.md#gpu-vendor)).
+Core doesn't need one: it starts with a small model on the processor. For a smarter one, point
+it at a hosted model, or at another computer that has a GPU
+([Configuration](./configuration.md#models)).
 
 ### Do I have to turn everything on?
 

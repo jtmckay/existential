@@ -108,8 +108,8 @@ disk.
 
 ## 4. Read the result
 
-Every run writes to `workspace/.decree/runs/<id>/` (the repo's `.decree/runs/<id>/` for the
-backup daemon's), with the `id` the API returned.
+Every run writes to `workspace/.decree/runs/<id>/` (the repo's `.decree/runs/<id>/` for
+`automation-host`'s), with the `id` the API returned.
 
 - `message.md`: the message, with the run's `state` in its frontmatter. `done` and `failed` are
   final.

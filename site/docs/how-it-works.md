@@ -16,16 +16,18 @@ flowchart TB
 
     subgraph core["Core"]
         ts["Tailscale (host)<br/><i>real HTTPS on every device you log in</i>"]
-        cs["code-server<br/><i>editor + terminal · claude · opencode</i>"]
+        cs["code-server<br/><i>editor + terminal · claude · opencode · pi</i>"]
         ws["<b>workspace/</b><br/><i>notes/ · .decree/</i>"]
         dec["decree<br/><i>runs workspace/.decree, nobody present</i>"]
         ntfy["ntfy<br/><i>tells you it finished</i>"]
+        tools["qmd · Firecrawl<br/><i>search · the web</i>"]
+        llm["Ollama<br/><i>a small model on the CPU</i>"]
     end
 
-    model["A model at an OpenAI-compatible /v1 URL<br/><i>ollama · llama.cpp · another box</i>"]
+    model["A smarter model, recommended<br/><i>hosted · a GPU here · another box</i>"]
 
     subgraph addons["Optional add-ons"]
-        ai["Local AI<br/><i>Ollama · qmd · Firecrawl</i>"]
+        ai["Local AI<br/><i>llama.cpp · ComfyUI · Strata</i>"]
         voice["Voice &amp; Home<br/><i>Home Assistant · wyoming-whisper · wyoming-piper</i>"]
         files["Capture<br/><i>Nextcloud syncs workspace/</i>"]
         more["Network · Monitoring · Apps<br/><i>Caddy · Dashy · Grafana · Actual Budget · …</i>"]
@@ -37,8 +39,11 @@ flowchart TB
     cs <--> ws
     dec <--> ws
     dec --> ntfy
-    cs -. opencode .-> model
-    dec -.->|model.sh| model
+    cs -. opencode · pi .-> llm
+    dec -.->|model.sh| llm
+    cs --> tools
+    dec --> tools
+    model -. replaces .-> llm
     ai -. serves .-> model
     files <-. sync .-> ws
 
@@ -48,7 +53,7 @@ flowchart TB
     classDef ext fill:#fff,stroke:#666,stroke-dasharray:4 3,color:#333
     class you me
     class ws hub
-    class ts,cs,dec,ntfy box
+    class ts,cs,dec,ntfy,tools,llm box
     class model,ai,voice,files,more ext
     style core fill:#fcfcfc,stroke:#027bcb,stroke-width:2px,color:#014d80
     style addons fill:#fff,stroke:#999,stroke-dasharray:4 3,color:#333
@@ -60,18 +65,19 @@ flowchart TB
    automations). code-server opens it with `claude` and `opencode` in the terminal.
    [Nextcloud](./storage/nextcloud.md) can sync it to other devices.
 2. **decree runs it.** Machines in `workspace/.decree/` run on a schedule, a file change, an
-   inbox message or a call to the [automation API](./decree/api.md), and report through ntfy. Each is a [plugin](./plugins/index.md),
-   off until turned on. With Monitoring, run logs go to Loki.
-3. **A model is a URL.** Everything that needs one uses an OpenAI-compatible `/v1` address:
-   Ollama here, llama.cpp on [another box](./hosting/ai-box.md), anything that serves `/v1`.
+   inbox message or a call to the [automation API](./decree/api.md), and report through ntfy. Each is a [plugin](./plugins/index.md):
+   a few are on from the start, the rest off until turned on. With Monitoring, run logs go to Loki.
+3. **A model is a URL.** Everything that needs one uses an OpenAI-compatible `/v1` address.
+   Core's is its own Ollama, with a small model on the CPU. A smarter one is the recommended
+   upgrade: a hosted model, a GPU here, or llama.cpp on [another box](./hosting/ai-box.md).
 
 ## The AI, slot by slot
 
-Search, the web and pi are in Core; every other row is a flag.
+Search, the web, pi and a small model are in Core; every other row is a flag.
 
 | Slot | Ships as | What it does |
 |---|---|---|
-| **Models** | [Ollama](./ai/ollama.md), or any OpenAI-compatible server | Serves the models at `EXIST_MODEL_URL`, the one address everything uses: [Configuration](./configuration.md#endpoints--where-model-calls-go). |
+| **Models** | [Ollama](./ai/ollama.md) with a small CPU model in Core, or any OpenAI-compatible server | Serves the models at `EXIST_MODEL_URL`, the one address everything uses: [Configuration](./configuration.md#endpoints--where-model-calls-go). |
 | **Agent** | [pi](./ai/pi.md) | An agent with tools on the same model URL, in code-server's terminal and your automations. Baked in. |
 | **Search** | [qmd](./ai/qmd.md) | Your notes, PDFs and Word files by meaning and exact words, for you and every agent. CPU only, no model needed. |
 | **The web** | [Firecrawl](./ai/firecrawl.md) | Turns a URL into markdown a model can read. |
@@ -156,7 +162,8 @@ Everything joins one Docker network, `exist`, and reaches the rest by container 
 http://ollama:11434     http://firecrawl:3002     http://automation-api:8801
 ```
 
-- Core's two web apps publish one port each, on loopback, for `tailscale serve`.
+- Core's two web apps publish one port each: on loopback while `tailscale serve` serves them,
+  on every address without it.
 - Other services publish nothing; browsers reach them through Caddy at `https://<slug>.<domain>`.
 - Containers talk plain HTTP by name.
 
@@ -194,7 +201,8 @@ Even on one host, think of it as separate stacks, so moving one later is a confi
 
 ┌─ Core stack ─────────────┐   The actual system.
 │  code-server, decree,    │   Wants CPU and RAM, no GPU.
-│  ntfy                    │   One network, container-name DNS.
+│  ntfy, qmd, Firecrawl,   │   One network, container-name DNS.
+│  Ollama (small model)    │
 └──────────────────────────┘
 
 ┌─ AI box ─────────────────┐   The models.

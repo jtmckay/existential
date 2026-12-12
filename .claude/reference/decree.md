@@ -65,7 +65,7 @@ its `plugin on` line on some docs page (validate conventions).
   every file it touched. A plugin file of yours in `workspace/.decree/plugins/` turns on the
   same way. **Opt-in is the rule**: a new workspace gets `PLUGIN_DEFAULTS` once (`plugin
   seed`, from `exist.initial.sh`, when the project has no plugin and no machine): `note_watch`,
-  `reconcile`, `service_health`, `pi`, `file_advise` and `you_were_here`. Everything else, in
+  `reconcile`, `service_health`, `pi`, `file_advise`, `you_were_here` and `ollama_pull`. Everything else, in
   every project, is off until a person turns it on.
 - **`plugin off <name>`** takes away its file, what it added, and (by a bare `decree install`)
   its machine; its `state/` and the store stay. What it needed stays on, named if nothing else

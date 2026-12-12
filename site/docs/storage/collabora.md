@@ -17,7 +17,7 @@ documents, plenty for a household.
 
 ## Domain Setup
 
-Point the `collabora` subdomain in your DNS to Caddy, and ensure Caddy proxies to the Collabora container.
+The editor is reached at `https://collabora.<domain>`, so it needs [Caddy](../hosting/caddy.md) on.
 
 ## Setup with Nextcloud
 
@@ -58,4 +58,4 @@ the frame ("Failed to load Nextcloud Office").
 
 No manual `trusted_proxies` step is needed for this integration — Nextcloud reapplies it (along
 with `trusted_domains`, `overwritehost`, `overwriteprotocol`) from the environment on every start;
-see `site/docs/storage/nextcloud.md`.
+see [Nextcloud → Setup](./nextcloud.md#setup).

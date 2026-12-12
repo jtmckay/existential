@@ -18,16 +18,11 @@ There is no compose file and no `<slug>.EXIST_DOMAIN` hostname. It edits files i
 the directory [Nextcloud](../storage/nextcloud.md) syncs.
 :::
 
-## Why the desktop app rather than a hosted one
+## Use the desktop app, don't host it
 
-The stack already has an in-browser editor: [Collabora](../storage/collabora.md) is wired into
-Nextcloud and handles quick edits from any device. ONLYOFFICE Desktop covers the other case
-— long editing sessions, heavy documents, and full Office format fidelity — running locally
-against the same synced folder.
-
-ONLYOFFICE's own document server was
-[tried and retired](../graveyard/index.md) from this stack; Collabora fills
-that role now. The desktop editors are a separate product and a separate decision.
+The desktop editors are free and edit everything. ONLYOFFICE's own web version, the document
+server, is not worth hosting: editing needs a paid licence. For editing in a browser the stack has
+[Collabora](../storage/collabora.md), wired into Nextcloud.
 
 ## Setup
 

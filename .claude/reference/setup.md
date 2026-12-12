@@ -79,7 +79,8 @@ build leaves `EXIST_CORE_BIND` as the host last set it: Tailscale is out of sigh
 worker's run ends with `_worker_summary`: controller, alloy, daemon, boot, last report. With no terminal nothing is asked:
 Core as it ships, `admin` and a generated password. `_report_core` prints code-server's address every run (its tailnet name, else
 `EXIST_DOMAIN`, the nip.io one), the login and ntfy's address once, and
-`_report_model` says every run that there is no model until `EXIST_MODEL_URL` is set. Later,
+`_report_model` says every run that Core's small CPU model is worth upgrading (a hosted
+`EXIST_MODEL_URL`, or `run models`), until one is picked, or that there is no model at all. Later,
 `run fleet controller` and `run fleet join <controller>` do either by hand. With every
 `EXIST_IS_*` false, `_build` stops at "nothing is on yet". A worker is any host whose repo `.decree` has `report_host` on
 (`.decree/plugins/report_host.md`, `_is_worker`), and the controller is the worker with no `EXIST_CONTROLLER` (`_is_controller`).
@@ -125,7 +126,7 @@ takes a model name instead of a number (`custom:<tag>`) — see `.claude/referen
 
 Nothing in the catalog (`workspace.example/.decree/plugins/`) is on. A plugin is on in a
 project when its file is in that project's `.decree/plugins/` (the workspace's, or the repo's
-own, which `backup` and `host` share); a new workspace gets `PLUGIN_DEFAULTS` once (`plugin
+own, for `host`); a new workspace gets `PLUGIN_DEFAULTS` once (`plugin
 seed`). `./existential.sh plugin on|off <name>` (`src/plugins.sh`, `src/utils/plugin.sh`)
 copies it and all it needs into, or takes it out of, each project its `x-exist-project` names,
 and `decree install`s; `plugin update` is the only thing that ever replaces an installed one.

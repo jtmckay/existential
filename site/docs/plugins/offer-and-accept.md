@@ -18,9 +18,9 @@ code-server, Nextcloud and `automation-host`.
 
 ## What `./existential.sh` does with yours
 
-It installs the repo's plugins (`workspace.example/.decree/plugins/`, the ones on) into the same folder, at the
-checkout's version on every run, and leaves alone any plugin file whose name is not one of the
-repo's. Give yours a name of its own: one the repo ships is refused.
+`./existential.sh plugin on` installs the repo's plugins (`workspace.example/.decree/plugins/`) into the same
+folder, and only `plugin update` ever replaces one. It leaves alone any plugin file whose name is
+not one of the repo's. Give yours a name of its own: one the repo ships is refused.
 
 `automation-host` installs only the repo's plugins. Nothing written in the
 workspace runs there.
@@ -30,7 +30,7 @@ workspace runs there.
 - A `cron:` file in the plugin.
 - A file change: an entry in `.decree/handlers.yml` naming the machine, which works at once.
   `x-exist-handlers` in the plugin, and `x-exist-when` (a kind of note, for `note_watch`), are
-  wired the next time `./existential.sh` runs on the host.
+  wired by `./existential.sh plugin on <name>` on the host.
 - A message: `decree emit --machine <name>`.
 
 ## Offers

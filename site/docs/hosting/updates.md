@@ -11,8 +11,7 @@ every 15 minutes:
 1. `git pull`, fast-forward only. A checkout someone is working in (not on `main`, with
    a tracked file changed or commits of its own; untracked files do not count), or an upstream that was rewritten, is left
    exactly as it is, and your phone says why, once.
-2. `./existential.sh`, which installs the new version of every plugin you have on, and moves
-   your rendered compose files to every image the pull changed (in a terminal it asks first).
+2. `./existential.sh`, which moves your rendered compose files to every image the pull changed (in a terminal it asks first).
 3. `docker compose up -d`, then `docker image prune -a`: every image no container uses, old
    versions included, is deleted, and so is the build cache the decree image leaves. A worker
    with neither docker nor podman skips this step.

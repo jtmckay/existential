@@ -367,7 +367,7 @@ id=$(./existential.sh run peers lease <ai-box> comfy my-batch)
 
 From a browser, the controller's **GPUs page** (`https://grafana.<domain>/gpu`, linked from
 Grafana's Hosts dashboard) shows each GPU box live: the mode its card is in, who holds it until
-when, and who waits. Its buttons take the card for an hour in one mode, or `free` (none of the
+when, and who waits. Its buttons take the card for 30 minutes to 4 hours in one mode, or `free` (none of the
 box's services, for your own use), after whatever is ahead in line; **Release** gives it back
 sooner. Either way the card is then shared again in whatever mode it was left: the next lease
 that asks swaps it. The page asks for the fleet secret once ([model gateway](../ai/model-gateway.md#the-gpus-page)).
@@ -401,14 +401,14 @@ fleet_done llm
 ```
 
 `llm`, `strata`, `comfy` and `tts` all work this way; decree gives every script the two lines
-from `.decree/.env`. The plugin file says the rest. It is written from the controller's checkout
-at each `./existential.sh`, so to update it, run the command again.
+from `.decree/.env`. The plugin file says the rest. The gateway builds it from the controller's checkout, so to
+update it, run the command again.
 
 ### Moving a service to another host
 
 What a box offers is `AI_BOX_SERVICES` in its `.decree/.env` (default `llm,comfy,tts`). To
 move ComfyUI, take `comfy` out there and offer it on the other host. The box's next report,
-within 5 minutes, leaves it out (`decree emit --machine reporting </dev/null` sends one now).
+within 5 minutes, leaves it out (`echo | docker exec -i automation-host decree emit --machine report_host` sends one now).
 A lease held on the old host runs until it is given back, and the next lease is asked of the
 new one, so no run is cut off and no caller's settings change.
 

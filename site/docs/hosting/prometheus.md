@@ -36,7 +36,8 @@ Pushgateway, and it is the one to graph if you want a single answer to "is anyth
 | `exist_service_healthy` | `service`, `category` |
 
 It is `1` when that service's own `exist.test.sh` passes and `0` when it does not — the same
-check `./existential.sh test services` runs, on a schedule. Triage is on by default and quiets
+check `./existential.sh test services` runs, on a schedule, once triage is on
+([Every service checked](../flows/looks-after-itself.md#every-service-checked)). It quiets
 itself as the stack stays green, backing its interval off while everything passes and tightening
 up again when something breaks. It notifies on **change** only, so a healthy stack is silent and
 a newly broken service is not.
@@ -55,9 +56,8 @@ see above).
 
 **There is no Alertmanager in this stack.** These rules are visible at
 `https://prometheus.<domain>/alerts` and nowhere else. The alerts that reach you are
-[Grafana](./grafana.md)'s, off Loki: a run in a host's own project (`automation-host`) that ends
-in `failed`, and a backup machine with no run ended `done` in 48 hours, each send an ntfy
-notification.
+[Grafana](./grafana.md)'s, off Loki: a failed run in a host's own project, a backup that stopped,
+a container that stopped and a host that stopped reporting each send an ntfy notification.
 The `automation` daemon reports its own failed and waiting runs without either
 ([When a run needs you](../decree/decree.md#when-a-run-needs-you)).
 

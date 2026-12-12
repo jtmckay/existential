@@ -4,20 +4,21 @@ sidebar_position: 3
 
 # On your phone
 
-Three of the services here ship Android apps, so the parts of the stack you reach for most
-come with you. None of this is deployed by Existential — they're clients you install.
+These services ship Android apps, so the parts of the stack you reach for most come with you. None of this is deployed by Existential — they're clients you install.
 
 | App | What it gives you |
 |---|---|
+| [ntfy](./ntfy.md) | The stack's notifications: the digest, a run that needs you, something broken |
+| [Immich](./immich.md) | Your photos, and camera-roll backup |
 | [Home Assistant](./homeassistant.md) | House controls and automations, plus presence detection from the phone itself |
 | [Obsidian](./obsidian.md) | The vault, editable offline; changes reconcile when the folder next syncs |
 | [Nextcloud](../storage/nextcloud.md) | Files on demand, and automatic camera-roll upload |
 
 ## Camera roll
 
-The Nextcloud app's auto-upload is the simplest way to get photos off the phone and onto your
-own disks. Point it at the directory [Immich](./immich.md) watches and new photos land in the
-library without a manual import step.
+[Immich](./immich.md)'s own app backs up your camera roll. Nextcloud's auto-upload, pointed at a
+folder in `workspace`, is for what a routine should read: a photo of a receipt or a whiteboard
+becomes text ([Voice and Photos](../flows/voice-and-photos.md)).
 
 ## Keeping the vault in step
 

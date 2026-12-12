@@ -717,10 +717,19 @@ _report_dashboard() {
     echo "  Every core service is linked from there."
 }
 
-# No model yet: the one thing left to set, said at the end of every run until it is.
+# The model, said at the end of every run until it is done: Core's small CPU model is worth
+# upgrading (EXIST_VRAM_GB blank: no tier was picked), and no model at all is left to set.
 _report_model() {
-    grep -qE '^EXIST_IS_SERVICES_(AUTOMATION|CODE_SERVER)=true' "${SCRIPT_DIR}/.env.shared" 2>/dev/null || return 0
-    grep -qE '^EXIST_MODEL_URL=.+' "${SCRIPT_DIR}/.env.shared" && return 0
+    local f="${SCRIPT_DIR}/.env.shared"
+    grep -qE '^EXIST_IS_SERVICES_(AUTOMATION|CODE_SERVER)=true' "$f" 2>/dev/null || return 0
+    if grep -q '^EXIST_MODEL_URL=http://ollama:11434/v1$' "$f" && grep -q '^EXIST_VRAM_GB=$' "$f"; then
+        echo ""
+        echo "  Your AI is a small model on this host's CPU: it works, slowly. For a smarter one"
+        echo "  (recommended): a hosted model (EXIST_MODEL_URL, _KEY and _CHAT in .env.shared), or a GPU"
+        echo "  here (./existential.sh run models): https://existential.company/docs/configuration#models"
+        return 0
+    fi
+    grep -qE '^EXIST_MODEL_URL=.+' "$f" && return 0
     echo ""
     echo "  No model yet. In .env.shared set EXIST_MODEL_URL (an OpenAI-compatible /v1 URL: a hosted"
     echo "  LLM, or your controller's) and, for a hosted LLM, EXIST_MODEL_KEY. Then run this again."
@@ -953,14 +962,16 @@ _render() {
 }
 
 # The two hardware questions, asked once and only when they matter: Core needs
-# no GPU, so the first run never asks. They wait until an enabled service
-# reserves one. EXIST_GPU_VENDOR is the record of having asked, and
-# `run models` is the way back. Blank until then resolves to `none`.
+# no GPU, so the first run never asks: its Ollama runs the CPU tier's model. They
+# wait until an enabled service beyond Core reserves one. EXIST_GPU_VENDOR is the
+# record of having asked, and `run models` is the way back. Blank until then
+# resolves to `none`.
 _ask_hardware_if_needed() {
     [[ -z "${EXIST_GPU_VENDOR:-}" && -t 0 ]] || return 0
     local svc_dir
     while IFS= read -r svc_dir; do
         service_is_enabled "$svc_dir" || continue
+        grep -qx "$(_enable_var_for "$svc_dir")=true" "${SCRIPT_DIR}/.env.exist.shared" && continue
         grep -qs 'driver: nvidia' "${svc_dir}/docker-compose.exist.yml" || continue
         run_adhoc env REPO_DIR=/repo FIRST_RUN=1 bash /src/lib/models.sh
         _render

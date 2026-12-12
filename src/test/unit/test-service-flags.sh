@@ -35,6 +35,7 @@ out="$(svc off services/ntfy)"
 assert_eq "off clears it, by category/slug" "false" "$(env_of EXIST_IS_SERVICES_NTFY)"
 assert_has "...and says how its containers stop" "$out" "--remove-orphans"
 sed -i 's/^EXIST_GPU_VENDOR=.*/EXIST_GPU_VENDOR=external/' "${R}/.env.shared"
+sed -i "s/^EXIST_IS_AI_OLLAMA=.*/EXIST_IS_AI_OLLAMA=false/" "${R}/.env.shared"   # Core ships it on
 out="$(svc on ollama)"
 assert_eq "the GPU answer outranks it" "false" "$(env_of EXIST_IS_AI_OLLAMA)"
 assert_has "...and says so" "$out" "stays off"

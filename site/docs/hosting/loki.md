@@ -24,7 +24,7 @@ Two containers work together:
 Decree runs are not tailed here. Every host that reports ships its own, live, with its own
 alloy, `automation-host-alloy` (on a host without an engine, the
 [reporting plugin](./controller-and-workers.md)'s tmux session `reporting-alloy`): each run's `events.jsonl` (decree's own record, one JSON line per step) as
-`{job="decree"}` and each script's output as `{job="decree_script"}`, from existential's three
+`{job="decree"}` and each script's output as `{job="decree_script"}`, from existential's two
 decree projects:
 
 | Label | Values |

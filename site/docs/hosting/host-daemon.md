@@ -60,7 +60,7 @@ A plugin's output is in `.decree/runs/<run>/`. A plugin's crons land in
 
 ## After a reboot
 
-The containers a plugin keeps up (`lease_gpu`'s ComfyUI and llama.cpp, `report_host`'s alloy)
+The containers a plugin keeps up (`lease_gpu`'s ComfyUI and llama.cpp) and `automation-host-alloy`
 restart with the engine. When `automation-host` starts after the host rebooted, it forgets each
 lease's last mode, so the first lease swaps in a service that is gone with the reboot.
 

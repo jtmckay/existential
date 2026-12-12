@@ -19,11 +19,11 @@ host.
 Your Markdown files stay the source of truth. The index is a copy that qmd rebuilds
 from them, and nothing in this setup keeps knowledge anywhere else.
 
-## Enable
+## On or off
 
-In `.env.shared`, `EXIST_IS_AI_QMD=true`. Then `./existential.sh && docker compose up -d --build qmd`, and
-`docker compose up -d --force-recreate code-server` so Claude Code and opencode pick it
-up. `./existential.sh run qmd test` checks it.
+It is in [Core](../intro.md#what-core-installs), on from the start. `./existential.sh run qmd test`
+checks it. `./existential.sh service off qmd`, then `docker compose up -d --force-recreate
+code-server`, turns it off and takes it out of Claude Code and opencode.
 
 Search is optional. If qmd is down, or its model never downloaded, editing, capture and
 every automation work as before. The only thing missing is search.
@@ -97,7 +97,7 @@ like a scan.
 
 ## Conversations
 
-What you type into `claude` or `opencode` (with capture on, the default) is appended to
+What you type into `claude` or `opencode`, with [Capture](../flows/one-place.md#everything-you-typed-to-an-ai) on, is appended to
 `workspace/ai/conversations/<date>-<tool>-<session>.md`: one file per session per day,
 with the session id, date and working directory in its frontmatter. Each prompt is a
 quote under its timestamp. Only your prompts are kept, never the AI's answers, and
@@ -159,7 +159,7 @@ A coding agent on the host with no MCP set up can run the same command.
 **Claude Code** in code-server: with `EXIST_IS_AI_QMD=true`, code-server's
 entrypoint registers the server (`claude mcp add --transport http --scope user qmd …`),
 allows its read-only tools without a prompt (`mcp__qmd` in `settings.json`), and copies
-the recall skill to `workspace/.claude/skills/recall/`. Turn the add-on off and recreate
+the recall skill to `workspace/.claude/skills/recall/`. Turn qmd off and recreate
 code-server to remove all three.
 
 **opencode** in code-server gets the same server as a `remote` MCP entry in the config
@@ -185,9 +185,7 @@ authentication in front of it.
 **Apps with no MCP or tool support** (a chat website, a phone app) can't use it. Nothing
 here changes what they see.
 
-**Decree**: no step in the workspace's decree project calls Claude: scripts reach
-models through `workspace/.decree/lib/model.sh`. A step that should always start from your notes
-fetches them itself before its model call, so retrieval doesn't depend on a model
+**Decree**: a step that should always start from your notes fetches them itself before its model call, so retrieval doesn't depend on a model
 deciding to search:
 
 ```bash
@@ -196,7 +194,7 @@ curl -s http://qmd:8181/query -H 'Content-Type: application/json' -d "$(jq -n --
   | jq -r '.results[] | "\(.file):\(.line)\n\(.snippet)\n"'
 ```
 
-No shipped machine does this yet.
+No shipped machine does this yet; pi reaches qmd as an MCP server instead.
 
 ## Operations
 

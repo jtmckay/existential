@@ -16,10 +16,9 @@ For the commercial-risk view of these same licenses, see the
 
 - **Unmodified upstream software.** Every component runs unmodified application source. We
   do not fork or patch it. Nearly every component also runs from its official upstream
-  container image; the one exception is code-server, installed unmodified from its own
-  release artifact into this stack's shared base image rather than run from
-  `codercom/code-server`'s image — the software offered as source below is identical either
-  way.
+  container image. The exceptions are code-server, qmd, GLiNER and Qwen3-TTS, each installed
+  unmodified from its own release into an image this stack builds (its `Dockerfile` is in the
+  repository): the software offered as source below is identical either way.
 - **Versions are pinned and public.** The exact image tag of every component is recorded in
   that service's `docker-compose.yml` in the public source repository:
   **https://github.com/jtmckay/existential**
@@ -67,6 +66,11 @@ offer is required; attribution is given here.
 | Chatterbox TTS | MIT | https://github.com/devnen/Chatterbox-TTS-Server |
 | ComfyUI | GPL-3.0 | https://github.com/comfyanonymous/ComfyUI |
 | pi (coding agent) | MIT | https://github.com/earendil-works/pi |
+| qmd | MIT | https://github.com/tobi/qmd |
+| GLiNER2 | Apache-2.0 | https://github.com/fastino-ai/GLiNER2 |
+| Qwen3-TTS | Apache-2.0 | https://github.com/QwenLM/Qwen3-TTS |
+| llama.cpp | MIT | https://github.com/ggml-org/llama.cpp |
+| Playwright MCP | Apache-2.0 | https://github.com/microsoft/playwright-mcp |
 | Ollama | MIT | https://github.com/ollama/ollama |
 | Strata | MIT | https://github.com/Niko1221/Strata |
 | WhisperX (whisperX-FastAPI) | MIT | https://github.com/pavelzbornik/whisperX-FastAPI |

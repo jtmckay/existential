@@ -33,6 +33,7 @@ Each page has its lines. They are of two kinds:
 - `./existential.sh plugin` lists every routine and which are on.
 - `plugin off <name>` and `service off <name>` turn one off. Your files, and any schedule you
   edited, are kept.
-- Most routines need a chat model: [Getting Started](../getting-started.md#point-it-at-a-model).
+- Routines that think run on Core's small model, and better on a smarter one:
+  [Getting Started](../getting-started.md#give-it-a-smarter-model-recommended).
 
 What a routine is, and how to write your own: [Plugins](../plugins/index.md).

@@ -14,8 +14,8 @@ Every machine the stack ships is a plugin: one file in `workspace.example/.decre
 the machine, its scripts, the API endpoints that start it and, if it has one, its schedule.
 It is a [decree plugin file](https://github.com/jtmckay/decree/blob/main/docs/reference/plugins.md),
 which `decree install` installs, with this stack's own keys beside decree's, each `x-exist-…`.
-An install has only the plugins it turned on, each at the version in its checkout. Pull the repo
-and run `./existential.sh`, and every plugin you have on is the new version.
+An install has only the plugins it turned on, each kept as it was installed until
+`./existential.sh plugin update` replaces it with the checkout's version.
 
 ```markdown
 ---
@@ -36,7 +36,7 @@ cron:                   # each becomes machines/my_plugin/cron/<file>, installed
     ---
     cron: "0 3 * * *"
     ---
-x-exist-project: automation   # which decree project runs it: automation, backup or host (or a list)
+x-exist-project: automation   # which decree project runs it: automation or host (or a list)
 x-exist-lib:            # each becomes .decree/lib/<path>, which its scripts source by that path
   my_plugin/helper.sh: |
     …
@@ -73,7 +73,7 @@ and its `x-exist-project` says where it is copied when you turn it on:
 | `automation` | `workspace/.decree` | the `automation` container | everything that reasons, routes or calls a service |
 | `host` | the repo's own `.decree` | [automation-host](../hosting/host-daemon.md) | what looks after the host: backups, triage, [updates](../hosting/updates.md), reports, GPU leases |
 
-None of them is on until you say so: `./existential.sh plugin on <name>` copies it, and
+Apart from a new workspace's few, none is on until you say so: `./existential.sh plugin on <name>` copies it, and
 whatever it needs, into its project's `.decree/plugins/`, `decree install`s it, and prints each
 file it wrote. A plugin is on because its file is there; `plugin off` takes it away. A new
 workspace starts with `note_watch`, `reconcile`, `service_health`, `pi`, `file_advise` and
@@ -116,14 +116,14 @@ something else on needs it.
 
 On the host, change the installed machine and scripts in its project
 (`workspace/.decree/machines/<name>/` for `automation`, also writable from
-code-server) until it works, then write it back (`decree export`) and commit. A plugin that `backup` or the host
-runs is exported from there, never from the workspace:
+code-server) until it works, then write it back (`decree export`) and commit. A plugin the host runs is exported
+from there, never from the workspace:
 
 ```bash
 ./existential.sh plugin export newsletter   # → workspace.example/.decree/plugins/newsletter.md
 ```
 
-Every install that has it on gets the new version on its next pull. A copy someone edited in
+Every install that has it on gets the new version with `./existential.sh plugin update`. A copy someone edited in
 place is kept in `.decree/archive/<name>/` (decree does that) before the new version replaces
 it. A schedule you edited in place is kept: decree installs a plugin's cron files once. Machines you wrote
 yourself, and automations `develop` built from your notes, are never touched.

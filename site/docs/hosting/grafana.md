@@ -56,8 +56,8 @@ gives the `notify` machine, which each host's alloy ships with the rest of the r
   ntfy app. Everything goes to `decree` unless a plugin names another
 - **Notifications per day**, by topic
 - **Notifications** — each one's topic, title and text
-- **Grafana's own alerts** — the decree and container alerts go from Grafana straight to the `decree`
-  topic, not through a run, so they are listed from Grafana itself
+- **Grafana's own alerts** — the decree, backup, container and host alerts go from Grafana straight to
+  the `host` topic, not through a run, so they are listed from Grafana itself
 
 A message something else publishes to ntfy (your own `curl`) is not here.
 
@@ -66,11 +66,11 @@ A message something else publishes to ntfy (your own `curl`) is not here.
 - **New dashboard**: drop a JSON export into `hosting/grafana/provisioning/dashboards/`. Grafana auto-loads it.
 - **New datasource**: add a YAML file to `hosting/grafana/provisioning/datasources/`.
 - **Alerts**: unified alerting. `provisioning/alerting/decree.yaml` provisions the ntfy contact
-  point (a webhook to the `host` topic, authenticated as `EXIST_NTFY_USER`) and two rules on Loki, each repeating at
-  most every 6 hours per machine: `decree run failed`, a run in a host's
-  own project (`automation-host`) that ended `failed` in the last 10 minutes, and `backup has not run`, a
-  `db_backup`, `volume_backup` or `sqlite_backup` that ran in the last 8 days but has not ended
-  `done` in 48 hours. The `automation` daemon reports its own runs without Grafana
+  point (a webhook to the `host` topic, authenticated as `EXIST_NTFY_USER`) and four rules on Loki: `decree run failed`, a run in a
+  host's own project (`automation-host`) that ended `failed` in the last 10 minutes; `backup has
+  not run`, a `db_backup`, `volume_backup` or `sqlite_backup` that ran in the last 8 days but has
+  not ended `done` in 48 hours; `container stopped`; and `host stopped reporting`. Each says
+  `Failed: <machine> on <host>` or what stopped, and `Resolved:` when it clears. The `automation` daemon reports its own runs without Grafana
   ([When a run needs you](../decree/decree.md#when-a-run-needs-you)), so it is left out. Rules made in
   the UI persist in the `grafana_data` volume.
 

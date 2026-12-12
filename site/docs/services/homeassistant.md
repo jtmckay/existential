@@ -107,10 +107,6 @@ Many integrations (HAwake, Tasker via TaskerHA, external scripts) need a long-li
 1. HA → Profile (bottom-left avatar) → **Long-Lived Access Tokens** → **Create Token**
 2. Copy and store the token securely — it's only shown once
 
-## Automations
-
-HA automations are defined in YAML or via the UI under **Settings → Automations & Scenes**.
-
 ## Services
 
 | Endpoint | URL |

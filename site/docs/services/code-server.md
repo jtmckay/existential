@@ -13,19 +13,14 @@ VS Code in the browser, over the workspace, from any device.
 
 ## Access
 
-- Browser: `https://<machine>.<tailnet>.ts.net` over Tailscale (Core), or
+- Browser: `https://<host>.<tailnet>.ts.net` over Tailscale (Core), or
   `https://code-server.EXIST_DOMAIN` with the Caddy add-on
-- Password: `CODE_SERVER_PASSWORD` in `services/code-server/.env`
+- Password: your login's, `EXIST_PASSWORD` (`CODE_SERVER_PASSWORD` in `services/code-server/.env`)
 
-## Enable
+## On or off
 
-Part of Core, so it ships on. If you turned it off:
-
-```bash
-EXIST_IS_SERVICES_CODE_SERVER=true
-```
-
-Then `./existential.sh && docker compose up -d` from the repo root.
+Part of Core, so it ships on. If you turned it off: `./existential.sh service on code-server`, then
+`docker compose up -d`.
 
 - First boot installs code-server and five extensions: a couple of minutes, `unhealthy` until
   done. `claude`, `opencode` and `pi` are in the image.
@@ -66,7 +61,7 @@ tmx claude                            # attach to it
 **What the agents know about the stack.** `claude` and `opencode` both read the skills in
 `workspace/.claude/skills/`: decree's own, and one for each plugin on that carries one
 (`existential` for writing a machine here, `gpu-leasing` for anything on the GPU box). With
-the [Search](../ai/qmd.md) add-on they can also search this site, the `existential`
+[Search](../ai/qmd.md), which is in Core, they can also search this site, the `existential`
 collection. With automation on, both get its [API](../decree/api.md)'s MCP
 server, `decree`: a tool per API endpoint, which starts that machine, and each run's
 status. Claude asks before each `decree` call, since each one queues real work.

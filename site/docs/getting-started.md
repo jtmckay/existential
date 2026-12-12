@@ -52,17 +52,19 @@ where to open it: with Tailscale, `https://<computer>.<tailnet>.ts.net`; without
 That is code-server, your workspace in a browser tab. Start `claude` in its terminal and `/login`
 once; that signs in the automations too.
 
-## Point it at a model
+## Give it a smarter model (recommended)
 
-In `.env.shared`:
+Core comes with a small model running on this computer's processor, so every routine works
+from the start, slowly and simply. A smarter one makes them all better. Either:
 
-- `EXIST_MODEL_URL`: any OpenAI-compatible address ending `/v1`: a hosted LLM, a server of your
-  own, or your [controller](./hosting/controller-and-workers.md)'s, which lends out a GPU host.
-- `EXIST_MODEL_KEY`: the API key a hosted LLM wants.
-- `EXIST_MODEL_CHAT`: the model. Blank is the first one the server lists.
+- **A hosted model.** In `.env.shared`, set `EXIST_MODEL_URL` (its address, ending `/v1`),
+  `EXIST_MODEL_KEY` (its API key) and `EXIST_MODEL_CHAT` and `EXIST_MODEL_VISION` (its model).
+  Your [controller](./hosting/controller-and-workers.md)'s address works too, and lends out a GPU
+  host.
+- **A GPU in this computer.** `./existential.sh run models` asks which card and picks the
+  biggest model that fits.
 
-Then `./existential.sh && docker compose up -d`. Until then, the routines that need a model
-skip.
+Then `./existential.sh && docker compose up -d`. [Configuration](./configuration.md#models).
 
 ## Get notifications on your phone
 

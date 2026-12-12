@@ -78,9 +78,10 @@ log in, or over plain HTTP on your network without it.
 | [ntfy](https://existential.company/docs/services/ntfy) | How an automation tells you it finished, failed or is waiting for you |
 | [Search](https://existential.company/docs/ai/qmd) | qmd over the whole work dir, a tool every agent has |
 | [Firecrawl](https://existential.company/docs/ai/firecrawl) | The web, searched and read, a tool every agent has |
+| [Ollama](https://existential.company/docs/ai/ollama) | A small AI on the CPU, so it all works from the start. A smarter one is recommended: a hosted model, or a GPU |
 
 Everything else is an add-on, one line away: Caddy hostnames, monitoring, Nextcloud for
-capture, apps, local AI, voice and the house.
+capture, apps, bigger local AI, voice and the house.
 
 ## How it fits together
 
@@ -146,11 +147,7 @@ Everything else is an add-on: a service (`./existential.sh service on <slug>`) o
 
 | | |
 |---|---|
-| [Ollama](https://existential.company/docs/ai/ollama) | Local models, served at the same OpenAI-compatible URL |
-| [pi](https://existential.company/docs/ai/pi) | An agent with tools on that same URL, in code-server's terminal and your automations |
 | [Open WebUI](https://existential.company/docs/ai/open-web-ui) | Day-to-day chat |
-| [qmd](https://existential.company/docs/ai/qmd) | Search your notes, PDFs and Word files by meaning and exact words, from a terminal or Claude Code and opencode |
-| [Firecrawl](https://existential.company/docs/ai/firecrawl) | Web scraping API for agents |
 | [WhisperX](https://existential.company/docs/ai/whisperx) | Speech → text, with speaker diarization |
 | [Chatterbox](https://existential.company/docs/ai/chatterbox) | Text → speech |
 | [ComfyUI](https://existential.company/docs/ai/comfyui) | Image and video generation |

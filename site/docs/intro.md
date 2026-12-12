@@ -51,7 +51,7 @@ flowchart TB
 ```
 
 - **One system**, not twenty app addresses.
-- **Nothing leaves** unless a routine you wrote sends it.
+- **Nothing leaves** but what goes to the AI you chose, and what a routine you turned on sends.
 - **Everything inside is plain files** on your disks.
 
 ## The AI
@@ -79,6 +79,7 @@ you log in; without it, it is on your network over HTTP.
 | [ntfy](./services/ntfy.md) | How an automation tells you it finished, failed or is waiting for you |
 | [Search](./ai/qmd.md) | qmd over the whole work dir, a tool every agent has |
 | [Firecrawl](./ai/firecrawl.md) | The web, searched and read, a tool every agent has |
+| [Ollama](./ai/ollama.md) | A small AI on the CPU, so it all works from the start. A smarter one is recommended: [a hosted model, or a GPU](./configuration.md#models) |
 
 Everything else is off until you turn it on: [What It Does](./flows/index.md).
 
@@ -95,7 +96,6 @@ cd existential
 docker compose up -d
 ```
 
-Then set `EXIST_MODEL_URL` (and, for a hosted LLM, `EXIST_MODEL_KEY`) in `.env.shared`, and run
-both again.
+It works with Core's small model from the start; a smarter one is the recommended next step.
 
 Full walkthrough in [Getting Started](./getting-started.md).

@@ -22,7 +22,7 @@ sidebar_position: 1
 
 ## Running Decree
 
-Both containers are in the repo's `automation/` folder:
+Both containers are in the repo's `services/automation/` folder:
 
 - **`automation`**: routing, AI work, every one-time setup (order file), and the
   [automation API](./api.md), which starts a machine from an HTTP POST.
@@ -49,8 +49,9 @@ are is up to you: see [Plugins](../plugins/index.md).
 ## Claude for machines
 
 You get new machines by talking to Claude in code-server's terminal: it writes each as a plugin
-file in `.decree/plugins/` and [installs it](../plugins/offer-and-accept.md). Machines call AI in two ways:
+file in `.decree/plugins/` and [installs it](../plugins/offer-and-accept.md). Machines call AI in three ways:
 - `model_chat` (`workspace/.decree/lib/model.sh`) is one answer from the stack's own model endpoint.
+- `pi_run` (`workspace/.decree/lib/pi.sh`) is [pi](../ai/pi.md), an agent with tools on that same model, nothing leaving the box.
 - `agent` (`workspace/.decree/lib/agent.sh`) is Claude Code, which can read and search your workspace.
 
 The automation container comes with Claude Code installed, and shares code-server's login:
@@ -80,7 +81,7 @@ A machine's Claude runs unattended in Claude Code's `auto` mode.
   it, and in `auto` mode a prompt injection that gets past Claude's own checks could read those
   files and send them out over the network. Turn on only the machines that feed Claude outside
   content when you accept that, and keep in `/secrets` only what your plugins need.
-- `AUTOMATION_CLAUDE_PERMISSION_MODE=default` limits it to reading and searching, : it can
+- `AUTOMATION_CLAUDE_PERMISSION_MODE=default` limits it to reading and searching: it can
   still read them, but it can't run a command or reach the network on its own.
 - Calls go to Anthropic under your account's terms.
 

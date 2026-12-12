@@ -5,21 +5,23 @@ sidebar_position: 2
 
 # Ollama
 
-General AI model hosting. Everything else in the stack that reasons or reads an image
-talks to it.
+Local model hosting: one of the servers `EXIST_MODEL_URL` can name, and what that URL points at
+once Ollama is on. It is in Core, running the CPU tier's small model, `qwen3-vl:2b`, so a new
+install works with no other model. With a hosted model instead, `./existential.sh service off
+ollama`.
 
 - Source: https://github.com/ollama/ollama
 - License: [MIT](https://opensource.org/licenses/MIT)
-- Alternatives: [Strata](./strata.md) (large MoE models beyond VRAM), vLLM, LocalAI, LM Studio
+- Alternatives: [llama.cpp](./llama.md), [Strata](./strata.md) (large MoE models beyond VRAM), vLLM, LocalAI, LM Studio
 
 ## Models
 
 You do not pick models here. Model choice is global and lives in the *Model Selection* block of
-`.env.shared`, filled in from a VRAM tier table by the question asked the first time ollama is enabled — see
+`.env.shared`, filled in from a VRAM tier table by `./existential.sh run models` (Core starts on its CPU tier) — see
 [Configuration → Models](../configuration.md#models).
 
-The models are pulled for you: the `10-ollama-*` … `14-ollama-*` decree migrations run as soon as
-ollama answers `/api/tags`, once `ollama_pull` is on (`./existential.sh plugin on ollama_pull`). Without it, pull manually:
+The models are pulled for you: the `10-ollama-*`, `11-ollama-*` and `14-ollama-*` order files run as soon as
+ollama answers `/api/tags`, once `ollama_pull` is on (a new install starts with it). Without it, pull manually:
 
 ```bash
 ./existential.sh run ollama pull-models

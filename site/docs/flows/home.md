@@ -88,8 +88,11 @@ What only you can do, once, at `https://homeassistant.<domain>`:
 1. Create your account when Home Assistant asks.
 2. *Settings → Devices & services → Add integration → Wyoming Protocol*, twice: host
    `wyoming-whisper`, port `10300`, then host `wyoming-piper`, port `10200`.
-3. *Settings → Voice assistants*: pick them for speech to text and text to speech, and add your
-   devices from Home Assistant's own screens.
+3. *Add integration → Extended OpenAI Conversation*, with your model's `/v1` address
+   (`EXIST_MODEL_URL`) and key: this is what lets your chat model answer.
+4. *Settings → Voice assistants*: pick the two Wyoming services for speech, Extended OpenAI
+   Conversation as the conversation agent, and add your devices from Home Assistant's own
+   screens. More: [Home Assistant → Voice](../services/homeassistant.md#voice).
 
 ## Office documents
 

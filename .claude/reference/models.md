@@ -20,8 +20,9 @@ tiers, and the tier table below can no longer keep the stack consistent.
 ## One model address, OpenAI-compatible; the fleet routes by model
 
 `EXIST_MODEL_URL` is this host's model server, an **OpenAI-compatible base URL ending `/v1`**
-(ships blank: no model yet, and `model_ready` is false; turning Ollama on fills
-`http://ollama:11434/v1`, `_ollama_model_url` in `src/templates.sh`). A hosted LLM, ollama,
+(ships blank: no model yet, and `model_ready` is false; Ollama on, as Core ships it, fills
+`http://ollama:11434/v1` and, with no model named, the CPU tier's; `_ollama_model_url` in
+`src/templates.sh`). A hosted LLM, ollama,
 llama.cpp, Strata and the controller's `ai/model-gateway` all answer it, so every caller
 that sends a prompt speaks `/v1/chat/completions` and nothing else. Only ollama's own API —
 pulling, unloading, `/api/show`, `/api/ps`, its health probe — lives at the root (the URL less
@@ -67,7 +68,9 @@ says nothing about the card, and `EXIST_GPU_VENDOR` is already answered by then.
 validates the tag; only ollama can, and `run ollama pull-models` is where a bad one surfaces.
 
 `.env.exist.shared` ships **no model**: `EXIST_MODEL_CHAT`, `EXIST_MODEL_VISION`,
-`EXIST_MODEL_URL`, `EXIST_GPU_VENDOR` and `EXIST_VRAM_GB` blank, and the rest of what a tier sets
+`EXIST_MODEL_URL`, `EXIST_GPU_VENDOR` and `EXIST_VRAM_GB` blank (Core's Ollama fills the URL
+and the CPU tier's model at the first render, leaving the GPU answers blank: Core asks no
+hardware question), and the rest of what a tier sets
 (the context) at the **default tier's (8 GB)** values. The blank GPU answers are the record of
 not-yet-asked, and the question comes only while they are empty. A unit test asserts both, so
 **edit the table, not the individual defaults**.

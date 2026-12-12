@@ -6,9 +6,9 @@
  * behind it has no place here.
  *
  * CORE FIRST. `tier: 'core'` runs on what `.env.exist.shared` ships on (code-server,
- * decree, ntfy), plus a chat model wherever `needsModel` says so: a model is not part of
- * Core, so a flow that uses one says it. Everything else is `tier: 'addon'` and names
- * the add-on it needs.
+ * decree, ntfy, search and Firecrawl), plus a chat model wherever `needsModel` says so: Core's small one
+ * works, a smarter one works better. Everything else is `tier: 'addon'` and names the add-on
+ * it needs.
  *
  * Every story must be true of the repo as it is: a flow described here has a machine
  * that does it, and `docs` is the page that shows how. The site sets
@@ -21,7 +21,7 @@ export type TourFlow = {
   story: string;
   /** What it runs on, as names the reader will see in the docs. */
   runsOn: string[];
-  /** Uses a chat model for part of it (Core does not install one). */
+  /** Uses a chat model for part of it (Core's small one, or a smarter one). */
   needsModel?: boolean;
   /** The docs page that shows how; must resolve. */
   docs: string;
@@ -33,7 +33,7 @@ export const FLOWS: TourFlow[] = [
     tier: 'core',
     title: 'Where you were, every morning',
     story:
-      "At seven your phone shows what's waiting on you, the next thing to do, and where each " +
+      "At eight your phone shows what's waiting on you, the next thing to do, and where each " +
       'conversation with Claude left off. Plus one encyclopedia article on a subject you keep ' +
       'coming back to, never one it already sent.',
     runsOn: ['Decree', 'ntfy', 'code-server'],
@@ -92,7 +92,7 @@ export const FLOWS: TourFlow[] = [
     docs: '/docs/flows/looks-after-itself#when-something-breaks-your-phone-says-so',
   },
   {
-    tier: 'addon',
+    tier: 'core',
     title: 'Every business idea, researched before you fall for it',
     story:
       'Write once: "next time I have a business idea, look up competitors and do a market ' +
@@ -104,13 +104,23 @@ export const FLOWS: TourFlow[] = [
     docs: '/docs/flows/tell-it-once#write-next-time-and-it-offers-to-do-it',
   },
   {
-    tier: 'addon',
+    tier: 'core',
     title: 'Ask Claude what you decided',
     story:
       '"What did I decide about syncing my notes?" Claude searches your notes, PDFs and Word ' +
       'files, by meaning and by exact words, and answers with the file and line.',
     runsOn: ['Search (qmd)', 'code-server'],
     docs: '/docs/flows/pick-up-the-thread#ask-what-you-decided',
+  },
+  {
+    tier: 'core',
+    title: 'Notes that find their own connections',
+    story:
+      'Each new note is checked against everything you already wrote, and you are told when ' +
+      'it connects to an earlier one.',
+    runsOn: ['pi', 'qmd', 'Decree'],
+    needsModel: true,
+    docs: '/docs/flows/pick-up-the-thread#notes-that-find-their-own-connections',
   },
   {
     tier: 'addon',
@@ -138,16 +148,6 @@ export const FLOWS: TourFlow[] = [
       'Record a voice memo. A transcript, with each speaker labelled, is saved beside it.',
     runsOn: ['Nextcloud', 'WhisperX', 'Decree'],
     docs: '/docs/flows/voice-and-photos#voice-memos-you-actually-read',
-  },
-  {
-    tier: 'addon',
-    title: 'Notes that find their own connections',
-    story:
-      'Each new note is checked against everything you already wrote, and you are told when ' +
-      'it connects to an earlier one.',
-    runsOn: ['pi', 'qmd', 'Decree'],
-    needsModel: true,
-    docs: '/docs/flows/pick-up-the-thread#notes-that-find-their-own-connections',
   },
   {
     tier: 'addon',

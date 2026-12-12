@@ -21,7 +21,7 @@ EXIST_IS_SERVICES_DASHY=true    # in .env.shared
 ./existential.sh && docker compose up -d
 ```
 
-## Three files, one of them yours
+## Two files, one of them yours
 
 Dashy's config is the one place the stack bakes your domain into a file rather than passing
 it as an environment variable — Dashy reads a static `conf.yml` and does no variable
@@ -64,29 +64,10 @@ for temporary tweaks.
 
 ## What's on the dashboard, and what isn't
 
-Dashy is part of the **Monitoring** add-on, not Core. The shipped template is a starting set:
+Dashy is an add-on, not Core. The shipped template is a starting set:
 Core's two web apps (code-server, ntfy), the monitoring services, and Actual Budget.
 Left out:
 
 - **No HTTP endpoint of their own**: loki (Grafana is the window onto it), decree (the
   background daemon has no UI), and caddy itself.
 
-## Health & resources
-
-- **`user:`** — the image ships `USER node` (uid/gid 1000) already, so it's not an
-  s6/root-then-drop image; plain `user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"` is the
-  right mechanism, and the app tolerates an arbitrary uid fine (verified by running the image
-  as `1234:1234`: it starts, validates the config, and serves) since the only write path
-  (`appConfig.preventWriteToDisk` + the `:ro` mount) is already closed off.
-- **Healthcheck** hits `/conf.yml` — the exact file the container has mounted — rather than
-  the image's baked `/healthz`, which is a hardcoded `200` registered before any config or
-  static-file logic runs and so can't detect a broken mount. Confirmed against
-  `lissy93/dashy:4.5.0`: with `conf.yml` unreadable to the container's uid (permission drift,
-  a bad `:Z` SELinux label), `/healthz` and `/` both kept answering `200` while the dashboard
-  silently had no tiles. `/conf.yml` 404s in that case instead. Also uses `127.0.0.1`, not
-  `localhost` — this image binds `0.0.0.0` (IPv4 only), and `wget` resolves bare `localhost`
-  to `::1` first and gets refused.
-- **Memory** — ~45 MiB idle, measured with `docker stats` against a running container (no
-  browser attached). The 128M limit leaves roughly 2.8x headroom; status-check requests run
-  server-side in the same process but are small proxied HTTP calls — 15 of them in parallel
-  moved memory by under 1 MiB.

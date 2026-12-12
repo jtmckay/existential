@@ -21,7 +21,7 @@ EXIST_IS_SERVICES_IT_TOOLS=true    # in .env.shared
 ./existential.sh && docker compose up -d
 ```
 
-Reach it at `https://it-tools.<domain>` (Caddy + piHole required — see
+Reach it at `https://it-tools.<domain>` (Caddy required — see
 [Hostnames that just work](../networking.md#every-other-app-caddy)); container-to-container,
 it's `http://it-tools:80`.
 

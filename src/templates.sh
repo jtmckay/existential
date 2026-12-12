@@ -28,6 +28,8 @@ _SRC_DIR=/src
 . "${_SRC_DIR}/utils/generate_hex_key.sh"
 # shellcheck source=src/utils/service-common.sh
 . "${_SRC_DIR}/utils/service-common.sh"
+# shellcheck source=src/utils/model-tiers.sh
+. "${_SRC_DIR}/utils/model-tiers.sh"
 
 # ── Generators ────────────────────────────────────────────────────────────────
 
@@ -752,11 +754,19 @@ _prompt_secret() {
 }
 
 # With Ollama on and no model URL yet, the stack's model is that Ollama: filled in
-# once, like EXIST_DOMAIN, so a URL you set (or Ollama turned off later) stays.
+# once, like EXIST_DOMAIN, so a URL you set (or Ollama turned off later) stays. With no
+# model named yet, it is the CPU tier's (Core asks no hardware question): small, and it
+# works anywhere. `run models` or a hosted EXIST_MODEL_URL is the upgrade.
 _ollama_model_url() {
-    local f="${REPO_DIR}/.env.shared"
+    local f="${REPO_DIR}/.env.shared" kv
     grep -q '^EXIST_IS_AI_OLLAMA=true' "$f" 2>/dev/null && grep -q '^EXIST_MODEL_URL=$' "$f" || return 0
     sed -i 's|^EXIST_MODEL_URL=$|EXIST_MODEL_URL=http://ollama:11434/v1|' "$f"
+    if grep -q '^EXIST_MODEL_CHAT=$' "$f"; then
+        while IFS= read -r kv; do
+            [[ "$kv" == EXIST_VRAM_GB=* ]] && continue   # blank: the hardware was never asked
+            sed -i "s|^${kv%%=*}=.*|${kv}|" "$f"
+        done < <(model_tier_env 0)
+    fi
     _reload_env_shared
 }
 

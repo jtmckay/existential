@@ -31,7 +31,7 @@ here; its old page is in git history.
 | **Files and documents** | | |
 | [MinIO](https://github.com/minio/minio) | S3 object store | Web console stripped from the community edition in 2025; archived upstream in 2026 |
 | [SeaweedFS](https://github.com/seaweedfs/seaweedfs) | Object store | Only there for file events, at the cost of a second copy of everything; Nextcloud does it alone |
-| [OnlyOffice](https://github.com/ONLYOFFICE/DocumentServer) | Office suite for Nextcloud | Retired; [Collabora](../storage/collabora.md) fills the slot |
+| [OnlyOffice Docs](https://github.com/ONLYOFFICE/DocumentServer) | Office suite for Nextcloud | Editing needs a paid licence; [Collabora](../storage/collabora.md) fills the slot. The free [desktop app](../services/onlyoffice.md) is still recommended |
 | [Stirling PDF](https://github.com/Stirling-Tools/Stirling-PDF) | PDF toolkit | Only needed for text fields, which the office suite does |
 | [Appsmith](https://github.com/appsmithorg/appsmith) | Internal tool builder | Retired in 2026-12 with Lowcoder and NocoDB: three low-code builders, none used; a plugin or a page does the job |
 | [Lowcoder](https://github.com/lowcoder-org/lowcoder) | App builder | Retired with Appsmith; it also bundled MongoDB (SSPL) |

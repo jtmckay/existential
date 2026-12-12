@@ -5,6 +5,7 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
 import HomepageCapabilities from '@site/src/components/HomepageCapabilities';
+import HomepageFolder from '@site/src/components/HomepageFolder';
 import HomepageHow from '@site/src/components/HomepageHow';
 import HomepageWho from '@site/src/components/HomepageWho';
 import HomepageWhy from '@site/src/components/HomepageWhy';
@@ -90,6 +91,7 @@ export default function Home(): ReactNode {
         <HomepageWhy />
         <HomepageWho />
         <HomepageHow />
+        <HomepageFolder />
         <HomepageCapabilities />
         <HomepageClosing />
       </main>

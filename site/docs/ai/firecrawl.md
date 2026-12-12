@@ -41,13 +41,10 @@ Supabase, and with it false the server accepts any API key, including none. Cadd
 bearer check on `firecrawl.EXIST_DOMAIN` instead, so that is the only path that is gated —
 anything already on the `exist` bridge can call the API without a key.
 
-## Enable
+## On or off
 
-```bash
-EXIST_IS_AI_FIRECRAWL=true
-```
-
-Then `./existential.sh && docker compose up -d` from the repo root.
+It is in [Core](../intro.md#what-core-installs), on from the start. `./existential.sh service off
+firecrawl` turns it off: pi and the automations then have no web search or reader.
 
 ## Notes
 

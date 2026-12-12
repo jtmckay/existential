@@ -93,8 +93,8 @@ workflow in `comfy/workflows/`, which the comfy [plugin](../plugins/index.md) in
 
 Each workflow JSON carries the HuggingFace URL for every model it loads, so the download list is the file itself. The shipped graphs have their prompts blanked to `prompt text` — you always supply your own, so there is nothing to inherit.
 
-There is a ready-made message per workflow under `examples:` in the comfyui flow,
-`workspace.example/.decree/plugins/comfy.md` (`x-exist-examples`). Copy one into a file and edit it:
+There is a ready-made message per workflow in the comfy plugin's `x-exist-examples`
+(`workspace.example/.decree/plugins/comfy.md`). Copy one into a file and edit it:
 
 ```bash
 # the comfy-image-text example, saved as comfy-image-text.md
@@ -246,7 +246,7 @@ restart; an invalid edit keeps the old endpoints serving and shows up in `/healt
 ## Designing Workflows
 
 Adding a flow to the `comfy` machine is adding two files to
-`workspace/.decree/lib/comfy/workflows/` — a graph and a binding — then `./existential.sh run
+`workspace/.decree/lib/comfy/workflows/` — a graph and a binding — then `./existential.sh
 plugin export comfy` to keep them in the plugin. No shell is written:
 
 1. Open `https://comfyui.EXIST_DOMAIN`, build the workflow visually, and run it once so you know
@@ -259,7 +259,7 @@ plugin export comfy` to keep them in the plugin. No shell is written:
 3. Write `workflows/<type>.yml` beside it, naming each parameter you want to control and the node
    and input it writes to. Copy the closest existing binding — `video-ltx-text.yml` for a plain
    flow, `image-qwen-angles.yml` for a batch one. A parameter no existing binding uses also
-   needs a line in the comfy plugin's `chart.data:` (`workspace.example/.decree/plugins/comfy.md`), or decree rejects messages that
+   needs a line in the comfy plugin's `machine.data:` (`workspace.example/.decree/plugins/comfy.md`), or decree rejects messages that
    set it.
 4. `./existential.sh test unit` — `test-comfy-workflows.sh` checks every binding against its
    graph.
@@ -277,7 +277,6 @@ explicit `seed` when you want to reproduce one.
 - **Monitor GPU**: `curl -s http://comfyui:8188/system_stats | jq .`
 - **Batch generation**: submit multiple `/prompt` requests — ComfyUI queues them and processes in order, each with its own `prompt_id`
 - **Model persistence**: the `comfyui_data` volume keeps all downloaded models across `docker compose down`
-- **Workflow iteration**: small changes to steps (20→30), CFG scale (7→9), or sampler (`euler` → `dpmpp_2m`) have meaningful quality impact — iterate in the UI before committing to a machine
 - **Image retrieval**: `SaveImage` nodes write to `/root/ComfyUI/output/` inside the container; the `/view` endpoint serves them from there with no additional volume mount needed
 
 ## Debugging

@@ -27,7 +27,8 @@ unloads, TTS, Strata and WhisperX stop. A `tts`, `strata` or `whisperx` lease th
 leases share it in one mode; another mode waits for them, and after 30 minutes in one mode a
 lease for another is next. A busy card is a wait, never an error: a lease waits its turn
 however long it takes, and switching away from ComfyUI waits (up to 12 hours) for its queue,
-work sent to it outside any lease included. A cron that uses the card and fires more often
+work sent to it outside any lease included; a ComfyUI that stops answering for two minutes
+fails the swap instead of holding the card. A cron that uses the card and fires more often
 than it may wait declares `queue: 1` on its machine, so the runs it fires while one waits are
 skipped, not stacked.
 
@@ -303,5 +304,5 @@ as `ai-box-gliner`, behind the gate on `:8090`, its model in
 | Qwen3-TTS | none (lease it: `tts`) |
 | GLiNER | none |
 
-Then `./existential.sh && docker compose up -d`, and `./existential.sh run models` to confirm
-where each role resolves.
+Then `./existential.sh && docker compose up -d`. `./existential.sh run peers` on any host lists what
+each box offers.

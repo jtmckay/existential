@@ -30,4 +30,5 @@ computer), of plain files you can read without Existential.
   ([qmd](./ai/qmd.md)). Anything `.gitignore`'d and hidden folders are left out.
 - **Every change is seen.** A routine can start when a file lands or a note settles, but only
   one you turned on or wrote ([File Handlers](./plugins/file-handlers.md)).
-- **Nothing leaves** unless a routine you turned on sends it.
+- **Nothing leaves** but what goes to the AI you chose, and what a routine you turned on sends
+  or looks up on the web.

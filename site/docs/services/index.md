@@ -4,31 +4,27 @@ sidebar_position: 1
 
 # Services
 
-## Interactive
+The apps the stack runs for you, and the desktop and phone apps that go with them. Models and
+search are under [AI](../ai/index.md), storage under [Storage](../storage/index.md), and what
+watches the stack under [Hosting](../hosting/index.md).
 
-- [ActualBudget](./actual-budget.md) — Budget
-- [Home Assistant](./homeassistant.md) — Home automation
-- [Immich](./immich.md) — Images and Videos
-- [Obsidian](./obsidian.md) — Notes and tasks (recommended)
-- [ONLYOFFICE Desktop](./onlyoffice.md) — Documents, spreadsheets, slides (recommended)
-- [Mealie](./mealie.md) — Recipes / meal planning
-- [Ntfy](./ntfy.md) — Notifications
-- [On your phone](./mobile.md) — The Android apps worth installing
+## In Core
 
-## Advanced Custom Interfaces
+- [code-server](./code-server.md): your workspace in a browser tab, with `claude`, `opencode` and `pi`
+- [ntfy](./ntfy.md): notifications on your phone
+- [Decree](../decree/decree.md): the automations
 
-- [Decree](../decree/decree.md) — Automation
-- [Dashy](./dashy.md) — Dashboard
+## Add-ons
 
-## Background Services (AI)
+- [Actual Budget](./actual-budget.md): your budget
+- [Immich](./immich.md): photos and videos
+- [Mealie](./mealie.md): recipes and meal plans
+- [Home Assistant](./homeassistant.md): the house, and voice
+- [Dashy](./dashy.md): a start page linking every app you have on
+- [IT-Tools](./it-tools.md): small developer utilities
 
-- [Ollama](../ai/ollama.md) — General AI model hosting
-- [Chatterbox](../ai/chatterbox.md) — Text-to-speech (TTS)
-- [WhisperX](../ai/whisperx.md) — Speech-to-text transcription + speaker diarization
+## On your devices
 
-## Monitoring & Management
-
-- [Portainer](../hosting/portainer.md) — Remote Docker container management
-- [Uptime-Kuma](../hosting/uptime-kuma.md) — Service availability monitoring
-- [IT-Tools](./it-tools.md) — Developer utilities
-- [code-server](./code-server.md) — VS Code in the browser
+- [Obsidian](./obsidian.md): notes, on the synced workspace
+- [ONLYOFFICE Desktop](./onlyoffice.md): documents, spreadsheets and slides
+- [On your phone](./mobile.md): the Android apps worth installing

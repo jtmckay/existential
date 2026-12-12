@@ -24,8 +24,7 @@ the SSD.
   downloads are 66-76 GB. Size it against the RAM that is free while the rest of the stack
   runs, not the RAM installed. The container's limit is `96G`. A pack that needs more is
   killed while it loads, so raise the limit in `ai/strata/docker-compose.yml` first.
-- **It replaces chat, not everything.** Embeddings, speech and image generation stay where they
-  are.
+- **It replaces chat, not everything.** Speech and image generation stay where they are.
 
 ## Turning it on
 
@@ -52,8 +51,7 @@ EXIST_MODEL_VISION=<id from the test>      # vision is on, and the role follows 
 EXIST_IS_AI_OLLAMA=false                   # unless ollama still serves another role
 ```
 
-`./existential.sh && docker compose up -d` again. Open WebUI keeps the backend it was first
-rendered with ([Configuration → Endpoints](../configuration.md#endpoints--where-model-calls-go)).
+`./existential.sh && docker compose up -d` again.
 
 ## The key
 

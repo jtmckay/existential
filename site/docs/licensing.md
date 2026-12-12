@@ -48,11 +48,16 @@ across the network.
 | Chatterbox | [chatterbox-tts](https://github.com/devnen/Chatterbox-TTS-Server) (Resemble AI) | MIT | 🟢 | Model and server both MIT. |
 | ComfyUI | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | GPL-3.0 | 🟢 | GPL has no SaaS clause — safe to host. |
 | Firecrawl | [firecrawl](https://github.com/firecrawl/firecrawl) | AGPL-3.0 | 🟡 | Run unmodified; link to source. |
-| MCP | custom (Node base) | Your code | 🟢 | First-party. |
+| GLiNER | [GLiNER2](https://github.com/fastino-ai/GLiNER2) | Apache-2.0 | 🟢 | Model weights carry their own licenses. |
+| llama.cpp | [llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT | 🟢 | Model weights carry their own licenses. |
+| MCP (Playwright) | [playwright-mcp](https://github.com/microsoft/playwright-mcp) | Apache-2.0 | 🟢 | Bundles Chromium (BSD-3 and others). |
+| Model Gateway | first-party (`ai/model-gateway/gateway.ts`) | Your code | 🟢 | |
 | Ollama | [ollama](https://github.com/ollama/ollama) | MIT | 🟢 | |
 | Strata | [Strata](https://github.com/Niko1221/Strata) | MIT | 🟢 | Model weights carry their own licenses. |
 | Open WebUI | [open-webui](https://github.com/open-webui/open-webui) | BSD-3 + **branding clause** | 🔴 | For **>50 users** (rolling 30 days) you must **keep "Open WebUI" branding** or buy an enterprise license. White-label = enterprise license required. Hosting *with* branding intact is allowed. |
 | pi | [pi](https://github.com/earendil-works/pi) | MIT | 🟢 | CLI baked into the decree image. |
+| qmd | [qmd](https://github.com/tobi/qmd) | MIT | 🟢 | Embedding and reranking models carry their own licenses. |
+| Qwen3-TTS | [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) | Apache-2.0 | 🟢 | |
 | WhisperX | [whisperX-FastAPI](https://github.com/pavelzbornik/whisperX-FastAPI) | MIT | 🟢 | |
 | wyoming-piper | [wyoming-piper](https://github.com/rhasspy/wyoming-piper) | MIT | 🟢 | |
 | wyoming-whisper | [wyoming-faster-whisper](https://github.com/rhasspy/wyoming-faster-whisper) | MIT | 🟢 | |

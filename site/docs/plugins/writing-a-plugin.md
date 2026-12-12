@@ -18,7 +18,7 @@ this stack's own keys named `x-exist-…`. This page is how this stack uses it.
 
 ## The file
 
-`boot_services` is the shortest one to read beside this page:
+`check_versions` (in `workspace.example/.decree/plugins/`) is a short one to read beside this page:
 
 ```markdown
 ---
@@ -92,7 +92,8 @@ writable in code-server, where `decree install <name>` reinstalls from the plugi
 ./existential.sh plugin export my_job    # → workspace.example/.decree/plugins/my_job.md
 ```
 
-Commit and push. Every install that has it on gets the new version on its next pull.
+Commit and push. Every install that has it on gets the new version with `./existential.sh plugin
+update`, which shows the difference first.
 
 ## The script
 
@@ -179,7 +180,7 @@ job with its own log:
 
 ```bash
 echo 'Who else is already doing this?' \
-    | decree emit --machine agent_task --param profile=research --param output_name=competition
+    | decree emit --machine agent_task --param department=research --param output_name=competition
 ```
 
 List what a state emits in its machine, so `decree check` validates the params and the graph

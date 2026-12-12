@@ -16,7 +16,7 @@ function FlowCard({ flow }: { flow: TourFlow }): ReactNode {
       <p className={styles.cardStory}>{flow.story}</p>
       <p className={styles.cardRuns}>
         Runs on {flow.runsOn.join(', ')}
-        {flow.needsModel && <>, plus a chat model, local or on another machine</>}.{' '}
+        {flow.needsModel && <>, plus a chat model: Core's small one, or a smarter one</>}.{' '}
         <Link to={flow.docs}>How it works</Link>
       </p>
     </article>
@@ -60,12 +60,12 @@ export default function Tour(): ReactNode {
         <FlowSection
           tier="core"
           title="With Core"
-          lede="An editor with Claude in it, the automation engine, and notifications on your phone."
+          lede="An editor with Claude in it, search over everything you wrote, the web, the automation engine, and notifications on your phone."
         />
         <FlowSection
           tier="addon"
-          title="With one add-on each"
-          lede="Each needs one more service turned on."
+          title="With add-ons"
+          lede="Each names the services it needs turned on."
         />
         <section className={styles.closing}>
           <div className="container">
@@ -73,7 +73,7 @@ export default function Tour(): ReactNode {
               Each one is a routine you can read.
             </Heading>
             <p className={styles.closingLede}>
-              A few lines of YAML and a script in your workspace. Edit one, or tell Claude what
+              One file in your workspace: a few lines of YAML and the script they run. Edit one, or tell Claude what
               you want and it writes a new one.
             </p>
             <div className={styles.buttons}>
