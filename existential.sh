@@ -566,7 +566,7 @@ _worker_summary() {
     else echo "  ✗ names no controller: set EXIST_CONTROLLER= in .env.shared (the controller's EXIST_DOMAIN)"; fi
     if command -v alloy >/dev/null 2>&1; then echo "  ✓ ships its decree runs (alloy)"
     else echo "  ⚠  sends reports but not its decree runs until alloy is here: ./existential.sh offers it"; fi
-    bash "${SCRIPT_DIR}/src/lib/host-daemon.sh" status | tail -n +2
+    bash "${SCRIPT_DIR}/src/lib/host-daemon.sh" status | tail -n +2 || true   # a report, never the run's failure
     echo "  The first report is within 5 minutes of the daemon starting; it then shows on the"
     echo "  controller's Grafana, Hosts dashboard. Guide: https://existential.company/docs/hosting/controller-and-workers#add-a-worker"
 }

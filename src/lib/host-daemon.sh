@@ -159,7 +159,7 @@ cmd_install() {
 cmd_status() {
     local last="" r e
     echo "The host's decree daemon (${REPO_DIR}/.decree):"
-    e="$(engine)"
+    e="$(engine || true)"   # none: the daemon runs on the host, in tmux
     if [[ -n "$e" ]] && container_on; then
         if [[ -n "$("$e" ps -q --filter 'name=^automation-host$' 2>/dev/null)" ]]; then ok "running (automation-host; ${e##*/} logs automation-host)"
         else bad "automation-host is on, and not running: docker compose up -d"; fi

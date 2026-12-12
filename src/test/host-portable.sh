@@ -155,6 +155,16 @@ for e in podman docker distrobox-host-exec; do printf '#!/bin/sh\nexit 1\n' > "$
 mkdir -p "${R}/.decree/plugins" "${R}/.decree/machines/report_host"
 printf -- '---\nname: report_host\nx-exist-project: host\n---\n' > "${R}/.decree/plugins/report_host.md"; touch "${R}/.decree/machines/report_host/machine.yml"
 assert_eq "the host daemon lists the host plugins" "report_host" "$(bash src/lib/host-daemon.sh machines)"
+# No engine at all (the stubs above are found, so they are an engine to `command -v`): every
+# ./existential.sh on such a worker ends with this status.
+mkdir -p "${R}/.noengine"
+for t in sh env grep sed ls head tail cat tr cut dirname basename id uname date; do
+    p="$(command -v "$t")" && ln -sf "$p" "${R}/.noengine/${t}"
+done
+out="$(PATH="${R}/.noengine" "$BASH" src/lib/host-daemon.sh status 2>&1)"; rc=$?
+assert_eq "a host with no engine: the daemon's status still reports" "0" "$rc"
+assert_has "...what it found" "$out" "not running"
+rm -rf "${R}/.noengine"
 out="$(es 'PATH="${R}/.stub:${PATH}"; unset DOCKER_CMD; _host_plugins')"
 rm -rf "${R}/.decree/plugins" "${R}/.decree/machines"
 assert_has "a host on another decree, with a host plugin on, is told to install this one" "$out" "this checkout's is"
