@@ -24,7 +24,7 @@ templates:
     name: ntfy
     template: |
       {{ define "ntfy.title" }}{{ with index .Alerts 0 }}{{ .Labels.host }}: {{ .Annotations.summary }}{{ end }}{{ if eq .Status "resolved" }}: resolved{{ end }}{{ end }}
-      {{ define "ntfy.message" }}{{ range .Alerts }}{{ if eq .Status "resolved" }}Resolved: {{ end }}{{ .Annotations.description }}
+      {{ define "ntfy.message" }}{{ range .Alerts }}{{ if eq .Status "resolved" }}Resolved: {{ else if eq .Labels.alertname "decree run failed" }}Failed: {{ end }}{{ .Annotations.description }}
       {{ end }}{{ end }}
 
 contactPoints:
@@ -104,10 +104,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "{{ .Labels.machine }} failed"
-          description: >-
-            A {{ .Labels.machine }} run in {{ .Labels.project }} on {{ .Labels.host }}
-            ended in failed. Grafana's Decree Overview lists it under Failed runs,
-            and opens its events and script output.
+          description: "{{ .Labels.machine }} on {{ .Labels.host }}"
       - uid: decree-backup-not-run
         title: backup has not run
         condition: B
