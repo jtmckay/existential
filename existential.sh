@@ -520,26 +520,38 @@ _worker_only() {
 # the controller asked (a later run with an engine appends the rest of its keys),
 # and report_host is turned on in the host project (.decree) with the host's yq and decree.
 _worker_setup() {
-    local f="${SCRIPT_DIR}/.env.shared" ctl=""
+    local f="${SCRIPT_DIR}/.env.shared" ctl="" secret="" report=""
     # The answers first, kept at once, so a tool still to install never costs them.
     if [[ ! -f "$f" ]]; then
-        echo "A worker reports this host to a controller and runs nothing else."
+        echo "A worker reports this host to a controller and runs the controller's fleet orders."
         if [[ -t 0 ]]; then
-            echo "Which host is the controller? This worker sends its reports there, over HTTPS."
-            echo "Give its domain, EXIST_DOMAIN on the controller (e.g. home.example.com). Leave it blank"
-            echo "to skip for now; you can set EXIST_CONTROLLER in .env.shared later."
+            echo "Which host is the controller? Give its domain, EXIST_DOMAIN on the controller"
+            echo "(e.g. home.example.com). Leave it blank to skip for now (EXIST_CONTROLLER in .env.shared)."
             read -r -p "Controller: " ctl || true
             [[ "$ctl" =~ ^[A-Za-z0-9.-]+$ ]] || ctl=""
         fi
+        # The two secrets `./existential.sh run fleet controller` prints on the controller: without
+        # the first the controller turns every report away, without the second this host gets no
+        # fleet orders and its offers are not listed.
+        if [[ -t 0 && -n "$ctl" ]]; then
+            echo "The controller's two secrets: on it, ./existential.sh run fleet controller prints them."
+            read -r -s -p "Fleet secret: " secret || true; echo ""
+            read -r -s -p "Report secret: " report || true; echo ""
+            [[ "$secret" =~ ^[A-Za-z0-9]+$ ]] || secret=""
+            [[ "$report" =~ ^[A-Za-z0-9]+$ ]] || report=""
+        fi
         { grep -E '^EXIST_IS_' "${SCRIPT_DIR}/.env.exist.shared" | sed 's/=.*/=false/'
           echo "EXIST_HOST_ROLE=worker"
-          echo "EXIST_CONTROLLER=${ctl}"; } > "$f"
+          echo "EXIST_CONTROLLER=${ctl}"
+          echo "EXIST_FLEET_SECRET=${secret}"
+          echo "EXIST_FLEET_REPORT_SECRET=${report}"; } > "$f"
         rm -f "${SCRIPT_DIR}/.env.role"
     fi
     _worker_needs || return 1
-    # A worker reports: report_host, on in the host project with the host's yq and decree.
+    # A worker reports (report_host) and takes the controller's orders (fleet_order), both on
+    # in the host project with the host's yq and decree.
     if grep -qx 'EXIST_HOST_ROLE=worker' "$f" && ! _is_worker; then
-        REPO_DIR="$SCRIPT_DIR" bash "${SCRIPT_DIR}/src/plugins.sh" on report_host || return 1
+        REPO_DIR="$SCRIPT_DIR" bash "${SCRIPT_DIR}/src/plugins.sh" on report_host fleet_order || return 1
     fi
     if ! adhoc_find_runtime && grep -qE '^EXIST_IS_[A-Z0-9_]+=true' "$f" 2>/dev/null; then
         echo "  ✗ Services are on in .env.shared, and they need docker: https://docs.docker.com/engine/install/"
@@ -558,6 +570,10 @@ _worker_summary() {
     if [[ "$ctl" =~ ^[0-9.]+$ ]]; then echo "  ✗ EXIST_CONTROLLER=${ctl} is an address: set it to the controller's domain (its EXIST_DOMAIN)"
     elif [[ -n "$ctl" ]]; then echo "  ✓ reports to https://model-gateway.${ctl}"
     else echo "  ✗ names no controller: set EXIST_CONTROLLER= in .env.shared (the controller's EXIST_DOMAIN)"; fi
+    local k; for k in EXIST_FLEET_SECRET EXIST_FLEET_REPORT_SECRET; do
+        grep -qE "^${k}=[A-Za-z0-9]+\$" "${SCRIPT_DIR}/.env.shared" 2>/dev/null \
+            || echo "  ✗ no ${k}: copy the controller's into .env.shared (on it: ./existential.sh run fleet controller)"
+    done
     if command -v alloy >/dev/null 2>&1; then echo "  ✓ ships its decree runs (alloy)"
     else echo "  ⚠  sends reports but not its decree runs until alloy is here: ./existential.sh offers it"; fi
     bash "${SCRIPT_DIR}/src/lib/host-daemon.sh" status | tail -n +2 || true   # a report, never the run's failure
@@ -720,7 +736,7 @@ _ask_role() {
     local a
     echo "" >&2
     echo "Core is your editor, notifications, automation and search. No makes this host a worker:" >&2
-    echo "it reports to a controller and runs nothing else." >&2
+    echo "it reports to a controller and runs the controller's fleet orders, nothing else." >&2
     read -r -p "Set up with Core? [Y/n]: " a || a=""
     case "$a" in n|N|no|No|NO) echo worker ;; *) echo core ;; esac
 }

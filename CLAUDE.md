@@ -239,7 +239,7 @@ first bare run asks one question, `Set up with Core? [Y/n]`: **Core**, the defau
 ntfy, automation, qmd, Firecrawl; then the login, Enter keeping `admin` and a generated
 password, printed once; no controller: Loki, Grafana, the model gateway and `fleet_registry` come only with `run
 fleet controller`, by choice; **nothing on the host itself**, no systemd unit, no host daemon)
-or, on n, **a worker** (it asks the controller, and runs nothing but `report_host`). With
+or, on n, **a worker** (it asks the controller and its two secrets, and runs nothing but `report_host` and `fleet_order`). With
 no terminal it asks nothing and builds Core as it ships. **An answer is never asked twice**:
 each is kept the moment it is given (`EXIST_HOST_ROLE` and the rest in `.env.shared`), and a tool
 a step lacks is offered for install, commands shown, Enter to run (sudo only on that yes), so

@@ -5,17 +5,17 @@ sidebar_position: 13
 # Controller and Workers
 
 One host keeps your notes; the others just need watching. A **worker** is a host that runs decree
-itself, with `report_host` on. Every 5 minutes it reports its free disk space, CPU, RAM and
+itself, with `report_host` and `fleet_order` on. Every 5 minutes it reports its free disk space, CPU, RAM and
 VRAM use, the decree machines and plugins it has installed and the containers it runs to one Loki, and ships every decree run there
-as it happens. Grafana's **Hosts** dashboard shows the hosts, and **Decree Overview** every run.
+as it happens, and it runs the [fleet orders](#fleet-orders) you place on the controller. Grafana's **Hosts**
+dashboard shows the hosts, and **Decree Overview** every run.
 
 - The **controller** is the one host the others report to: its Loki holds the reports, and its
   Caddy is the one way in, over HTTPS. It is usually a worker too, with `EXIST_CONTROLLER` blank
   and Loki on. A host with `EXIST_CONTROLLER` blank and no Loki reports nowhere.
 - Every other worker names the controller's domain (its `EXIST_DOMAIN`) in `EXIST_CONTROLLER`,
   and reports to `https://model-gateway.<that domain>`.
-- A host doesn't have to be a worker at all. Without `report_host`, nothing runs on the
-  host and nothing is reported.
+- A host doesn't have to be a worker at all. Without `report_host`, nothing is reported.
 
 Any network works, your own or a [Tailscale](https://tailscale.com) tailnet: every worker only
 has to resolve and reach the controller's `<slug>.<domain>` names ([Networking](../networking.md)).
@@ -49,13 +49,14 @@ command for each system).
 ### 2. Make it a worker too (recommended)
 
 ```bash
-./existential.sh plugin on report_host
+./existential.sh plugin on report_host fleet_order
 ./existential.sh run host-daemon install
 ```
 
-Most controllers want this. Its own `report_host` is what:
+Most controllers want this. These two are what:
 
 - puts the controller itself on the **Hosts** dashboard and ships its own decree runs;
+- runs the fleet orders too, so an order reaches the controller like any host;
 - relays the other hosts' notifications to its ntfy (`notify-relay`, [below](#services-a-host-has-off)).
 
 It is a separate step because it is the [host daemon](./host-daemon.md)'s, `automation-host`,
@@ -93,37 +94,61 @@ is back.
 
 ## Add a worker
 
-A worker is another computer of yours that reports to the controller: its disks, CPU, RAM and
-VRAM, what it runs, and every decree run. It runs nothing in containers, so it needs no Docker.
-The whole setup is one command and a few Enters.
+A worker is another computer of yours. It reports to the controller (its disks, CPU, RAM and
+VRAM, what it runs, every decree run) and runs the controller's [fleet orders](#fleet-orders),
+and runs no services of its own. Setup is one run of `./existential.sh` and its questions.
 
-### 1. Clone and run
+### 1. Get the join line from the controller
 
-On the new computer:
+On the controller:
+
+```bash
+./existential.sh run fleet controller
+```
+
+It ends with the line every other host joins with: the controller's domain and its two secrets.
+
+```
+Then on every other host:
+  ./existential.sh run fleet join home.example.com 5f9d…aca9 8588…be17
+```
+
+It is safe to run again: it changes only what is missing, so the secrets stay the same.
+
+### 2. Clone and run, on the new computer
 
 ```bash
 git clone https://github.com/jtmckay/existential && cd existential
 ./existential.sh
 ```
 
-### 2. Answer the questions
+Answer `n`, then give the three values from the join line, in order:
 
 ```
-Core is your editor, notifications, automation and search. No makes this host a worker:
-it reports to a controller and runs nothing else.
 Set up with Core? [Y/n]: n
-Which host is the controller? This worker sends its reports there, over HTTPS.
+A worker reports this host to a controller and runs the controller's fleet orders.
+Which host is the controller? Give its domain, EXIST_DOMAIN on the controller
+(e.g. home.example.com). Leave it blank to skip for now (EXIST_CONTROLLER in .env.shared).
 Controller: home.example.com
+The controller's two secrets: on it, ./existential.sh run fleet controller prints them.
+Fleet secret:
+Report secret:
 ```
 
-Give the controller's domain, `EXIST_DOMAIN` in its `.env.shared`, not its address. A computer with neither docker
-nor podman isn't asked the first question: it can only be a worker. Every answer is kept as soon
-as you give it, so nothing is asked twice, even if setup stops halfway.
+The secrets don't show as you paste them. Without the fleet secret the controller turns away
+every report; without the report secret the host gets no fleet orders, and nothing it offers is
+listed. A computer with neither docker nor podman isn't asked the first question: it can only be
+a worker. Every answer is kept as soon as you give it, so nothing is asked twice, even if setup
+stops halfway.
+
+This turns on the worker's two host plugins: `report_host`, which reports, and `fleet_order`,
+which runs the orders (with `repo_lease`, so an order and an update never change the checkout at
+once).
 
 ### 3. Let it install what's missing
 
-A worker runs its reporting with its own tools. Whatever is missing is offered in one go, with
-the commands shown; Enter runs them:
+A worker runs its plugins with decree. Whatever is missing is offered in one go, with the
+commands shown; Enter runs them:
 
 ```
   Missing here: decree yq tmux alloy. Install now? This runs:
@@ -137,9 +162,9 @@ the commands shown; Enter runs them:
 | Tool | For |
 |---|---|
 | `curl` | sends the reports, and installs the others, so it comes first |
-| [decree](https://github.com/jtmckay/decree) | runs `report_host`, the plugin that reports |
+| [decree](https://github.com/jtmckay/decree) | runs the plugins |
 | [yq](https://github.com/mikefarah/yq) v4 (mikefarah's, not the Python one) | installs the plugins |
-| `tmux` | keeps the daemon running |
+| `tmux` | keeps the daemon running, on a host with no container engine |
 | [alloy](https://github.com/grafana/alloy) | ships the decree runs; without it reports still send |
 
 decree, yq and alloy go to `~/.local/bin` without sudo; `tmux` and `curl` come from your package
@@ -147,23 +172,19 @@ manager, through `sudo`, which asks for your password. If `~/.local/bin` isn't o
 the run prints the line that adds it. Without a terminal, or on `n`, the commands are printed
 for you to run, then `./existential.sh` again.
 
-### 4. Start the daemon, now and at every boot
+### 4. Start the daemon
 
-The reports come from the worker's [host daemon](./host-daemon.md), the container
-`automation-host`. The run offers to turn it on:
+The plugins run in the worker's [host daemon](./host-daemon.md). With docker or podman that is
+one container, `automation-host`, and the run offers to turn it on:
 
 ```
-  The host's plugins (report_host) run in automation-host, a container, and it is off.
+  The host's plugins (fleet_order report_host) run in automation-host, a container, and it is off.
   Turn it on [Y/n]:
 ```
 
 Then `docker compose up -d` starts it, and the container engine brings it back after every
-reboot. A worker with neither docker nor podman runs the daemon on the host instead, in a
-systemd user unit (a LaunchAgent on a Mac) that the same question installs. Either way, later:
-
-```bash
-./existential.sh run host-daemon install
-```
+reboot. A host with neither runs decree on the host itself, in a tmux session,
+`existential-host`; how it starts at boot is on the [host daemon](./host-daemon.md#a-host-without-docker-or-podman) page.
 
 ### 5. Check it's reporting
 
@@ -173,56 +194,56 @@ Every run ends with where the worker stands:
 This worker:
   ✓ reports to https://model-gateway.home.example.com
   ✓ ships its decree runs (alloy)
-  ✓ running (tmux attach -t existential-host)
-  ✓ starts at boot (systemd user unit)
-  ✓ linger on: before anyone logs in
-  Last report: myworker to https://model-gateway.home.example.com: 1 disks, {"cpu_pct":…}, 1 machines, runs shipped live by alloy
+  ✓ running (automation-host; docker logs automation-host)
+  Last report: myworker to https://model-gateway.home.example.com: 1 disks, {"cpu_pct":…}, 2 machines, runs shipped live by alloy
 ```
 
-`./existential.sh run host-daemon status` prints the same at any time. The first report comes
-within 5 minutes of the daemon starting.
+`./existential.sh run fleet status` says where it stands at any time, and asks the controller with
+this host's secret whether it answers. The first report comes within 5 minutes of the daemon
+starting.
 
-| `Last report:` says | Which means |
+| It says | Which means |
 |---|---|
-| `<hostname> to https://…: 1 disks, {"cpu_pct":…}, …` | Sent. The host is on the controller's **Hosts** dashboard, and in Grafana's Explore as `{job="exist", host="<hostname>"}`; its runs are on **Decree Overview**. |
-| `no controller named …, so nothing is sent` | `EXIST_CONTROLLER` is blank. Set it to the controller's domain. |
-| `EXIST_CONTROLLER=… is an address` | It names the controller by IP, as before reports went over HTTPS. Set it to the controller's domain. |
-| a failed run, `curl: (60)` | The worker doesn't trust the controller's certificate: install its CA ([Set up the controller](#1-make-it-the-controller)). |
+| `Last report: <hostname> to https://…` | Sent. The host is on the controller's **Hosts** dashboard, and in Grafana's Explore as `{job="exist", host="<hostname>"}`; its runs are on **Decree Overview**. |
+| `✗ names no controller` | `EXIST_CONTROLLER` is blank. Set it to the controller's domain in `.env.shared`. |
+| `✗ EXIST_CONTROLLER=… is an address` | Set it to the controller's domain, not its IP. |
+| `✗ no EXIST_FLEET_SECRET` or `✗ no EXIST_FLEET_REPORT_SECRET` | Copy the controller's into `.env.shared`, or run its join line. |
 | a failed run, `401` | The worker's `EXIST_FLEET_SECRET` isn't the controller's. |
+| a failed run, `curl: (60)` | The worker doesn't trust the controller's certificate: install its CA ([Set up the controller](#1-make-it-the-controller)). |
 | nothing at all | No report has run yet. If that lasts past 5 minutes, the daemon isn't running: `./existential.sh run host-daemon status` says why. |
 
-To name the controller later, or change it, edit the `EXIST_CONTROLLER=` line already in
-`.env.shared` (only the first one is read). The next report uses it: nothing to restart.
+A change to `.env.shared` reaches `automation-host` once it is made again
+(`docker compose up -d automation-host`); a daemon on the host reads it at the next report.
 
-`./existential.sh run fleet status` asks `https://model-gateway.<controller's domain>` with this host's
-secret, and says whether it answers.
+### A host that is already set up
 
-### A host that already runs services
+A host set up with Core, or a worker set up before it had the secrets, joins with the line from
+step 1:
 
-`./existential.sh plugin on report_host`, set `EXIST_CONTROLLER=<controller's domain>` in `.env.shared`, then
-`./existential.sh run host-daemon install` and step 5.
+```bash
+./existential.sh run fleet join home.example.com <fleet secret> <report secret>
+```
+
+It does what the questions do: names the controller, sets both secrets, turns on `report_host`
+and `fleet_order`, starts the host daemon and makes its containers again to read the secrets.
+Then it prints `fleet status`. Run it again any time; it changes only what is missing.
 
 ## The fleet command
 
-`./existential.sh run fleet` does all of the above, plus the fleet secret and the host daemon, in
-one command per host. Run it again any time; it changes only what is missing:
-
 ```bash
-./existential.sh run fleet controller                          # on the controller: prints the join line
-./existential.sh run fleet join <controller's domain> <secret> <report secret> # on every other host
-./existential.sh run fleet api                                 # on a GPU box: its lease API, the automation-host-api container
-./existential.sh run fleet status                              # on any host: controller, secret, daemon, last report
+./existential.sh run fleet controller                                          # on the controller: prints the join line
+./existential.sh run fleet join <controller's domain> <secret> <report secret> # on a host already set up
+./existential.sh run fleet api                                                 # on a GPU box: its lease API, the automation-host-api container
+./existential.sh run fleet status                                              # on any host: controller, secrets, daemon, last report
 ```
 
 By hand: on the controller, turn on Loki, Grafana, the model gateway, the host API and Caddy
 (`./existential.sh service on loki grafana model-gateway caddy automation-host-api`), set
 `EXIST_FLEET_SECRET` and `EXIST_FLEET_REPORT_SECRET` in `.env.shared`, run `./existential.sh plugin on fleet_registry` and
-`./existential.sh run host-daemon install`, then `./existential.sh` and `docker compose up -d`. Every other host follows
-[Add a worker](#add-a-worker), with the same `EXIST_FLEET_SECRET` and `EXIST_FLEET_REPORT_SECRET`
-(`fleet join` sets both); without the first the gateway turns its reports away, without the
-second the controller does not list what it offers. The report secret is only ever in
-`automation-host`: `automation`, whose agents read what you are sent, holds the fleet secret to
-lease, and that alone cannot change where the fleet sends its calls.
+`./existential.sh run host-daemon install`, then `./existential.sh` and `docker compose up -d`.
+The report secret is only ever in `automation-host`: `automation`, whose agents read what you
+are sent, holds the fleet secret to lease, and that alone cannot change where the fleet sends
+its calls.
 
 ## Updating on its own
 
@@ -252,6 +273,11 @@ Only `automation-host` can read the orders: both endpoints take `EXIST_FLEET_REP
 the fleet secret that `automation` has. No endpoint writes one: an order is a file a person puts
 on the controller, so nothing in the workspace, and nothing a prompt can steer, orders the fleet.
 An order runs with all `automation-host` reaches: the checkout and the container engine.
+
+A worker gets `fleet_order` with its setup, or with `fleet join`; any other host turns it on with
+`./existential.sh plugin on fleet_order`. Before you place an order, read the checklist in the
+orders folder's `README.md`: check every host first, send it to two hosts before all, and hide none
+of its output.
 
 ## What each host reports
 
