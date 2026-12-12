@@ -40,7 +40,7 @@ decree, the glue (Core everywhere, not in `service`'s picker): five containers, 
 `EXIST_IS_SERVICES_AUTOMATION_<CONTAINER>`, which a container named for it follows
 (`automation-host-alloy` follows `automation-host`'s). **A long-running container is a
 compose service**, not a plugin's `docker run` (open exceptions: `lease_gpu`'s GPU containers,
-which come and go with the card's leases; `pull_existential`'s 15-second `automation-host-update`; `report_host`'s `nvidia-smi`
+which come and go with the card's leases; `pull_existential`'s `automation-host-update`, which pauses decree and waits for running steps before it recreates `automation-host`; `report_host`'s `nvidia-smi`
 probe).
 
 **Every decree machine the repo ships is in one place, the catalog,

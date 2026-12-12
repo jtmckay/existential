@@ -74,9 +74,11 @@ scripts:
     fi
     tell "Updated" "Now at $(git log -1 --format='%h %s') ($(git log --oneline "${before}..HEAD" | wc -l | tr -d ' ') new)."
     echo "pull_existential: $(git log --oneline "${before}..HEAD" | wc -l) commits, now $(git log -1 --format=%h)"
-    # automation-host itself, from a one-off container of its image that outlives it: once
-    # this run has ended, made again on its new definition and image (podman-compose makes a
-    # container again only for a new definition, so --force-recreate).
+    # automation-host itself, from a one-off container of its image that outlives it: made again
+    # on its new definition and image (podman-compose makes a container again only for a new
+    # definition, so --force-recreate). Recreating it kills every step running in it (a GPU swap
+    # left a lease stuck for hours), so the queue is paused first and it waits for them to end;
+    # a step still going after 30 minutes keeps the old container until the next update.
     if [[ -n "$self" ]]; then
         sock="$($DOCKER_CMD inspect "$self" --format '{{range .Mounts}}{{if or (eq .Destination "/run/podman/podman.sock") (eq .Destination "/var/run/docker.sock")}}{{.Source}}:{{.Destination}}{{end}}{{end}}')"
         u=(--user "$(id -u):$(id -g)" --group-add "$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 0)")
@@ -84,7 +86,15 @@ scripts:
         $DOCKER_CMD rm -f "${self}-update" >/dev/null 2>&1 || true
         $DOCKER_CMD run -d --rm --name "${self}-update" "${u[@]}" --security-opt label=disable \
             -v "$sock" ${CONTAINER_HOST:+-e CONTAINER_HOST="$CONTAINER_HOST"} -v "${repo}:${repo}" -w "$repo" \
-            existential/decree:local bash -c "sleep 15; ${DOCKER_CMD} compose up -d --force-recreate ${self}" >/dev/null
+            -e D="$DOCKER_CMD" -e S="$self" existential/decree:local bash -c '
+                decree pause -m "pull_existential: automation-host is recreated once its running steps end" >/dev/null
+                waited=0
+                until [ "$(decree status --format json | jq ".runs.active | length")" = 0 ]; do
+                    [ "$waited" -lt 1800 ] || { decree resume >/dev/null; exit 0; }
+                    sleep 5; waited=$((waited + 5))
+                done
+                $D compose up -d --force-recreate "$S"
+                decree resume >/dev/null' >/dev/null
     fi
 cron:
   pull_existential.md: |
