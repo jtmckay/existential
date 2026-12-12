@@ -5,7 +5,7 @@ services:
   qwen3-tts:
     container_name: qwen3-tts
     # On an AI box (ai/ai-box on) lease_gpu starts it for a lease and stops it after, so `up -d`
-    # leaves it alone (`docker compose up -d qwen3-tts` starts it by name).
+    # leaves it alone (`docker compose --profile lease up -d qwen3-tts` starts it by name).
     x-exist-ai-box:
       on:
         profiles: [lease]

@@ -22,7 +22,7 @@ IDS=$(printf '%s' "${MODELS%$'\n'*}" | jq -r '.data[]?.id // empty' 2>/dev/null 
 case "$CODE" in
     200) ok "strata /v1/models with the stack's key — serving: ${IDS:-nothing yet}" ;;
     401) fail "strata /v1/models with the stack's key" "401" \
-              "strata and the stack disagree on EXIST_FLEET_SECRET (.env.shared): ./existential.sh && docker compose up -d strata" ;;
+              "strata and the stack disagree on EXIST_FLEET_SECRET (.env.shared): ./existential.sh && docker compose --profile lease up -d strata" ;;
     *)   skip "strata /v1/models with the stack's key" \
               "HTTP ${CODE:-none}: still downloading or loading — docker logs -f strata" ;;
 esac

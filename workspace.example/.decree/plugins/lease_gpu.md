@@ -130,7 +130,7 @@ scripts:
     #   strata    ai/strata     the same
     #   whisperx  ai/whisperx   the same
     # The last three are behind compose's `lease` profile on an AI box (x-exist-ai-box), so
-    # `up -d` leaves them alone and only `docker compose up -d <name>` here starts one.
+    # `up -d` leaves them alone and only `docker compose --profile lease up -d <name>` here starts one.
     # It runs in automation-host, in the checkout, on the exist network: each service is reached
     # by its container name, with the fleet secret, which llama.cpp and Strata check.
     set -euo pipefail
@@ -146,7 +146,7 @@ scripts:
             # start downloads or builds, so it may take long)
         local s; s="$(svc_of "$1")"
         ours "$1" || { echo "$1: ${s} is off here: ./existential.sh service on ${s}" >&2; return 1; }
-        running "$s" || "$engine" compose up -d --no-deps "$s" >/dev/null
+        running "$s" || "$engine" compose --profile lease up -d --no-deps "$s" >/dev/null
         until [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${auth[@]}" "$2" 2>/dev/null)" =~ ^[23] ]]; do
             running "$s" || { echo "${s}: stopped while starting (${engine##*/} logs ${s})" >&2; return 1; }
             sleep 5
@@ -156,7 +156,7 @@ scripts:
     down() {  # <mode> <seconds>
         local s; s="$(svc_of "$1")"
         running "$s" || return 0
-        "$engine" compose stop -t "$2" "$s" >/dev/null
+        "$engine" compose --profile lease stop -t "$2" "$s" >/dev/null
         echo "${s}: stopped"
     }
 

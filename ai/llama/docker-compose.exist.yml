@@ -29,7 +29,8 @@ services:
               count: all
               capabilities: [gpu]
 
-    command: --models-preset /presets.ini --models-max 1 -ngl 99 -fa on --host 0.0.0.0 --port 8080 ${LLAMA_ARGS:-}
+    # A shell splits LLAMA_ARGS into flags: podman-compose would pass ${LLAMA_ARGS} in command: as one.
+    entrypoint: ["/bin/sh", "-c", "exec /app/llama-server --models-preset /presets.ini --models-max 1 -ngl 99 -fa on --host 0.0.0.0 --port 8080 $$LLAMA_ARGS"]
     restart: unless-stopped
     networks:
       - exist
@@ -39,6 +40,7 @@ services:
       LLAMA_CACHE: /models
       # The stack's own key, which every model call already sends.
       LLAMA_ARG_API_KEY: ${EXIST_FLEET_SECRET}
+      LLAMA_ARGS: ${LLAMA_ARGS:-}
 
     volumes:
       # Downloaded GGUFs: re-downloadable, but tens of GB; a _cache (not backed up).

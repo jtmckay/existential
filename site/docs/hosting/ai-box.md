@@ -49,7 +49,7 @@ what the box has on is what it offers the other hosts. Each one's settings are i
 `ai/<name>/.env` and rendered `docker-compose.yml`, the only place to change them. ComfyUI,
 llama.cpp and GLiNER run all the time, and the lease frees the card by unloading their models;
 TTS, Strata and WhisperX run only for their lease, which starts and stops them by name
-(`docker compose up -d qwen3-tts`). With the AI box on, those three are behind compose's `lease`
+(`docker compose --profile lease up -d qwen3-tts`). With the AI box on, those three are behind compose's `lease`
 profile, so a plain `docker compose up -d` leaves them alone. `lease_gpu` runs in
 [`automation-host`](./host-daemon.md), which reaches each service by its container name and the
 box's engine through its socket.
@@ -188,7 +188,7 @@ memory limit (96G in its `docker-compose.yml`) above what the pack needs. On a 2
 about 90 s). Less RAM means more reads from the SSD, not a failure. Its key is
 `EXIST_FLEET_SECRET` from the box's `.env.shared`, the same on every host that calls it. A lease
 that starts Strata is granted once it serves a model, which takes minutes; fetch a new pack first
-(`docker compose up -d strata` on the box, then `docker compose stop strata`) so a download never
+(`docker compose --profile lease up -d strata` on the box, then `docker compose --profile lease stop strata`) so a download never
 runs inside a lease. A host whose model calls should go to Strata sets its `EXIST_MODEL_CHAT` to
 the id Strata serves (`./existential.sh run peers strata --json` lists it).
 

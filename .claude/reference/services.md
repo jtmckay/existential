@@ -187,7 +187,7 @@ service: a blanket keep-id would change who owns the files of volumes that alrea
 **What a service is on an AI box** (`EXIST_IS_AI_AI_BOX=true`) goes in `x-exist-ai-box.on`: the
 services `lease_gpu` starts for a lease and stops after (qwen3-tts, strata, whisperx) get
 `profiles: [lease]`, so `up -d` never starts one behind a lease, and `exist.watch=false`, so
-`report_host` doesn't count it gone. Naming one starts it (`docker compose up -d qwen3-tts`), and
+`report_host` doesn't count it gone. Naming one with its profile starts it (`docker compose --profile lease up -d qwen3-tts`: podman-compose ignores a profiled service named without it), and
 `./existential.sh` pulls and builds with `--profile lease`, so their images stay current.
 
 **Vendor config lives with the service**, as an `x-exist-gpu.<vendor>` block in its
