@@ -42,7 +42,7 @@ adhoc_detect_runtime() {
 }
 
 # The same, returning 1 when there is neither: the bare run's question, since a
-# host without one is a worker set up without adhoc (_worker_without_engine).
+# host without one is a worker set up without adhoc (_worker_setup).
 adhoc_find_runtime() {
     [[ -n "${DOCKER_CMD:-}" ]] && return 0
     ROOTLESS_PODMAN=false

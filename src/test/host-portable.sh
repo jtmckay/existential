@@ -106,7 +106,7 @@ if command -v yq >/dev/null 2>&1 && command -v decree >/dev/null 2>&1; then
     assert_eq "...and the host daemon runs it, with its kernel's notify" "notify report_host" "$(bash src/lib/host-daemon.sh machines | xargs)"
     assert_eq "...installing the worker's report_host" "yes" "$([[ -f "${R}/.decree/machines/report_host/machine.yml" ]] && echo yes || echo no)"
     # A worker with no services never needs the image, even where an engine is,
-    # and even missing a tool (_worker_without_engine names it).
+    # and even missing a tool (_worker_setup names it).
     assert_eq "a worker with services on still builds" "no" "$(es '_worker_only && echo yes || echo no')"
     cp .env.shared .env.shared.keep; sed -i.bak 's/^\(EXIST_IS_[A-Z0-9_]*\)=true/\1=false/' .env.shared; rm -f .env.shared.bak
     assert_eq "a worker with none skips the engine" "yes" "$(es '_worker_only && echo yes || echo no')"

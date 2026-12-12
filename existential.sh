@@ -507,23 +507,23 @@ _check_local_bin() {
 
 # A host that is already a worker with no services: nothing here is for a
 # container, so the image is never built, engine or not. A tool it lacks is
-# _worker_without_engine's to name, never a reason to build.
+# _worker_setup's to name, never a reason to build.
 _worker_only() {
     [[ -f "${SCRIPT_DIR}/.env.shared" ]] && _is_worker \
         && ! grep -qE '^EXIST_IS_[A-Z0-9_]+=true' "${SCRIPT_DIR}/.env.shared"
 }
 
-# A worker, by having no engine or by already being one
-# (_worker_only): nothing runs in a container, so adhoc is never built. Its
-# plugins run in a decree daemon on the host. The two steps that run in adhoc
-# elsewhere run here instead: .env.shared is written with every service off and
+# A worker, by its answer, by having no engine, or by already being one (_worker_only):
+# its own setup, before adhoc is built (with docker, adhoc is built only once automation-host,
+# the worker's one container, is on). The two steps that run in adhoc elsewhere run here
+# instead: .env.shared is written with every service off and
 # the controller asked (a later run with an engine appends the rest of its keys),
 # and report_host is turned on in the host project (.decree) with the host's yq and decree.
-_worker_without_engine() {
+_worker_setup() {
     local f="${SCRIPT_DIR}/.env.shared" ctl=""
     # The answers first, kept at once, so a tool still to install never costs them.
     if [[ ! -f "$f" ]]; then
-        echo "A worker runs no containers: this host reports itself to a controller, with its own tools."
+        echo "A worker reports this host to a controller and runs nothing else."
         if [[ -t 0 ]]; then
             echo "Which host is the controller? This worker sends its reports there, over HTTPS."
             echo "Give its domain, EXIST_DOMAIN on the controller (e.g. home.example.com). Leave it blank"
@@ -541,13 +541,11 @@ _worker_without_engine() {
     if grep -qx 'EXIST_HOST_ROLE=worker' "$f" && ! _is_worker; then
         REPO_DIR="$SCRIPT_DIR" bash "${SCRIPT_DIR}/src/plugins.sh" on report_host || return 1
     fi
-    if grep -qE '^EXIST_IS_[A-Z0-9_]+=true' "$f" 2>/dev/null; then
+    if ! adhoc_find_runtime && grep -qE '^EXIST_IS_[A-Z0-9_]+=true' "$f" 2>/dev/null; then
         echo "  ✗ Services are on in .env.shared, and they need docker: https://docs.docker.com/engine/install/"
         echo "    Or, to make this host a worker only, set each EXIST_IS_*=true there to false."
         return 1
     fi
-    _build
-    _worker_summary
 }
 
 # Where a worker stands, in one list, at the end of every run: what is done and the one
@@ -713,7 +711,7 @@ _report_model() {
 }
 
 # The first run's one question: Core or not. The default is Core, as it ships; no makes a
-# worker, which reports this host to a controller and runs nothing else (_worker_without_engine,
+# worker, which reports this host to a controller and runs nothing else (_worker_setup,
 # which asks for the controller). Making a host the controller is never part of setup: it is
 # ./existential.sh run fleet controller, by choice. Without a terminal nothing is asked: Core.
 # The answer is EXIST_HOST_ROLE: core or worker.
@@ -1231,12 +1229,22 @@ case "$action" in
             _role="$(_ask_role)"
             printf '%s\n' "$_role" > "${SCRIPT_DIR}/.env.role"
         fi
-        if [[ "$_role" == worker ]] || _worker_only || ! adhoc_find_runtime; then _worker_without_engine; exit $?; fi
+        _worker=false
+        if [[ "$_role" == worker ]] || _worker_only || ! adhoc_find_runtime; then
+            _worker_setup || exit 1
+            if ! adhoc_find_runtime; then _build; _worker_summary; exit 0; fi
+            # With docker, the worker's host daemon is the container automation-host: once it is
+            # on, this host builds like any other, with that one service.
+            _host_plugins
+            if _worker_only; then _worker_summary; exit 0; fi
+            _worker=true
+        fi
         ensure_adhoc_built
         _render
         _record_role "$_role"
         _ask_hardware_if_needed
         _build
+        if [[ "$_worker" == true ]]; then _worker_summary; exit 0; fi
         _report_core "$([[ "$_is_first_run" == "true" ]] && echo first)"
         _report_model
         echo ""

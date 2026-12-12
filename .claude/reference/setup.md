@@ -66,8 +66,8 @@ default; n makes a worker. Y is Core, what `.env.exist.shared` ships on
 the moment `.env.shared` is made, before any service renders it (Enter keeps
 `EXIST_USERNAME=admin` and the generated `EXIST_PASSWORD`; a typed password is asked twice,
 unseen, 8+ of `A-Za-z0-9._-`), and nothing else: no Loki, Grafana or model gateway. A
-controller is never made by setup, only by `run fleet controller`, by choice. **b)** goes straight
-to `_worker_without_engine`, which writes the answers (`EXIST_HOST_ROLE=worker`,
+controller is never made by setup, only by `run fleet controller`, by choice. n goes straight
+to `_worker_setup`, which writes the answers (`EXIST_HOST_ROLE=worker`,
 `EXIST_CONTROLLER`) before it checks a tool. The first answer is `.env.role` until
 `.env.shared` exists, then `EXIST_HOST_ROLE` (`_record_role`). A missing tool is offered (`_offer_install`: `_install_cmd` per tool, shown, Enter
 runs; sudo only for a package manager, on that yes), and `_host_plugins` (first in `_build`, so
@@ -86,11 +86,13 @@ Core as it ships, `admin` and a generated password. `_report_core` prints code-s
 A host with neither docker nor podman (`adhoc_find_runtime` fails), and
 one that is already a worker with no service on (`_worker_only`) all skip adhoc altogether, on
 the bare run and `plugin` alike (a tool missing is named, never a reason to build):
-`_worker_without_engine` checks decree, yq, curl and tmux (`_worker_needs`, each missing one
+`_worker_setup` checks decree, yq, curl and tmux (`_worker_needs`, each missing one
 printed with `_install_steps`), writes `.env.shared` as every `EXIST_IS_*=false` plus
 `EXIST_CONTROLLER` (a later run with an engine appends the rest of the keys, rendered), runs
 `src/plugins.sh on report_host` on the host while `EXIST_HOST_ROLE=worker` and it is not on,
-and runs `_build`. So `plugin`, and the plugin library it sources, is host code:
+and the run goes on: with no engine, `_build`; with one, `_host_plugins` offers
+`automation-host`, the worker's one container (the host daemon), and once it is on the worker
+builds like any other host, with that service alone, and ends with `_worker_summary`. So `plugin`, and the plugin library it sources, is host code:
 bash 3.2 and BSD tools, covered by `test host` when yq and decree are installed. **Everything between hosts and the controller is HTTPS through the controller's Caddy**, on
 any network: `EXIST_CONTROLLER` is the controller's domain (its `EXIST_DOMAIN`, never an
 address, which `report_host`, `fleet join` and `_worker_summary` refuse), and every address is
