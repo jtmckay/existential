@@ -8,6 +8,7 @@ machine:
   description: Follow this checkout's upstream - pull it fast-forward only, then run ./existential.sh, which installs every plugin you have on at its new version, then docker compose up -d.
   state_files:
     stopped.txt: The last "Update stopped" sent, so the same failure is told once, not every run.
+    updated.txt: When this checkout was last up to date with its upstream (epoch seconds), so a checkout someone is working in is news only after a day of it.
   initial: pull
   states:
     pull:
@@ -41,17 +42,30 @@ scripts:
         printf '%s\n' "$1" > "$stopped"
         echo "update: $1" >&2; exit 1
     }
+    # Someone working in the checkout is not a failure: the run succeeds, quietly, until the
+    # checkout has gone a day without updating; then it fails once, and is quiet again until
+    # it updates.
+    updated="${DECREE_STATE_DIR}/updated.txt"
+    [[ -s "$updated" ]] || date +%s > "$updated"
+    in_use() {  # <why>
+        if (( $(date +%s) - $(cat "$updated") < 86400 )) || grep -q '^a day without updating' "$stopped" 2>/dev/null; then
+            echo "update: skipped, $1"; exit 0
+        fi
+        stop "a day without updating: $1"
+    }
     # The checkout is this run's until it ends (lib/repo_lease.sh), and left on main, clean.
     # shellcheck source=/dev/null
     . .decree/lib/repo_lease.sh
     trap repo_lease_release EXIT
-    repo_lease_take 2> "${DECREE_RUN_DIR}/lease.err" || stop "$(cat "${DECREE_RUN_DIR}/lease.err")"
+    rc=0; repo_lease_take 2> "${DECREE_RUN_DIR}/lease.err" || rc=$?
+    why="$(sed 's/^repo_lease: //' "${DECREE_RUN_DIR}/lease.err")"
+    case "$rc" in 0) ;; 2) in_use "$why" ;; *) stop "$why" ;; esac
     before="$(git rev-parse HEAD)"
     if ! out="$(git fetch --quiet 2>&1 && git merge --ff-only '@{u}' 2>&1)"; then
         # git's reason, without its "Aborting" and "Updating a..b" noise.
         stop "$(printf '%s\n' "$out" | grep -vE '^(Aborting|Updating [0-9a-f]+\.\.[0-9a-f]+)$' | sed 's/^fatal: //; s/^error: //' | head -8)"
     fi
-    rm -f "$stopped"
+    rm -f "$stopped"; date +%s > "$updated"
     if [[ "$(git rev-parse HEAD)" == "$before" ]]; then echo "update: up to date"; exit 0; fi
     ./existential.sh </dev/null
     # A host with an engine but no services (a worker) has no docker-compose.yml.
@@ -112,8 +126,9 @@ fast-forward, which changes nothing.
 
 The whole run holds the checkout (`repo_lease`), so a fleet order never runs during it, and
 gives it back on `main` with nothing uncommitted. A checkout someone is working in (another
-branch, uncommitted changes, a commit of its own) is never touched: the run stops, and your
-phone hears why, once.
+branch, uncommitted changes, a commit of its own) is never touched, and is not a failure: the
+run skips it quietly. Only once it has gone a whole day without updating does the run fail,
+once, and your phone hears why; it is quiet again until the checkout updates.
 
 It runs in the host's own decree project, the repo's own `.decree`, in `automation-host`
 (`./existential.sh` says so while it is off), which it brings up to date last, once its run is over. `./existential.sh plugin on pull_existential`

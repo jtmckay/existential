@@ -57,7 +57,7 @@ scripts:
     done
     # The checkout is this run's while orders run (lib/repo_lease.sh), and left on main,
     # clean. Refused (someone is working in it), the orders wait for the next run;
-    # pull_existential, refused the same way, is what tells you.
+    # pull_existential, refused the same way, tells you after a day of it.
     if [[ -n "$todo" ]]; then
         # shellcheck source=/dev/null
         . .decree/lib/repo_lease.sh

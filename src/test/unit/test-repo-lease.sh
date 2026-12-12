@@ -42,17 +42,17 @@ lease() { ( cd "$C" && . "$LIB" && "$@" ); }
 echo "=== refused ==="
 ( cd "$C" && g checkout -qb work )
 out="$(lease repo_lease_take 2>&1)"; rc=$?
-assert_eq "another branch: refused" "1" "$rc"
+assert_eq "another branch: refused" "2" "$rc"
 assert_has "...and it says why" "$out" "not on main"
 assert_eq "...nothing held" "no" "$([[ -d "${C}/.decree/cache/repo.lease" ]] && echo yes || echo no)"
 ( cd "$C" && g checkout -q main && echo mine > f )
 out="$(lease repo_lease_take 2>&1)"; rc=$?
-assert_eq "an uncommitted change: refused" "1" "$rc"
+assert_eq "an uncommitted change: refused" "2" "$rc"
 assert_has "...and it says why" "$out" "uncommitted"
 assert_eq "...and the change is left alone" "mine" "$(cat "${C}/f")"
 ( cd "$C" && g checkout -q f && echo 3 > g && g add g && g commit -qm local )
 out="$(lease repo_lease_take 2>&1)"; rc=$?
-assert_eq "a local commit: refused" "1" "$rc"
+assert_eq "a local commit: refused" "2" "$rc"
 assert_has "...and it says why" "$out" "commits upstream does not"
 ( cd "$C" && g reset -q --hard HEAD~1 )
 mkdir -p "${C}/old_data" && echo keep > "${C}/old_data/db"

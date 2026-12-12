@@ -13,7 +13,9 @@ install, its images and an Ubuntu host current, and say so only when something n
 - `pull_existential`: every 15 minutes, fast-forward only, it pulls, runs `./existential.sh`
   (which installs the new version of every plugin that is on) and `docker compose up -d`, then
   deletes images no container uses. The phone hears an update, and a pull that could not
-  fast-forward, which changes nothing.
+  fast-forward, which changes nothing. A checkout someone is working in is skipped as a
+  success, untold, until it has gone a day without updating: then the run fails once and the
+  phone hears why, once, and it is quiet again until the checkout updates.
 - `check_versions`: Fridays at noon, one notification listing every pinned image or base image
   with a newer version upstream (`./existential.sh run check-versions`).
 - An Ubuntu host patches itself: the docs give the `unattended-upgrades` lines (every update,

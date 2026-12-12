@@ -77,22 +77,33 @@ echo ""; echo "=== diverged ==="
 (cd "$U" && echo three > three && git add three && git commit -qm three && git push -q origin HEAD 2>/dev/null)
 (cd "$I" && echo mine > mine && git add mine && git commit -qm mine)
 mine="$(git -C "$I" rev-parse HEAD)"; reset
-assert_eq "an install with a commit of its own does not update" "1" "$(run)"
+assert_eq "an install with a commit of its own is skipped, and that is no failure" "0" "$(run)"
+assert_has "...it says why" "$(cat "${TMP}/log")" "commits upstream does not"
 assert_eq "...nothing changes" "$mine" "$(git -C "$I" rev-parse HEAD)"
 assert_eq "...nothing runs" "no" "$([[ -e "${TMP}/existential-ran" ]] && echo yes || echo no)"
-assert_has "...and you are told" "$(cat "${TMP}/docker" 2>/dev/null)" "ntfy_title=Update stopped"
-assert_has "...why: the checkout is someone's" "$(cat "${TMP}/told" 2>/dev/null)" "commits upstream does not"
+assert_eq "...and nobody is told" "no" "$([[ -e "${TMP}/docker" ]] && echo yes || echo no)"
 assert_eq "...and the lease is not held" "no" "$([[ -d "${I}/.decree/cache/repo.lease" ]] && echo yes || echo no)"
+echo $(( $(date +%s) - 86401 )) > "${TMP}/state/updated.txt"; reset
+assert_eq "a day without updating: it fails" "1" "$(run)"
+assert_has "...and you are told" "$(cat "${TMP}/docker" 2>/dev/null)" "ntfy_title=Update stopped"
+assert_has "...why: the checkout is someone's" "$(cat "${TMP}/told" 2>/dev/null)" "a day without updating: the checkout is someone's"
 reset
-assert_eq "the same failure again" "1" "$(run)"
-assert_eq "...is not told twice" "no" "$([[ -e "${TMP}/docker" ]] && echo yes || echo no)"
+assert_eq "the next run, still in use, is no failure again" "0" "$(run)"
+assert_eq "...and is not told twice" "no" "$([[ -e "${TMP}/docker" ]] && echo yes || echo no)"
 
 echo ""; echo "=== dirty ==="
 (cd "$I" && git fetch -q && git reset -q --hard origin/main && echo edit >> two)
 reset
-assert_eq "an install with an uncommitted change does not update" "1" "$(run)"
+assert_eq "an install with an uncommitted change is skipped, still no failure" "0" "$(run)"
 assert_eq "...the change is left alone" "edit" "$(tail -1 "${I}/two")"
-assert_has "...and you are told why" "$(cat "${TMP}/told" 2>/dev/null)" "uncommitted changes"
+assert_has "...it says why" "$(cat "${TMP}/log")" "uncommitted changes"
+(cd "$I" && git checkout -q two)
+reset
+assert_eq "once it updates again" "0" "$(run)"
+assert_eq "...the day starts over" "1" "$(( $(date +%s) - $(cat "${TMP}/state/updated.txt") < 60 ))"
+(cd "$I" && echo edit >> two); reset
+assert_eq "...so a checkout in use is quiet again" "0" "$(run)"
+assert_eq "...and nobody is told" "no" "$([[ -e "${TMP}/docker" ]] && echo yes || echo no)"
 (cd "$I" && git checkout -q two)
 
 echo ""; echo "=== rewritten ==="

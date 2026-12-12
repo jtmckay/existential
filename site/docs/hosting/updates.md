@@ -9,8 +9,10 @@ An install can follow its branch on its own. The `pull_existential` [plugin](../
 every 15 minutes:
 
 1. `git pull`, fast-forward only. A checkout someone is working in (not on `main`, with
-   a tracked file changed or commits of its own; untracked files do not count), or an upstream that was rewritten, is left
-   exactly as it is, and your phone says why, once.
+   a tracked file changed or commits of its own; untracked files do not count) is left exactly
+   as it is, quietly: that is you working, not a failure. Only once it has gone a whole day
+   without updating does your phone say why, once. An upstream that was rewritten is left as
+   it is too, and your phone says why at once.
 2. `./existential.sh`, which moves your rendered compose files to every image the pull changed (in a terminal it asks first).
 3. `docker compose up -d`, then `docker image prune -a`: every image no container uses, old
    versions included, is deleted, and so is the build cache the decree image leaves. A worker

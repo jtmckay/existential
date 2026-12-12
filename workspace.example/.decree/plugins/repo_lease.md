@@ -9,10 +9,10 @@ x-exist-lib:
     # lock in .decree/cache/, no API.
     #
     #   repo_lease_take     wait for the lease (REPO_LEASE_WAIT seconds, default 1800), then
-    #                       hold it. Refused (returns 1, the reason on stderr, nothing held)
+    #                       hold it. Refused (returns 2, the reason on stderr, nothing held)
     #                       when the checkout is not main, has a tracked file changed, or has
     #                       commits upstream lacks: someone is working here, and nothing
-    #                       of theirs is ever touched. Untracked files are not a change:
+    #                       of theirs is ever touched. Returns 1 when it gave up waiting. Untracked files are not a change:
     #                       a checkout gathers them (old data folders), and they stay.
     #   repo_lease_release  give it back, the checkout left as a lease found it: main, no
     #                       tracked file changed, no commit upstream lacks, so the next pull
@@ -48,7 +48,7 @@ x-exist-lib:
         if [[ -n "$why" ]]; then
             rm -rf "$repo_lease_dir"
             echo "repo_lease: the checkout is someone's, so nothing here touches it: ${why}" >&2
-            return 1
+            return 2
         fi
         repo_lease_head="$(git rev-parse HEAD)"
     }
