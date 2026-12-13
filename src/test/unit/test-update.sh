@@ -65,6 +65,17 @@ assert_eq "...then runs ./existential.sh" "ran" "$(cat "${TMP}/existential-ran" 
 assert_has "...then brings the stack up" "$(cat "${TMP}/docker" 2>/dev/null)" "compose up -d"
 assert_has "...and tells you, through the stack's notify" "$(cat "${TMP}/docker" 2>/dev/null)" "exec -i automation decree emit --machine notify --param ntfy_topic=host --param ntfy_title=Updated"
 assert_has "...naming the commit" "$(cat "${TMP}/told" 2>/dev/null)" "two"
+assert_has "...and deletes the images no container uses" "$(cat "${TMP}/docker" 2>/dev/null)" "image prune -af"
+
+echo ""; echo "=== automation-host, made again last ==="
+(cd "$U" && echo h > h && git add h && git commit -qm h && git push -q origin HEAD 2>/dev/null)
+reset
+assert_eq "an install that runs automation-host updates" "0" "$(cd "${I}" && env PATH="${TMP}/bin:${PATH}" DECREE_STATE_DIR="${TMP}/state" DECREE_RUN_DIR="${TMP}/run" EXIST_HOST_ADDRESS=10.0.0.9 bash "$UPDATE" </dev/null > "${TMP}/log" 2>&1; echo $?)"
+assert_eq "...and prunes nothing before it is made again" "" "$(grep -E '^(image|builder) prune' "${TMP}/docker" 2>/dev/null || true)"
+# The one-off container's command, its script on the lines after.
+recreate="$(sed -n '/--name automation-host-update/,$p' "${TMP}/docker" 2>/dev/null | tr '\n' ' ')"
+assert_has "...where nothing else may run the new decree image" "$recreate" "--force-recreate"
+assert_eq "...so the one-off container prunes, after making it again" "yes" "$(grep -q -- '--force-recreate.*image prune -af' <<<"$recreate" && echo yes || echo no)"
 
 echo ""; echo "=== worker, engine and no services ==="
 (cd "$U" && echo w > w && git add w && git commit -qm w && git push -q origin HEAD 2>/dev/null)

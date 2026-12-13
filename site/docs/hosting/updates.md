@@ -31,8 +31,9 @@ on its branch is what your install runs.
 
 `pull_existential` is a host plugin: it runs in [`automation-host`](./host-daemon.md), which
 `./existential.sh` offers to turn on. It brings `automation-host` itself up to date last: decree is
-paused, and once every step running in it has ended, it is made again and decree resumes. A
-step still going after 30 minutes keeps the old container until the next update.
+paused, and once every step running in it has ended, it is made again and decree resumes; only
+then are the old images deleted, so its new image is never taken for an unused one. A step
+still going after 30 minutes keeps the old container until the next update.
 
 ## Turning it off
 

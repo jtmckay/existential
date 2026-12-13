@@ -80,11 +80,15 @@ scripts:
             # shellcheck disable=SC2086  # service names
             [[ -z "$others" ]] || $DOCKER_CMD compose up -d $others
         fi
-        # Every container is on its new image now, so an image none uses is an old
-        # version (a moved pin keeps its old tag, so it is never "dangling").
-        $DOCKER_CMD image prune -af >/dev/null || true
-        # And the decree image's old build layers, which no prune of images reaches.
-        $DOCKER_CMD builder prune -af >/dev/null 2>&1 || true
+        # Once every container is on its new image, an image none uses is an old version
+        # (a moved pin keeps its old tag, so it is never "dangling"); and the decree image's
+        # old build layers, which no prune of images reaches. With automation-host still to
+        # be made again, not yet: where nothing else runs the decree image, its new version
+        # is unused until then, and pruning now would delete it.
+        if [[ -z "$self" ]]; then
+            $DOCKER_CMD image prune -af >/dev/null || true
+            $DOCKER_CMD builder prune -af >/dev/null 2>&1 || true
+        fi
     fi
     tell "Updated" "Now at $(git log -1 --format='%h %s') ($(git log --oneline "${before}..HEAD" | wc -l | tr -d ' ') new)."
     echo "pull_existential: $(git log --oneline "${before}..HEAD" | wc -l) commits, now $(git log -1 --format=%h)"
@@ -108,7 +112,9 @@ scripts:
                     sleep 5; waited=$((waited + 5))
                 done
                 $D compose up -d --force-recreate "$S"
-                decree resume >/dev/null' >/dev/null
+                decree resume >/dev/null
+                $D image prune -af >/dev/null || true
+                $D builder prune -af >/dev/null 2>&1 || true' >/dev/null
     fi
 cron:
   pull_existential.md: |
