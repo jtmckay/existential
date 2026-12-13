@@ -104,7 +104,7 @@ scripts:
         $DOCKER_CMD rm -f "${self}-update" >/dev/null 2>&1 || true
         $DOCKER_CMD run -d --rm --name "${self}-update" "${u[@]}" --security-opt label=disable \
             -v "$sock" ${CONTAINER_HOST:+-e CONTAINER_HOST="$CONTAINER_HOST"} -v "${repo}:${repo}" -w "$repo" \
-            -e D="$DOCKER_CMD" -e S="$self" existential/decree:local bash -c '
+            -e D="$DOCKER_CMD" -e S="$self" localhost/existential/decree:local bash -c '
                 decree pause -m "pull_existential: automation-host is recreated once its running steps end" >/dev/null
                 waited=0
                 until [ "$(decree status --format json | jq ".runs.active | length")" = 0 ]; do

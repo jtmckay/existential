@@ -12,7 +12,7 @@ services:
         labels:
           exist.watch: "false"
     build: .
-    image: existential/qwen3-tts:local
+    image: localhost/existential/qwen3-tts:local
     x-exist-gpu:
       # Considered, nothing to do: a CUDA PyTorch image, and its command asks for
       # cuda:0. On a host without an nvidia card it does not start; leave it off there.

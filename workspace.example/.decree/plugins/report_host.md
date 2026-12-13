@@ -99,7 +99,7 @@ scripts:
     smi() {
         if [[ -z "${EXIST_HOST_ROOT:-}" ]]; then nvidia-smi "$@"; return; fi
         local g=(--gpus all); [[ "$engine" != *podman ]] || g=(--device nvidia.com/gpu=all)
-        "$engine" run --rm "${g[@]}" --security-opt label=disable --entrypoint nvidia-smi existential/decree:local "$@"
+        "$engine" run --rm "${g[@]}" --security-opt label=disable --entrypoint nvidia-smi localhost/existential/decree:local "$@"
     }
     if command -v nvidia-smi >/dev/null 2>&1 || [[ -n "${EXIST_HOST_ROOT:-}" && -e "${EXIST_HOST_ROOT}/dev/nvidiactl" && -n "$engine" ]]; then
         vram="$(smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null \

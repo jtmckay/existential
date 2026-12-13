@@ -19,7 +19,7 @@ elif [[ -S /var/run/docker.sock ]]; then
   ln -sf /usr/local/lib/exist/docker/* /usr/local/lib/exist/bin/
 fi
 
-# A one-off command (`docker run existential/decree:local decree check`).
+# A one-off command (`docker run localhost/existential/decree:local decree check`).
 if [[ $# -gt 0 ]]; then
   exec "$@"
 fi
@@ -50,6 +50,18 @@ if [[ -n "${EXIST_HOST_ROOT:-}" && -d .decree/machines ]]; then
     for m in .decree/machines/*/state/leases/*/mode; do [[ -f "$m" ]] && : > "$m"; done
     echo "$booted" > .decree/.host-booted
   fi
+fi
+
+# A run's .lock names the daemon stepping it, which here is PID 1, and decree counts a
+# lock held while its PID lives. In a new container PID 1 is this script, about to be the
+# daemon, so a lock naming 1 is the last container's: a run it was stepping when the
+# container was made again would stay active for good, past retry and cancel. Without
+# the lock, decree sees it interrupted.
+if [[ $$ == 1 && -d .decree/runs ]]; then
+  while IFS= read -r -d '' lock; do
+    read -r pid _ < "$lock" || true
+    [[ "${pid:-}" == 1 ]] && rm -f "$lock"
+  done < <(find .decree/runs -name .lock -print0)
 fi
 
 # pi's provider and MCP servers (lib/pi.sh), rewritten every boot so a

@@ -438,13 +438,16 @@ function checkImageNames(): string[] {
     const d = path.join(REPO_ROOT, cat);
     if (fs.existsSync(d)) walk(d);
   }
+  const adhoc = path.join(REPO_ROOT, "existential-compose.yml");
+  if (fs.existsSync(adhoc)) files.push(adhoc);
   for (const file of files) {
     fs.readFileSync(file, "utf8").split("\n").forEach((line, i) => {
       const m = refRe.exec(line);
       if (!m) return;
       const ref = m[1];
-      if (/^(existential\/|scratch$)/.test(ref) || /^[A-Z]/.test(ref)) return; // built here, or a build stage
-      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?\//.test(ref)) {
+      if (ref === "scratch" || /^[A-Z]/.test(ref)) return; // a build stage
+      // localhost/: built here (existential/decree:local is localhost/existential/decree:local).
+      if (!/^(localhost|[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?)\//.test(ref)) {
         errors.push(`${path.relative(REPO_ROOT, file)}:${i + 1}: image '${ref}' needs its registry (docker.io/library/<name>, docker.io/<org>/<name>)`);
       }
     });

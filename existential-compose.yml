@@ -9,7 +9,7 @@ services:
     # Canonical build of the decree image. Tagged so both daemons — automation
     # and automation-host — can reference it via `image:` instead of each
     # re-building decree/Dockerfile into its own per-project image.
-    image: existential/decree:local
+    image: localhost/existential/decree:local
     pull_policy: never
     # Same debian base and setuid binaries as the daemons (see
     # services/automation/docker-compose.exist.yml). Nothing run through adhoc

@@ -1100,7 +1100,7 @@ _check_nas() {
         if ! out="$({ $DOCKER_CMD volume create --driver local --opt type=nfs \
                         --opt "o=addr=${addr},rw,nfsvers=4" --opt "device=:${dir}" "$vol" >/dev/null &&
                       $DOCKER_CMD run --rm --user "${uid}:${gid}" --entrypoint "" -v "${vol}:/d" \
-                        existential/decree:local sh -c "$probe"; } 2>&1)"; then
+                        localhost/existential/decree:local sh -c "$probe"; } 2>&1)"; then
             $DOCKER_CMD volume rm -f "$vol" >/dev/null 2>&1
             bad=1
             echo "  ✗ ${key}  ${addr}:${dir}"

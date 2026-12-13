@@ -225,7 +225,7 @@ service uid breaks startup until the volume is `chown`-ed. Never use `user: "0:0
 ## Decree image & daemons
 
 The decree image is built **once** from `services/automation/Dockerfile` by
-`existential-adhoc`, tagged `existential/decree:local`; both `automation` and `automation-host`
+`existential-adhoc`, tagged `localhost/existential/decree:local`; both `automation` and `automation-host`
 reference it via `image:` (not rebuild). `automation-host` runs from the checkout, mounted at the
 path it has on the host (`${EXIST_REPO_DIR}`, which `generate-compose.ts` fills in), so a path it
 hands the host's engine means the same there; `automation` runs from `/workspace`, as code-server

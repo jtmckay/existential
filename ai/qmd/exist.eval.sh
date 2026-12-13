@@ -23,7 +23,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 REFRESH=5
-IMAGE=existential/qmd:eval
+IMAGE=localhost/existential/qmd:eval
 NAME="qmd-eval-$$"
 MODELS="${XDG_CACHE_HOME:-$HOME/.cache}/existential/qmd-eval/models"
 TMP="$(mktemp -d)"

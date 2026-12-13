@@ -103,7 +103,7 @@ This container mounts `workspace/`, not the repo. Edit the stack on the host.
 
 ## Notes
 
-- Runs on the shared `existential/decree:local` image, with the same toolchain as the
+- Runs on the shared `localhost/existential/decree:local` image, with the same toolchain as the
   automation containers.
 - `code_server_data` (installs, extensions, logins) isn't backed up; losing it means reinstalling
   and logging in again.

@@ -3,7 +3,7 @@ services:
   # reasons, routes or reaches a service API, and the file handlers.
   automation:
     container_name: automation
-    image: existential/decree:local  # built from this folder by existential-adhoc
+    image: localhost/existential/decree:local  # built from this folder by existential-adhoc
     working_dir: /workspace
     pull_policy: never
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
@@ -126,7 +126,7 @@ services:
   # workspace, every volume) is data it copies, never code it runs.
   automation-host:
     container_name: automation-host
-    image: existential/decree:local  # built from this folder by existential-adhoc
+    image: localhost/existential/decree:local  # built from this folder by existential-adhoc
     pull_policy: never
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     # Its reports, leases and notifications name the host, not the container.

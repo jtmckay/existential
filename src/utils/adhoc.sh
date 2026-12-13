@@ -94,12 +94,12 @@ ensure_adhoc_built() {
     adhoc_detect_runtime
     local want have
     want="$(adhoc_context_hash)"
-    if $DOCKER_CMD image inspect existential/decree:local &>/dev/null 2>&1; then
-        have="$($DOCKER_CMD image inspect -f '{{index .Config.Labels "exist.context"}}' existential/decree:local 2>/dev/null)"
+    if $DOCKER_CMD image inspect localhost/existential/decree:local &>/dev/null 2>&1; then
+        have="$($DOCKER_CMD image inspect -f '{{index .Config.Labels "exist.context"}}' localhost/existential/decree:local 2>/dev/null)"
         [[ "$have" == "$want" ]] && return 0
     fi
     if $DOCKER_CMD pull -q "${EXIST_DECREE_IMAGE}:${want}" >/dev/null 2>&1 &&
-        $DOCKER_CMD tag "${EXIST_DECREE_IMAGE}:${want}" existential/decree:local; then
+        $DOCKER_CMD tag "${EXIST_DECREE_IMAGE}:${want}" localhost/existential/decree:local; then
         echo "Pulled the automation image (${EXIST_DECREE_IMAGE}:${want})."
         return 0
     fi

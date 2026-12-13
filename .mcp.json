@@ -11,7 +11,7 @@
         "${PWD}:/repo:z",
         "--network",
         "existential_exist",
-        "existential/decree:local",
+        "localhost/existential/decree:local",
         "npx",
         "-y",
         "@likec4/mcp"

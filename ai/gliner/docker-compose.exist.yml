@@ -5,7 +5,7 @@ services:
   gliner:
     container_name: gliner
     build: .
-    image: existential/gliner:local
+    image: localhost/existential/gliner:local
     restart: unless-stopped
     networks:
       - exist

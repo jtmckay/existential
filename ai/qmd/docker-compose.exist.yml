@@ -24,7 +24,7 @@ services:
   qmd:
     container_name: qmd
     build: .
-    image: existential/qmd:local
+    image: localhost/existential/qmd:local
     restart: unless-stopped
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     x-exist-engine:
