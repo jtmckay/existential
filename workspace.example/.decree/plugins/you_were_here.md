@@ -474,10 +474,10 @@ x-exist-lib:
         f.waiting.map((w) => [w.path, w.status, w.state]))).digest("hex");
       writeAtomic(path.join(STORE, "state.json"), JSON.stringify({ ...f.next, fingerprint }, null, 2));
 
-      // The recent notes that say something (a link alone does not) go in every push; one
-      // changed since the last digest is a push of its own.
-      const said = f.notes.filter((n) => n.excerpt || n.open.length);
-      const fresh = said.filter((n) => f.changed.notes.includes(n.path));
+      // A note that says something (a link alone does not) and changed since the last digest
+      // is in the push, and a push of its own; one an earlier push showed, unchanged since,
+      // is not shown again. The note in ai/ keeps the whole window.
+      const fresh = f.notes.filter((n) => (n.excerpt || n.open.length) && f.changed.notes.includes(n.path));
       // Something to remember today, or a new note, is pushed every day there is one.
       if (!f.remember?.length && !fresh.length && !f.waiting.length) {
         console.log("write: nothing is waiting on you, so no push");
@@ -489,7 +489,7 @@ x-exist-lib:
       }
       // The push: Waiting on you, when something is, Remember, One next thing and your new
       // notes. The rest is in the note.
-      const notes = said.length ? `## Your notes\n\n${list(said.map((n) => `[${md(n.title)}](${n.path})${n.excerpt ? `: ${md(n.excerpt)}` : ""}${n.open.map((o) => `\n  - [ ] ${o}`).join("")}`), "")}` : "";
+      const notes = fresh.length ? `## Your notes\n\n${list(fresh.map((n) => `[${md(n.title)}](${n.path})${n.excerpt ? `: ${md(n.excerpt)}` : ""}${n.open.map((o) => `\n  - [ ] ${o}`).join("")}`), "")}` : "";
       const push = [f.waiting.length ? s.waiting : "", s.remember, s.next, notes].filter(Boolean).map(plain).join("\n\n");
       writeAtomic(path.join(RUN, "ntfy.md"), `${push}\n`);
       console.log("write: ntfy.md ready");

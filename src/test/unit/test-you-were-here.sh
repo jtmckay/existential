@@ -18,6 +18,7 @@
 #   day 4   nothing waiting, no new note, the model answers empty: the note is
 #           written without The picture, nothing is pushed
 #   day 5   something to remember today (ai/remember.md): its section, and a push
+#           without day 3's note, unchanged since the last digest
 #   learn   Worth learning: no model, no section; the model's subject is looked up
 #           on (stubbed) Wikipedia; an article shown before or linked from a note
 #           is skipped
@@ -255,6 +256,8 @@ assert_eq "day 5 runs" "0" "$(run_digest 2026-10-05T07:00:00Z)"
 assert_has "Remember shows today's bullet" "$(section "$NOTE" "Remember")" "- the shed key is under the blue pot"
 assert_eq "something to remember, so it is pushed" "$((before + 1))" "$(pushes)"
 assert_has "...with the Remember section" "$(cat "${TMP}/pushes/$((before + 1))")" "the shed key is under the blue pot"
+assert_lacks "...but not day 3's note, unchanged since the last digest" "$(cat "${TMP}/pushes/$((before + 1))")" "worth redoing the bins"
+assert_lacks "...nor a Your notes section at all" "$(cat "${TMP}/pushes/$((before + 1))")" "## Your notes"
 assert_eq "a day it is not due, ai/remember.md from an earlier day shows nothing" "0" "$(run_digest 2026-10-06T07:00:00Z)"
 assert_lacks "...no Remember section" "$(cat "$NOTE")" "## Remember"
 
