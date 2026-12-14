@@ -138,7 +138,7 @@ else
         || echo "[code-server] WARN: Claude Code capture hook not removed"
 fi
 # The add-ons' MCP servers, for both CLIs: search (ai/qmd) over the workspace, the
-# web through firecrawl and a browser (ai/mcp's Playwright), each when its add-on
+# web through firecrawl and a browser (Playwright), each when its add-on
 # is on. Claude Code gets them at user scope with their tools allowed without a
 # prompt, plus the recall skill at the workspace root, which says when and how to
 # search; opencode gets them in its config; the terminal gets a `search` command
@@ -149,7 +149,7 @@ fi
 _mcp='{}'
 [[ "${EXIST_IS_AI_QMD:-false}" == true ]] && _mcp="$(jq -c '. + {qmd: "http://qmd:8181/mcp"}' <<<"$_mcp")"
 [[ "${EXIST_IS_AI_FIRECRAWL:-false}" == true ]] && _mcp="$(jq -c '. + {firecrawl: "http://firecrawl-mcp:3003/mcp"}' <<<"$_mcp")"
-[[ "${EXIST_IS_AI_MCP:-false}" == true ]] && _mcp="$(jq -c '. + {playwright: "http://mcp-playwright:8931/mcp"}' <<<"$_mcp")"
+[[ "${EXIST_IS_AI_PLAYWRIGHT:-false}" == true ]] && _mcp="$(jq -c '. + {playwright: "http://playwright:8931/mcp"}' <<<"$_mcp")"
 if [[ "${EXIST_IS_SERVICES_AUTOMATION:-false}" == true && -n "${AUTOMATION_MCP_SECRET:-}" ]] &&
     grep -qs '^mcp:' /workspace/.decree/decree-go.yml; then
     _mcp="$(jq -c --arg a "Bearer ${AUTOMATION_MCP_SECRET}" '. + {decree: {url: "http://automation-api:8801/mcp", headers: {Authorization: $a}}}' <<<"$_mcp")"

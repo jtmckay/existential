@@ -70,7 +70,7 @@ Most services have their own login. These have none, so anyone who can reach Cad
 network you trust.
 
 Two services get no name at all, because reaching them is reaching everything behind them:
-[qmd](../ai/qmd.md), which is your notes, and the [Playwright MCP](../ai/mcp.md) server, which is a
+[qmd](../ai/qmd.md), which is your notes, and the [Playwright](../ai/playwright.md) browser, which is a
 browser inside the stack's network.
 
 Nothing in the stack publishes a service to the internet. If you do it yourself, leave these out,

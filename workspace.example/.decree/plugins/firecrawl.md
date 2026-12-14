@@ -50,11 +50,11 @@ x-exist-lib:
         jq -r '.data.markdown // ""' <<<"$reply"
     }
 
-    # The browser (ai/mcp's Playwright MCP, when it is on): a page is scrolled so lazy
+    # The browser (ai/playwright, when it is on): a page is scrolled so lazy
     # images load, and only the images it actually shows are kept, each at the largest
     # size its srcset offers.
-    # That browser is kept off every internal address (ai/mcp's compose says how).
-    PLAYWRIGHT_MCP_URL="${PLAYWRIGHT_MCP_URL:-http://mcp-playwright:8931/mcp}"
+    # That browser is kept off every internal address (ai/playwright's compose says how).
+    PLAYWRIGHT_MCP_URL="${PLAYWRIGHT_MCP_URL:-http://playwright:8931/mcp}"
     _pw_sid=""
     _pw_rpc() {  # _pw_rpc <json-rpc body>: the reply's JSON (MCP over Streamable HTTP)
         local hdr; hdr="$(mktemp)"
@@ -91,7 +91,7 @@ x-exist-lib:
         local list="" fc="" img text name n=0
         # Each finds what the other misses: the browser, images a script loads;
         # Firecrawl, the ones in the HTML that no scroll brings into view.
-        if [ "${EXIST_IS_AI_MCP:-false}" = true ]; then
+        if [ "${EXIST_IS_AI_PLAYWRIGHT:-false}" = true ]; then
             list="$(_pw_images "$1")" || list=""
         fi
         fc="$(_firecrawl /v2/scrape "$(jq -n --arg u "$1" '{url: $u, formats: ["images"], onlyMainContent: true}')" |

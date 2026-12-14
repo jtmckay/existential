@@ -19,7 +19,7 @@ Model hosting, agents, chat, transcription and text-to-speech.
 | [Qwen3-TTS](./qwen3-tts.md) | Expressive text-to-speech: a described, named or cloned voice |
 | [GLiNER](./gliner.md) | A small CPU classifier, decree's typed router |
 | [ComfyUI](./comfyui.md) | Node-based image generation |
-| [MCP](./mcp.md) | Playwright browser automation for agents |
+| [Playwright](./playwright.md) | A browser for agents |
 | [Firecrawl](./firecrawl.md) | The web, searched and read, for agents. In Core |
 | [qmd](./qmd.md) | Search over the workspace's notes, PDF and Word files, by meaning and exact words, for you and every agent. In Core |
 | [wyoming-whisper](./wyoming-whisper.md) | Speech to text for Home Assistant voice, on CPU |

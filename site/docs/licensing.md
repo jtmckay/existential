@@ -50,7 +50,7 @@ across the network.
 | Firecrawl | [firecrawl](https://github.com/firecrawl/firecrawl) | AGPL-3.0 | 🟡 | Run unmodified; link to source. |
 | GLiNER | [GLiNER2](https://github.com/fastino-ai/GLiNER2) | Apache-2.0 | 🟢 | Model weights carry their own licenses. |
 | llama.cpp | [llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT | 🟢 | Model weights carry their own licenses. |
-| MCP (Playwright) | [playwright-mcp](https://github.com/microsoft/playwright-mcp) | Apache-2.0 | 🟢 | Bundles Chromium (BSD-3 and others). |
+| Playwright | [playwright-mcp](https://github.com/microsoft/playwright-mcp) | Apache-2.0 | 🟢 | Bundles Chromium (BSD-3 and others). |
 | Model Gateway | first-party (`ai/model-gateway/gateway.ts`) | Your code | 🟢 | |
 | Ollama | [ollama](https://github.com/ollama/ollama) | MIT | 🟢 | |
 | Strata | [Strata](https://github.com/Niko1221/Strata) | MIT | 🟢 | Model weights carry their own licenses. |

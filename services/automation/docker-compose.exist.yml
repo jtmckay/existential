@@ -39,7 +39,7 @@ services:
       - NTFY_USER=${EXIST_NTFY_USER:-}
       - NTFY_PASSWORD=${EXIST_NTFY_PASSWORD:-}
       - EXIST_IS_AI_FIRECRAWL=${EXIST_IS_AI_FIRECRAWL:-false}
-      - EXIST_IS_AI_MCP=${EXIST_IS_AI_MCP:-false}
+      - EXIST_IS_AI_PLAYWRIGHT=${EXIST_IS_AI_PLAYWRIGHT:-false}
       - EXIST_IS_AI_QMD=${EXIST_IS_AI_QMD:-false}
       - EXIST_IS_AI_OLLAMA=${EXIST_IS_AI_OLLAMA:-false}
       # The file handlers and one ntfy message per run that fails or waits (entrypoint.sh).

@@ -99,7 +99,7 @@ services:
       - EXIST_IS_AI_QMD=${EXIST_IS_AI_QMD:-false}
       # pi's other MCP servers, the same ones automation's pi gets (lib/pi.sh).
       - EXIST_IS_AI_FIRECRAWL=${EXIST_IS_AI_FIRECRAWL:-false}
-      - EXIST_IS_AI_MCP=${EXIST_IS_AI_MCP:-false}
+      - EXIST_IS_AI_PLAYWRIGHT=${EXIST_IS_AI_PLAYWRIGHT:-false}
       # The automation API's MCP (decree-go's /mcp), for both CLIs when automation is on.
       - EXIST_IS_SERVICES_AUTOMATION=${EXIST_IS_SERVICES_AUTOMATION:-false}
       - AUTOMATION_MCP_SECRET=${AUTOMATION_MCP_SECRET:-}

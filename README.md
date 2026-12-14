@@ -159,7 +159,7 @@ Everything else is an add-on: a service (`./existential.sh service on <slug>`) o
 | [Chatterbox](https://existential.company/docs/ai/chatterbox) · [Qwen3-TTS](https://existential.company/docs/ai/qwen3-tts) | Text → speech |
 | [ComfyUI](https://existential.company/docs/ai/comfyui) | Image and video generation |
 | [GLiNER](https://existential.company/docs/ai/gliner) | A small CPU classifier that routes decree's decisions |
-| [MCP](https://existential.company/docs/ai/mcp) | Tool servers for agents |
+| [Playwright](https://existential.company/docs/ai/playwright) | A browser for agents |
 | [AI box](https://existential.company/docs/hosting/ai-box) | A GPU computer that serves these to every other one, in turns |
 
 ### Voice & Home

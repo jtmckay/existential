@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# exist.test.sh — validate that mcp-playwright is fully operational.
+# exist.test.sh — validate that playwright is fully operational.
 #
 # See .claude/reference/testing.md for the convention.
 
 set -euo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../src/test" && pwd)/exist-test.sh"
 exist_self_elevate
-exist_test_init "mcp" EXIST_IS_AI_MCP
+exist_test_init "playwright" EXIST_IS_AI_PLAYWRIGHT
 skip_if_disabled
 
-MCP_URL="http://mcp-playwright:8931/mcp"
+MCP_URL="http://playwright:8931/mcp"
 MCP_ACCEPT="Accept: application/json, text/event-stream"
 MCP_CT="Content-Type: application/json"
 
@@ -18,7 +18,7 @@ MCP_CT="Content-Type: application/json"
 # The server 403s an unknown Host and 400s a non-MCP request, so any of these
 # proves it is up. It proves nothing else — see check 2.
 
-probe_service_any "mcp-playwright listening" mcp-playwright 8931 / "^(400|403)$"
+probe_service_any "playwright listening" playwright 8931 / "^(400|403)$"
 
 # ── 2. MCP handshake ─────────────────────────────────────────────────────────
 
@@ -44,11 +44,11 @@ SESSION=$(tr -d '\r' < "${HEADERS}" | sed -n 's/^[Mm][Cc][Pp]-[Ss]ession-[Ii]d:[
 SERVER=$(sed -n 's/^data: //p' "${BODY}" | jq -r '.result.serverInfo.name // empty' 2>/dev/null || true)
 
 if [[ -z "${SESSION}" || -z "${SERVER}" ]]; then
-    fail "mcp-playwright MCP handshake" \
+    fail "playwright MCP handshake" \
          "initialize returned no session id / serverInfo (body: $(head -c 120 "${BODY}"))" \
-         "docker logs mcp-playwright — check --allowed-hosts includes mcp-playwright:8931"
+         "docker logs playwright — check --allowed-hosts includes playwright:8931"
 else
-    ok "mcp-playwright MCP handshake (${SERVER})"
+    ok "playwright MCP handshake (${SERVER})"
 
     curl -sS -o /dev/null --max-time 10 -X POST "${MCP_URL}" \
         -H "${MCP_CT}" -H "${MCP_ACCEPT}" -H "mcp-session-id: ${SESSION}" \
@@ -66,9 +66,9 @@ else
         2>/dev/null || true
 
     if sed -n 's/^data: //p' "${BODY}" | jq -e '.result.isError != true' >/dev/null 2>&1; then
-        ok "mcp-playwright browser launches"
+        ok "playwright browser launches"
     else
-        fail "mcp-playwright browser launches" \
+        fail "playwright browser launches" \
              "$(sed -n 's/^data: //p' "${BODY}" | jq -r '.result.content[0].text // .error.message // "no result"' 2>/dev/null | head -3 | tr '\n' ' ')" \
              "The image must ship its own browser — pin mcr.microsoft.com/playwright/mcp, not node + npx @playwright/mcp"
     fi

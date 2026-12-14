@@ -26,7 +26,7 @@ daemon and of code-server:
 
 - **`models.json`**: an `existential` provider at `EXIST_MODEL_URL` with `EXIST_MODEL_CHAT` and its context window. A bare `pi` starts on it.
 - **`mcp.json`**: the MCP server of every add-on that is on: [qmd](./qmd.md),
-  [Firecrawl](./firecrawl.md) and [MCP](./mcp.md) (Playwright). Turn an add-on off and its
+  [Firecrawl](./firecrawl.md) and [Playwright](./playwright.md). Turn an add-on off and its
   server is gone on the next boot.
 - **`settings.json`**: install telemetry off.
 

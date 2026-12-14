@@ -50,11 +50,11 @@ x-exist-lib:
         # direct: each tool declared like a built-in. A local model calls a declared
         # tool far more reliably than it writes a codemode script to find one.
         jq --arg fc "${EXIST_IS_AI_FIRECRAWL:-false}" \
-           --arg pw "${EXIST_IS_AI_MCP:-false}" --arg qmd "${EXIST_IS_AI_QMD:-false}" '
+           --arg pw "${EXIST_IS_AI_PLAYWRIGHT:-false}" --arg qmd "${EXIST_IS_AI_QMD:-false}" '
             def server(on; s): if on then s + {exposure: "direct"} else null end;
             .mcpServers = ((.mcpServers // {}) + {
                 firecrawl:  server($fc == "true"; {url: "http://firecrawl-mcp:3003/mcp"}),
-                playwright: server($pw == "true"; {url: "http://mcp-playwright:8931/mcp"}),
+                playwright: server($pw == "true"; {url: "http://playwright:8931/mcp"}),
                 qmd:        server($qmd == "true"; {url: "http://qmd:8181/mcp"})
             } | with_entries(select(.value != null)))
             ' "$dir/mcp.json" > "$dir/mcp.json.tmp" && mv "$dir/mcp.json.tmp" "$dir/mcp.json"

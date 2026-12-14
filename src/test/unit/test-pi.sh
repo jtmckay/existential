@@ -33,7 +33,7 @@ export PI_CODING_AGENT_DIR="${TMP}/agent"
 mkdir -p "$PI_CODING_AGENT_DIR"
 echo '{"providers":{"mine":{"baseUrl":"https://x"}},"x":1}' > "${PI_CODING_AGENT_DIR}/models.json"
 echo '{"mcpServers":{"mine":{"url":"https://y"},"firecrawl":{"url":"stale"}}}' > "${PI_CODING_AGENT_DIR}/mcp.json"
-EXIST_IS_AI_FIRECRAWL=false EXIST_IS_AI_MCP=true EXIST_IS_AI_QMD=true pi_configure
+EXIST_IS_AI_FIRECRAWL=false EXIST_IS_AI_PLAYWRIGHT=true EXIST_IS_AI_QMD=true pi_configure
 M="${PI_CODING_AGENT_DIR}/models.json"; S="${PI_CODING_AGENT_DIR}/mcp.json"; C="${PI_CODING_AGENT_DIR}/settings.json"
 
 assert_eq "provider baseUrl is the host's model URL" "http://chatbox:11434/v1" "$(jq -r .providers.existential.baseUrl "$M")"
