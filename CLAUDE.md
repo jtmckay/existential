@@ -313,7 +313,7 @@ from the repo root against the generated `docker-compose.yml`.
 - **Every notification names its ntfy topic** (`decree emit --machine notify --param
   ntfy_topic=<topic>`), one of the Topics table on `site/docs/services/ntfy.md`: `host` for the
   server's own news (Grafana, health, backups, updates; a plugin doing that work carries
-  `x-exist-topic: host`, which routes its failed runs too), `decree`, `suggestions`, `digest`, `meals`,
+  `x-exist-topic: host`, which routes its failed runs too), `decree`, `suggestions`, `digest`, `news`, `meals`,
   `exist`. A new topic is a row there first; `test plugins` checks both ways.
 - **Every container's log is capped** (json-file, 3 × 10 MB): `generate-compose.ts` writes
   it into each service, because docker never trims one. A template sets `logging:` only to

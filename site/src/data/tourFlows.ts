@@ -53,14 +53,14 @@ export const FLOWS: TourFlow[] = [
   },
   {
     tier: 'core',
-    title: 'A newsletter from only the feeds you picked',
+    title: 'News from only the feeds you picked',
     story:
-      'Every Monday: at most seven items from the blogs, channels and forums you listed, each ' +
-      'with one line on why it matters to you. It picks using a paragraph you wrote about what ' +
-      'you care about.',
+      'Every hour, each new item from the blogs, channels and forums you listed that fits a ' +
+      'paragraph you wrote about what you care about arrives on your phone on its own, with one ' +
+      'line on why it matters. Tap it to read the article.',
     runsOn: ['Decree', 'ntfy'],
     needsModel: true,
-    docs: '/docs/flows/one-place#a-newsletter-from-only-the-feeds-you-picked',
+    docs: '/docs/flows/one-place#news-from-only-the-feeds-you-picked',
   },
   {
     tier: 'core',

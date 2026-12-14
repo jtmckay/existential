@@ -100,7 +100,7 @@ few are on from the start. The two kinds of line:
 
 ```bash
 ./existential.sh service on whisperx     # an app; then docker compose up -d
-./existential.sh plugin on newsletter    # a routine, installed at once
+./existential.sh plugin on news    # a routine, installed at once
 ```
 
 Bare `./existential.sh service` is a picker. `service off` and `plugin off` turn one off.

@@ -178,11 +178,11 @@ assert_has "...with the spec as written" "$(cat "${TMP}"/emits/* 2>/dev/null)" "
 assert_has "you are told it is being built, and that nothing runs yet" "$(cat "${TMP}"/emits/* 2>/dev/null)" "Nothing runs until you install it."
 assert_eq "...and nothing is filed or installed" "no" "$([[ -e "$W/.decree/migrations" && -n "$(ls "$W/.decree/migrations" 2>/dev/null)" ]] && echo yes || echo no)"
 reset_emits
-cp "${REPO_DIR}/workspace.example/.decree/plugins/newsletter.md" "$W/notes/automations/newsletter.md"
-assert_eq "a plugin file moved there reconciles" "0" "$(run "$(plugin_script reconcile)" DECREE_DATA_PATH=notes/automations/newsletter.md DECREE_DATA_CHANGE=created)"
-assert_has "...and installs nothing: you are told how" "$(cat "${TMP}"/emits/* 2>/dev/null)" "Move it into .decree/plugins/ and run: decree install newsletter"
+cp "${REPO_DIR}/workspace.example/.decree/plugins/news.md" "$W/notes/automations/news.md"
+assert_eq "a plugin file moved there reconciles" "0" "$(run "$(plugin_script reconcile)" DECREE_DATA_PATH=notes/automations/news.md DECREE_DATA_CHANGE=created)"
+assert_has "...and installs nothing: you are told how" "$(cat "${TMP}"/emits/* 2>/dev/null)" "Move it into .decree/plugins/ and run: decree install news"
 assert_lacks "...and develop is not asked" "$(emits)" "--machine develop"
-rm -f "$W/notes/automations/newsletter.md"
+rm -f "$W/notes/automations/news.md"
 
 echo ""; echo "=== web ==="
 web() { ( export FIRECRAWL_URL="$1"; source "${W}/.decree/lib/firecrawl.sh"; shift; "$@" ) 2>&1; }
@@ -350,7 +350,7 @@ echo ""; echo "=== share ==="
 # Plugins move between stacks as files: an installed one is sent as the file it
 # was installed from, and one offered by another stack waits in ai/proposed/ like any offer.
 reset_emits
-PLUGIN=newsletter
+PLUGIN=news
 ( source "${REPO_DIR}/src/utils/plugin.sh"; plugin_unpack "$PLUGIN" "$W" ) >/dev/null
 script_of() { echo "$W/.decree/machines/$1/scripts/$2.sh"; }
 rm -f "${TMP}/posted"
@@ -382,7 +382,7 @@ assert_eq "the list is sent" "0" "$(run "$(script_of plugin_share send)" DECREE_
     PLUGIN_SHARE_CALLBACK_GARAGE_BOX="${STUB}/cb/offer/home" PLUGIN_SHARE_CALLBACK_GARAGE_BOX_TOKEN=s3 PLUGIN_SHARE_ALLOW=notify,${PLUGIN})"
 assert_has "...to the client's callback, with its token" "$(head -2 "${TMP}/posted" 2>/dev/null)" "/cb/offer/home
 Bearer s3"
-assert_has "...naming each machine, free or asking, with what it does" "$(cat "${TMP}/posted" 2>/dev/null)" "- ${PLUGIN} (free): Gather new items from my feeds"
+assert_has "...naming each machine, free or asking, with what it does" "$(cat "${TMP}/posted" 2>/dev/null)" "- ${PLUGIN} (free): Check my feeds every hour"
 assert_has "...one not shared freely asks" "$(cat "${TMP}/posted" 2>/dev/null)" "- note_watch (asks)"
 { printf -- '---\nmachine: plugin_offer\n---\n\n'; tail -n +3 "${TMP}/posted"; } > "${TMP}/list-msg.md"
 reset_emits

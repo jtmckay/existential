@@ -96,7 +96,7 @@ named `decree_*`: `decree_order` (runs a plugin's one-time setup), `decree_ai` (
 plugin (a service, a model, a step only you can do) is on its [What It Does](../flows/index.md)
 page, or on the docs page of what it belongs to.
 
-Data that is yours to edit (the newsletter's feeds and taste, pi's departments) is a plugin's
+Data that is yours to edit (the news plugin's feeds and taste, pi's departments) is a plugin's
 `state:`, written once to `workspace/.decree/store/<plugin>/` (each machine's `state/` is that
 folder) and never overwritten, removed or sent to another stack. A plugin of
 your own is a file in `workspace/.decree/plugins/`, installed with `decree install`
@@ -105,8 +105,8 @@ only `cron:` files.
 
 ```bash
 ./existential.sh plugin                     # every plugin: on, + (something on needs it), or off
-./existential.sh plugin on newsletter       # install it where its x-exist-project says, and keep it current
-./existential.sh plugin off newsletter      # remove it, endpoints and schedule included
+./existential.sh plugin on news       # install it where its x-exist-project says, and keep it current
+./existential.sh plugin off news      # remove it, endpoints and schedule included
 ```
 
 Turning a plugin off takes it out of its project's list; what it needed goes too, unless
@@ -120,7 +120,7 @@ code-server) until it works, then write it back (`decree export`) and commit. A 
 from there, never from the workspace:
 
 ```bash
-./existential.sh plugin export newsletter   # → workspace.example/.decree/plugins/newsletter.md
+./existential.sh plugin export news   # → workspace.example/.decree/plugins/news.md
 ```
 
 Every install that has it on gets the new version with `./existential.sh plugin update`. A copy someone edited in

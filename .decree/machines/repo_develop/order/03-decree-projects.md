@@ -69,9 +69,9 @@ plugin) and one switch per project.
   **When** `./existential.sh` first runs
   **Then** the defaults are copied into `.decree/plugins/` and installed, and a later run
   changes no installed plugin, an edited one included
-- **Given** `./existential.sh plugin on newsletter`
-  **Then** `newsletter`, its cron file and what it needs are installed, and `plugin off
-  newsletter` removes them and leaves its store
+- **Given** `./existential.sh plugin on news`
+  **Then** `news`, its cron file and what it needs are installed, and `plugin off
+  news` removes them and leaves its store
 - **Given** `./existential.sh test decree`
   **Then** `decree check` passes on each project with every plugin tagged for it, and on each
   plugin alone with only its `needs:`

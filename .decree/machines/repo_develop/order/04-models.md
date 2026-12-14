@@ -14,7 +14,7 @@ address, not one per service or role.
 - **One address.** `EXIST_MODEL_URL` is this host's OpenAI-compatible `/v1` base URL (blank:
   no model yet), `EXIST_MODEL_KEY` its key (blank: the fleet secret), `EXIST_MODEL_CHAT` the
   model (blank: the first one the server lists). Every caller that sends a prompt (decree
-  scripts, pi, opencode, OCR, the newsletter) speaks only `/v1`.
+  scripts, pi, opencode, OCR, the news plugin) speaks only `/v1`.
 - **Ollama-only steps** (pulling, unloading, `/api/*`, its health probe) run only when ollama
   is enabled.
 - **Decree scripts reach a model through `model_base`** (the `model` plugin's `lib/model.sh`:
@@ -40,7 +40,7 @@ address, not one per service or role.
 ## Acceptance Criteria
 
 - **Given** `EXIST_MODEL_URL` pointed at an OpenAI-compatible server with no `/api/*` routes
-  **When** the OCR and newsletter paths run
+  **When** the OCR and news paths run
   **Then** they get completions
 - **Given** ollama disabled
   **When** the stack starts and decree's health checks run

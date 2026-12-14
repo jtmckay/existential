@@ -5,7 +5,8 @@
 # The model URL can name ollama or a llama.cpp server, and llama.cpp has no
 # /api/* routes at all. So the stub below answers /v1/chat/completions and 404s
 # everything else, and each path that sends a prompt is pointed at it:
-# lib/model.sh (every decree script), the newsletter's write step
+# lib/model.sh (every decree script), the news's write step (and its deliver,
+# one notification per pick)
 # and ocr.ts. The last assertion is that nothing ever asked for /api/*, and that
 # ollama_pull leaves the server alone when ollama is not enabled.
 set -uo pipefail
@@ -30,7 +31,7 @@ assert_contains() { if [[ "$3" == *"$2"* ]]; then _ok "$1"; else _fail "$1" "mis
 
 TMP="$(mktemp -d)"
 # The plugin under test, unpacked as the stack installs it (src/utils/plugin.sh).
-for _p in newsletter ollama_pull ocr; do ( source "${REPO_DIR}/src/utils/plugin.sh"; plugin_unpack "$_p" "${TMP}/unpacked" ) >/dev/null; done
+for _p in news ollama_pull ocr; do ( source "${REPO_DIR}/src/utils/plugin.sh"; plugin_unpack "$_p" "${TMP}/unpacked" ) >/dev/null; done
 LIB="${TMP}/unpacked/.decree/lib"
 STUB_PID=""
 trap '[ -n "$STUB_PID" ] && kill "$STUB_PID" 2>/dev/null; rm -rf "$TMP"' EXIT
@@ -101,18 +102,82 @@ EXIST_MODEL_URL="http://127.0.0.1:9/v1" model_gate "boats" "x" >/dev/null 2>&1
 assert_eq "model_gate with no server returns 2 (no verdict)" "2" "$?"
 _reply "stub reply"
 
-# ── The newsletter's write step ───────────────────────────────────────────────
+# ── The news's write and deliver steps ──────────────────────────────────
 
-mkdir -p "${TMP}/run"
-printf '{"title":"t","link":"https://example.test/a"}\n' > "${TMP}/run/items.jsonl"
-_reply "- [t](https://example.test/a): worth it"
+mkdir -p "${TMP}/run" "${TMP}/state" "${TMP}/bin"
+printf '{"title":"t","link":"https://example.test/a","topic":"x","most":"1/day"}\n{"title":"u","link":"https://example.test/b","topic":"x","most":"1/day"}\n{"title":"v","link":"https://example.test/2026/12/c"}\n{"title":"w","link":"https://example.test/d"}\n' > "${TMP}/run/items.jsonl"
+cp "${TMP}/unpacked/.decree/machines/news/state/taste.md" "${TMP}/state/"
+_reply "Here you go:
+- positive [t](https://example.test/a): worth it
+- positive [made up](https://example.test/z): not in the feeds
+- positive [u](https://example.test/b): also good
+- neutral [w](https://example.test/d): a neutral one
+- positive [v](https://example.test/2026-12-c): its link changed"
 # As decree runs it: in the project root, where .decree/lib/ is.
-if (cd "${TMP}/unpacked" && DECREE_RUN_DIR="${TMP}/run" DECREE_STATE_DIR="${TMP}/unpacked/.decree/machines/newsletter/state" bash .decree/machines/newsletter/scripts/write.sh) >/dev/null 2>"${TMP}/write.err"; then
-    assert_contains "newsletter write gets a completion" \
-        "worth it" "$(cat "${TMP}/run/issue.md")"
+if (cd "${TMP}/unpacked" && DECREE_RUN_DIR="${TMP}/run" DECREE_STATE_DIR="${TMP}/state" bash .decree/machines/news/scripts/write.sh) >/dev/null 2>"${TMP}/write.err"; then
+    assert_eq "news write keeps the model's pick lines, and nothing else" "5" "$(grep -c '^- [a-z]* \[' "${TMP}/run/picks.md")"
 else
-    _fail "newsletter write gets a completion" "$(cat "${TMP}/write.err")"
+    _fail "news write gets a completion" "$(cat "${TMP}/write.err")"
 fi
+# decree, stubbed: each emit's params and body, one file each.
+printf '#!/usr/bin/env bash\n{ printf "%%s\\n" "$@"; cat; } > "%s/emit.$(date +%%s%%N)"\n' "${TMP}" > "${TMP}/bin/decree"
+chmod +x "${TMP}/bin/decree"
+deliver() { (cd "${TMP}/unpacked" && PATH="${TMP}/bin:${PATH}" DECREE_RUN_DIR="${TMP}/run" DECREE_STATE_DIR="${TMP}/state" \
+    DECREE_DATA_NEWS_DIR="${TMP}/news" bash .decree/machines/news/scripts/deliver.sh) >/dev/null 2>"${TMP}/deliver.err"; }
+deliver || _fail "news deliver runs" "$(cat "${TMP}/deliver.err")"
+_emits="$(cat "${TMP}"/emit.* 2>/dev/null)"
+assert_eq "news deliver sends one notification per pick it gathered, as many as its topic allows" "3" "$(ls "${TMP}"/emit.* 2>/dev/null | wc -l | tr -d ' ')"
+assert_contains "...on the news topic" "ntfy_topic=news" "${_emits}"
+assert_contains "...titled with the item" "ntfy_title=t" "${_emits}"
+assert_contains "...opening the article when tapped" "ntfy_click=https://example.test/a" "${_emits}"
+assert_contains "...saying why" "worth it" "${_emits}"
+assert_contains "...and a pick whose link the model changed opens the feed's link" "ntfy_click=https://example.test/2026/12/c" "${_emits}"
+assert_contains "...a neutral one too" "ntfy_click=https://example.test/d" "${_emits}"
+assert_eq "...every gathered link is marked seen, sent or not" "https://example.test/a|https://example.test/2026/12/c|https://example.test/d|https://example.test/b" "$(cut -f1 "${TMP}/state/seen.tsv" | paste -sd'|')"
+assert_contains "...a sent one with its topic and label, which its most and the share count" "$(printf 'https://example.test/a\t%s\tx\tpositive' "$(date +%F)")" "$(cat "${TMP}/state/seen.tsv")"
+assert_contains "...and the pick is kept in the day's file" "- [t](https://example.test/a): worth it" "$(cat "${TMP}"/news/*.md 2>/dev/null)"
+deliver
+assert_eq "...and run again, it sends nothing twice" "3" "$(ls "${TMP}"/emit.* 2>/dev/null | wc -l | tr -d ' ')"
+# Picks with no positive one are still each judged.
+printf '{"title":"f","link":"https://example.test/f"}\n' >> "${TMP}/run/items.jsonl"
+printf -- '- neutral [f](https://example.test/f): no positive beside it\n' > "${TMP}/run/picks.md"
+(cd "${TMP}/unpacked" && PATH="${TMP}/bin:${PATH}" DECREE_RUN_DIR="${TMP}/run" DECREE_STATE_DIR="${TMP}/state" \
+    DECREE_DATA_NEWS_DIR="${TMP}/news" bash .decree/machines/news/scripts/deliver.sh) >"${TMP}/deliver.out" 2>&1
+assert_contains "...and picks with no positive one are still sent" "ntfy_click=https://example.test/f" "$(cat "${TMP}"/emit.* 2>/dev/null)"
+# A roundup run: the week of a weekly topic, one notification, and the topic's week is done.
+mkdir -p "${TMP}/rrun"
+printf '{"title":"p1","link":"https://example.test/p1","topic":"p","most":"weekly"}\n{"title":"p2","link":"https://example.test/p2","topic":"p","most":"weekly"}\n' > "${TMP}/rrun/items.jsonl"
+cp "${TMP}/rrun/items.jsonl" "${TMP}/state/week.jsonl"
+printf '{"title":"q1","link":"https://example.test/q1","topic":"q","most":"weekly"}\n' >> "${TMP}/state/week.jsonl"
+_reply "- [p2](https://example.test/p2): the biggest; each side.
+- [p1](https://example.test/p1): the next."
+if (cd "${TMP}/unpacked" && DECREE_RUN_DIR="${TMP}/rrun" DECREE_STATE_DIR="${TMP}/state" DECREE_DATA_NEWS_ROUNDUP=true bash .decree/machines/news/scripts/write.sh) >/dev/null 2>"${TMP}/write.err"; then
+    assert_eq "a roundup run writes each weekly topic's stories" "2" "$(grep -c '^- \[' "${TMP}/rrun/roundup/p.md" 2>/dev/null)"
+else
+    _fail "a roundup run writes each weekly topic's stories" "$(cat "${TMP}/write.err")"
+fi
+rm -f "${TMP}"/emit.*
+(cd "${TMP}/unpacked" && PATH="${TMP}/bin:${PATH}" DECREE_RUN_DIR="${TMP}/rrun" DECREE_STATE_DIR="${TMP}/state" DECREE_DATA_NEWS_ROUNDUP=true \
+    DECREE_DATA_NEWS_DIR="${TMP}/news" bash .decree/machines/news/scripts/deliver.sh) >/dev/null 2>"${TMP}/deliver.err" \
+    || _fail "a roundup run delivers" "$(cat "${TMP}/deliver.err")"
+_emits="$(cat "${TMP}"/emit.* 2>/dev/null)"
+assert_eq "...as one notification" "1" "$(ls "${TMP}"/emit.* 2>/dev/null | wc -l | tr -d ' ')"
+assert_contains "...titled with the topic" "ntfy_title=The week in p" "${_emits}"
+assert_contains "...holding every story" "• p1: the next." "${_emits}"
+assert_contains "...opening the biggest" "ntfy_click=https://example.test/p2" "${_emits}"
+assert_eq "...and the topic leaves the week, the others waiting for theirs" "q1" "$(jq -r .title "${TMP}/state/week.jsonl" | paste -sd'|')"
+assert_contains "...its links seen" "https://example.test/p1" "$(cut -f1 "${TMP}/state/seen.tsv")"
+# A week with no story concrete enough: no roundup, and the week is still done.
+rm -rf "${TMP}/rrun2" "${TMP}"/emit.*; mkdir -p "${TMP}/rrun2"
+printf '{"title":"q1","link":"https://example.test/q1","topic":"q","most":"weekly"}\n' > "${TMP}/rrun2/items.jsonl"
+_reply "NONE"
+(cd "${TMP}/unpacked" && DECREE_RUN_DIR="${TMP}/rrun2" DECREE_STATE_DIR="${TMP}/state" DECREE_DATA_NEWS_ROUNDUP=true bash .decree/machines/news/scripts/write.sh) >/dev/null 2>"${TMP}/write.err" \
+    || _fail "a roundup run with nothing concrete writes no stories" "$(cat "${TMP}/write.err")"
+(cd "${TMP}/unpacked" && PATH="${TMP}/bin:${PATH}" DECREE_RUN_DIR="${TMP}/rrun2" DECREE_STATE_DIR="${TMP}/state" DECREE_DATA_NEWS_ROUNDUP=true \
+    DECREE_DATA_NEWS_DIR="${TMP}/news" bash .decree/machines/news/scripts/deliver.sh) >/dev/null 2>"${TMP}/deliver.err" \
+    || _fail "a roundup run with nothing concrete delivers" "$(cat "${TMP}/deliver.err")"
+assert_eq "a week with nothing concrete sends no roundup" "0" "$(ls "${TMP}"/emit.* 2>/dev/null | wc -l | tr -d ' ')"
+assert_eq "...and its week is done" "" "$(jq -r .title "${TMP}/state/week.jsonl")"
 
 # ── OCR ───────────────────────────────────────────────────────────────────────
 

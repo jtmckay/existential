@@ -69,7 +69,7 @@ x-exist-skills:
     `machine:`); there is no `.decree/cron/`.
 
     Data a machine keeps is in `.decree/store/<machine>/`, which is each machine's
-    `state/` (the newsletter's `feeds.txt`, pi's departments).
+    `state/` (the news plugin's `feeds.txt`, pi's departments).
 
     A handler keeps off files the user isn't ready for (drafts stay out of `to-process/` until
     they are done), and a `.gitignore` line keeps a folder out of every handler. Nothing inside

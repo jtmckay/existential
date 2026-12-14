@@ -96,7 +96,7 @@ its `plugin on` line on some docs page (validate conventions).
   collection (`site/docs`, mounted read-only, searched only when a query names it), and the
   automation API (decree-go) serves MCP at `/mcp`, which code-server hands both CLIs as
   `decree` (Claude asks before each call).
-- **Yours is in the store.** Data a person edits (the newsletter's `feeds.txt` and `taste.md`,
+- **Yours is in the store.** Data a person edits (the news plugin's `feeds.txt` and `taste.md`,
   pi's departments) is a plugin's `state:`, written once, never overwritten, removed or
   exported. In the workspace, each machine's `state/` is a link to `.decree/store/<name>/`
   (`plugin_state_links`), so a container that mounts `machines/` read-only still writes it. A
@@ -134,7 +134,7 @@ its `plugin on` line on some docs page (validate conventions).
   reply endpoints, no release machine; that decree-go is the box's `automation-host-api`
   service, pulled as an image and run by Compose, never started from the host), `decree_skill`
   (`skill`) and `decree_develop` (`repo_develop`). Not
-  `decree_registry` (the model endpoint resolvers do that) nor `decree_newsletter` (its
+  `decree_registry` (the model endpoint resolvers do that) nor `decree_news` (its
   feeds are scripts in decree 0.6, and here they are data a person edits in the store).
 - **Your own plugins** (`site/docs/plugins/offer-and-accept.md`): `workspace/.decree` is
   writable in every container that mounts it, so a plugin file in `.decree/plugins/` and `decree

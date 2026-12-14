@@ -45,7 +45,7 @@ export default function Tour(): ReactNode {
   return (
     <Layout
       title="Tour"
-      description="What you can set up once and stop thinking about: a morning digest, your own newsletter, a look back at the year, and more.">
+      description="What you can set up once and stop thinking about: a morning digest, your own news feed, a look back at the year, and more.">
       <header className={clsx('hero hero--primary', styles.heroBanner)}>
         <div className="container">
           <Heading as="h1" className="hero__title">

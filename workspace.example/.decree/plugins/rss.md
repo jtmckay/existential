@@ -22,7 +22,7 @@ x-exist-lib:
         .replace(/&lt;/g, "<")
         .replace(/&gt;/g, ">")
         .replace(/&quot;/g, '"')
-        .replace(/&#0?39;/g, "'")
+        .replace(/&#0?39;|&apos;/g, "'")
         .replace(/<[^>]+>/g, "")
         .trim();
     }

@@ -33,19 +33,23 @@ replaced by a marker before anything is written. The morning digest uses it for
     --data-binary '{"source":"phone","text":"buy filters"}'
   ```
 
-## A newsletter from only the feeds you picked
+## News from only the feeds you picked
 
-Every Monday: at most seven items from the blogs, channels and forums you listed, each with one
-line on why it matters to you, picked by a paragraph you wrote. A link is never sent twice, and a
-quiet week is one line saying so.
+Every hour, each new item from the blogs, channels and forums you listed that fits a paragraph
+you wrote arrives on your phone on its own, on ntfy's `news` topic, with one line on why it
+matters to you. Tap it to open the article. An item is never sent twice, and most hours nothing
+is.
 
 ```bash
-./existential.sh plugin on newsletter
+./existential.sh plugin on news
 ```
 
 Then list your feeds, one RSS or Atom URL per line, in
-`workspace/.decree/store/newsletter/feeds.txt`, and say what you care about and what to skip in
-`taste.md` beside it. Both are read fresh each week. Issues land in `workspace/newsletter/`.
+`workspace/.decree/store/news/feeds.txt`. To hear less of something, put a topic and a
+most before its URL (`ai 3/week https://...`), or make it a Sunday roundup of what the
+week changed, if anything (`politics weekly https://...`). Say what you care about and what to skip in
+`taste.md` beside it. Both are read fresh every hour. Each day's picks are also kept in
+`workspace/news/<date>.md`.
 
 ## Your notes vault
 

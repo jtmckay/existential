@@ -48,7 +48,7 @@ assert_eq "a new project gets the defaults, its kernel and what they need" \
     "agent automation_propose decree_ai decree_order decree_prune decree_skill develop file_advise firecrawl fleet model note_watch notify ollama_pull pi reconcile rss service_health skill you_were_here" "$(installed)"
 assert_eq "...each installed" "yes" "$(is_file "${D}/machines/you_were_here/machine.yml")"
 assert_eq "...and their cron files (service_health's)" "yes" "$(is_file "${D}/machines/service_health/cron/health-checks.md")"
-assert_has "file_advise's list names what is off" "$(cat "${D}/plugins.tsv")" "newsletter	off"
+assert_has "file_advise's list names what is off" "$(cat "${D}/plugins.tsv")" "news	off"
 assert_eq "a plugin's skill is written into the workspace (skill's existential)" "yes" "$(is_file "${W}/.claude/skills/existential/SKILL.md")"
 assert_eq "...and one a plugin needs carries too (fleet's gpu-leasing)" "yes" "$(is_file "${W}/.claude/skills/gpu-leasing/SKILL.md")"
 assert_has "...as the SKILL.md itself, frontmatter first" "$(head -2 "${W}/.claude/skills/gpu-leasing/SKILL.md")" "name: gpu-leasing"
@@ -56,14 +56,14 @@ plug off service_health >/dev/null; plug seed automation >/dev/null
 assert_eq "the defaults come once: one turned off stays off" "no" "$(is_file "${D}/plugins/service_health.md")"
 
 echo ""; echo "=== on ==="
-out="$(plug on newsletter)"; rc=$?
+out="$(plug on news)"; rc=$?
 assert_eq "on succeeds" "0" "$rc"
-assert_has "it is copied into the project" "$out" "+ .decree/plugins/newsletter.md"
+assert_has "it is copied into the project" "$out" "+ .decree/plugins/news.md"
 assert_has "...with what it needs, each named" "$(plug on router)" "+ .decree/plugins/agent_task.md"
 assert_has "...and each lib file it writes" "$(plug on transcribe)" "+ .decree/lib/whisperx-transcribe.ts"
-assert_eq "its machine is installed" "yes" "$(is_file "${D}/machines/newsletter/machine.yml")"
-assert_eq "...and its cron" "yes" "$(is_file "${D}/machines/newsletter/cron/newsletter.md")"
-assert_eq "...and what is yours in its store, once" "yes" "$(is_file "${D}/store/newsletter/feeds.txt")"
+assert_eq "its machine is installed" "yes" "$(is_file "${D}/machines/news/machine.yml")"
+assert_eq "...and its cron" "yes" "$(is_file "${D}/machines/news/cron/news.md")"
+assert_eq "...and what is yours in its store, once" "yes" "$(is_file "${D}/store/news/feeds.txt")"
 plug on immich_setup >/dev/null
 assert_eq "a plugin's order files come with it" "yes" "$(is_file "${D}/machines/immich_setup/order/28-immich-setup.md")"
 assert_eq "...and decree_order, which runs them" "yes" "$(is_file "${D}/machines/decree_order/machine.yml")"
@@ -81,13 +81,13 @@ assert_eq "...its state/ decree's own folder, as every host plugin's" "no" "$( [
 echo ""; echo "=== list ==="
 out="$(plug list)"; rc=$?
 assert_eq "list changes nothing (exit 3)" "3" "$rc"
-assert_has "a plugin that is on is marked on" "$(grep ' newsletter ' <<<"$out")" "on"
+assert_has "a plugin that is on is marked on" "$(grep ' news ' <<<"$out")" "on"
 assert_lacks "one that is off is not" "$(grep ' check_versions ' <<<"$out" | cut -c1-6)" "on"
 
 echo ""; echo "=== off ==="
-out="$(plug off newsletter)"
-assert_eq "off removes its file, machine and cron" "no" "$( [[ -e "${D}/plugins/newsletter.md" || -e "${D}/machines/newsletter/machine.yml" || -e "${D}/machines/newsletter/cron/newsletter.md" ]] && echo yes || echo no)"
-assert_eq "...but not what is yours" "yes" "$(is_file "${D}/store/newsletter/feeds.txt")"
+out="$(plug off news)"
+assert_eq "off removes its file, machine and cron" "no" "$( [[ -e "${D}/plugins/news.md" || -e "${D}/machines/news/machine.yml" || -e "${D}/machines/news/cron/news.md" ]] && echo yes || echo no)"
+assert_eq "...but not what is yours" "yes" "$(is_file "${D}/store/news/feeds.txt")"
 out="$(plug off router)"
 assert_has "...and names what it needed that nothing needs now, left on" "$out" "agent_task"
 assert_eq "...which stays" "yes" "$(is_file "${D}/plugins/agent_task.md")"
@@ -97,7 +97,7 @@ assert_eq "a host plugin goes off in the repo's .decree" "no" "$(is_file "${R}/.
 echo ""; echo "=== update ==="
 printf '\n# edited here\n' >> "${D}/plugins/reconcile.md"
 before="$(cksum < "${D}/plugins/reconcile.md")"
-plug seed automation >/dev/null; plug on newsletter >/dev/null
+plug seed automation >/dev/null; plug on news >/dev/null
 assert_eq "nothing but update changes an installed plugin" "$before" "$(cksum < "${D}/plugins/reconcile.md")"
 out="$(plug update reconcile)"
 assert_has "update shows what the catalog's copy changes" "$out" "-# edited here"
