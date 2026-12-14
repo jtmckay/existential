@@ -16,9 +16,10 @@ MCP_CT="Content-Type: application/json"
 # ── 1. Listening ─────────────────────────────────────────────────────────────
 #
 # The server 403s an unknown Host and 400s a non-MCP request, so any of these
-# proves it is up. It proves nothing else — see check 2.
+# proves it is up. It proves nothing else — see check 2. Direct only: it has no
+# Caddy hostname (it is never published), like qmd.
 
-probe_service_any "playwright listening" playwright 8931 / "^(400|403)$"
+http_probe_any "playwright listening" "http://playwright:8931/" "^(400|403)$"
 
 # ── 2. MCP handshake ─────────────────────────────────────────────────────────
 
