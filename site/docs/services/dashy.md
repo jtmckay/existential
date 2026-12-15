@@ -65,9 +65,24 @@ for temporary tweaks.
 ## What's on the dashboard, and what isn't
 
 Dashy is an add-on, not Core. The shipped template is a starting set:
-Core's two web apps (code-server, ntfy), the monitoring services, and Actual Budget.
+Core's two web apps (code-server, ntfy), the monitoring services, and Actual Budget,
+and *Userscripts*: the ones to install on a phone, in Tampermonkey.
 Left out:
 
 - **No HTTP endpoint of their own**: loki (Grafana is the window onto it), decree (the
   background daemon has no UI), and caddy itself.
 
+
+## Userscripts
+
+Dashy serves the repo's userscripts (`site/static/*.user.js`) at
+`https://dashy.<domain>/userscripts/<name>.user.js`, as this host's copies: `exist.initial.sh`
+writes them every run into `volumes/dashy_userscripts_cache`, each updating from Dashy rather than
+existential.company. A Mealie of yours at another address (one you publish, say) goes in
+`services/dashy/.env`, so the Mealie script runs there too without a tracked file changing:
+
+```bash
+DASHY_MEALIE_URLS=https://m.example.com
+```
+
+then `./existential.sh`. An installed copy picks it up at its next update, or open the link again.

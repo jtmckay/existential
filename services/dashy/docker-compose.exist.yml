@@ -58,6 +58,9 @@ services:
       # `docker compose up -d --force-recreate dashy`. exist.test.sh checks the
       # config dashy actually SERVES for this reason.
       - ./dashy-conf.yml:/app/user-data/conf.yml:ro,Z
+      # The userscripts, as this host serves them (exist.initial.sh writes them every run):
+      # https://dashy.<domain>/userscripts/<name>.user.js installs one.
+      - dashy_userscripts_cache:/app/user-data/userscripts:ro,z
     # ports disabled — access via https://dashy.<domain> (Caddy + pihole required)
     # Uncomment to expose directly:
     #   ports:
@@ -66,3 +69,6 @@ services:
       - exist
     environment:
       - NODE_ENV=production
+
+x-exist-volumes:
+  dashy_userscripts_cache: {}

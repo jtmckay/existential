@@ -23,7 +23,7 @@ The endpoints are `workspace/.decree/decree-go.yml`, copied once from
 | `/capture` | `capture`: a line in the [capture stream](../flows/one-place.md#everything-you-typed-to-an-ai) |
 | `/you-were-here` | `you_were_here`: [the digest](../flows/pick-up-the-thread.md#where-you-were-every-morning), now |
 | `/look-back`, `/look-back/{period}`, `/look-back/{period}/{scope}` | `look_back`: [a look back](../flows/pick-up-the-thread.md#what-did-i-even-do-this-year) |
-| `/recipe-find`, `/meal-plan`, `/meal-plan/{start}/{days}` | `recipe_find`, `meal_plan`: [dinner](../flows/home.md#dinner) |
+| `/recipe-find`, `/meal-plan`, `/meal-plan/{start}/{days}`, `/grocery-list`, `/grocery-list/{start}/{days}` | `recipe_find`, `meal_plan`, `grocery_list`: [dinner](../flows/home.md#dinner) |
 | `/notify`, `/notify/{title}`, `/notify/{priority}/{title}` | `notify`: an ntfy push, high priority unless one is named (`min`, `low`, `default`, `high`, `urgent`) |
 
 Every request carries `Authorization: Bearer <secret>`. The default secret is

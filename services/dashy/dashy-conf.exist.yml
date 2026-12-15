@@ -119,3 +119,21 @@ sections:
         statusCheck: true
         statusCheckAllowInsecure: true
         description: Push notifications — where finished automations report in
+
+  - name: Userscripts
+    icon: fas fa-puzzle-piece
+    items:
+      - title: Grocery list for Target
+        # Opened on the phone with Tampermonkey (or Userscripts) installed, it offers
+        # to install the userscript that walks grocery_list's Target link.
+        url: https://dashy.EXIST_DOMAIN/userscripts/grocery-list.user.js
+        # url: https://existential.company/docs/flows/home#shopping-for-it-at-target
+        icon: fas fa-list-check
+        description: Install on your phone, in Tampermonkey — each item added to the cart opens the next
+
+      - title: Send the grocery list from Mealie
+        # The same, for Mealie: a button on its meal planner that runs grocery_list.
+        url: https://dashy.EXIST_DOMAIN/userscripts/mealie-grocery-list.user.js
+        # url: https://existential.company/docs/flows/home#shopping-for-it-at-target
+        icon: fas fa-paper-plane
+        description: Install in Tampermonkey — a Send grocery list button on Mealie's meal planner

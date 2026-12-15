@@ -73,6 +73,46 @@ Then ask for a recipe, or plan any stretch of days by hand, on the
 What a week should look like is yours to write, in
 `workspace/.decree/store/meal_plan/taste.md`. Both arrive on the `meals` topic.
 
+### Shopping for it at Target
+
+The week's planned recipes go on Mealie's *Groceries* list, and the list comes to your phone as one
+link. Tap it and Target opens on the first item's search; each time you add something to the cart,
+the next item's search opens. A bar along the bottom shows the item, its aisle and the recipes it is
+for, with *Skip*; its ⋯ menu collapses it, hides it until you reload, or finishes the list. Target
+opened any other way leaves you alone but for a few seconds' offer to continue an unfinished list. Nothing is bought for you: you pick each product and check out
+yourself.
+
+The list is in the order you shop, biggest first: meat, bread and grains, produce, dairy, sauces
+and cans, seasonings. Which words put an item in which aisle, and the aisles' order, are yours, in
+`workspace/.decree/store/grocery_list/aisles.yml`.
+
+```bash
+./existential.sh plugin on grocery_list
+```
+
+What only you can do, once, on your phone:
+
+1. Android: install Firefox, and in it *Menu → Add-ons → Tampermonkey*. iPhone: the *Userscripts*
+   app, turned on for Safari.
+2. Open [grocery-list.user.js](https://existential.company/grocery-list.user.js) there and tap
+   *Install*; with [Dashy](../services/dashy.md#userscripts) on, its *Userscripts* tile serves your own copy.
+3. Have target.com links open in that browser, not the Target app (Android: *Settings → Apps →
+   Target → Open by default*, off). The app can't run the script; its cart is the same, so check
+   out wherever you like.
+
+Then make the list from the [Run page](../decree/api.md#the-run-page) (`/grocery-list`), or from Mealie:
+[mealie-grocery-list.user.js](https://existential.company/mealie-grocery-list.user.js), installed the same
+way, puts a *Send grocery list* button on Mealie's meal planner, and a magnifying glass on its
+recipe list that opens into a box: type what you feel like and the recipe is found, as above. It
+asks once for `AUTOMATION_API_SECRET` (in `services/automation/.env`), which can start any
+automation, and Tampermonkey asks once to let it reach `automation.<domain>`. It matches `mealie.<domain>`; for Mealie
+at another address, add it to `DASHY_MEALIE_URLS` ([Dashy](../services/dashy.md#userscripts)) or the
+script's *User includes* in Tampermonkey, and the first tap asks for `https://automation.<domain>`. The API is reachable only where it is (at home,
+or over your VPN), wherever Mealie is. Mealie adds
+up an ingredient across recipes, and leaves off what you mark *On Hand*, only once the recipe's
+ingredients are parsed: *Edit → Parse* on each recipe, Mealie's own parser. What you add to the
+Groceries list yourself stays there and comes along.
+
 ## Talk to the house
 
 Ask out loud and the house answers, through your own [Home Assistant](../services/homeassistant.md):

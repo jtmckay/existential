@@ -93,6 +93,18 @@ Then `./existential.sh && docker compose up -d`. [Configuration](./configuration
 Install the [ntfy](./services/ntfy.md) app and subscribe to the address the run printed. That is
 how the stack reaches you: the morning digest, a routine that needs an answer, something broken.
 
+## Use Firefox and Tampermonkey on your phone
+
+Some of what the stack does happens on other sites, in your phone's browser: walking the week's
+groceries at Target one search after another, a *Send grocery list* button in Mealie. Those are
+userscripts, small scripts you install once and can read before you do. On Android, use
+**Firefox** with the **Tampermonkey** add-on (*Menu → Add-ons*); Chrome on Android can't run them.
+On iPhone, the **Userscripts** app, turned on for Safari.
+
+To install one, open its link and tap *Install*. With [Dashy](./services/dashy.md#userscripts) on,
+they are its *Userscripts* tiles. Which ones there are, and what each does, is on the page of the
+flow that uses it, like [Dinner](./flows/home.md#shopping-for-it-at-target).
+
 ## Turn on what you want
 
 [What It Does](./flows/index.md) is the list: each problem, and the lines that turn it on. A
