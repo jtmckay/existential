@@ -16,12 +16,26 @@ services:
     # Uncomment to expose directly:
     #   ports:
     #     - 43001:3001
+    # entrypoint.sh creates the admin account from the login below on first
+    # boot, then execs the image's own `dumb-init -- node server/server.js`.
+    entrypoint: /entrypoint.sh
     environment:
       # v2 shows an interactive DB-choice wizard on first boot unless this is set.
       - UPTIME_KUMA_DB_TYPE=sqlite
+      # Your login (hosting/uptime-kuma/.env); used only while no account exists.
+      - UPTIME_KUMA_ADMIN_USER=${UPTIME_KUMA_ADMIN_USER:-}
+      - UPTIME_KUMA_ADMIN_PASSWORD=${UPTIME_KUMA_ADMIN_PASSWORD:-}
+      # Where the first boot points its alerts (topic host), as Grafana does.
+      - NTFY_URL=${EXIST_NTFY_URL:-http://ntfy:80}
+      - NTFY_USER=${EXIST_NTFY_USER:-}
+      - NTFY_PASSWORD=${EXIST_NTFY_PASSWORD:-}
     volumes:
       # SQLite — must be local; NFS breaks WAL locking.
       - uptime_kuma_data:/app/data
+      - ./entrypoint.sh:/entrypoint.sh:ro
+      # The monitors added on first boot (exist.initial.sh writes the list every run).
+      - uptime_kuma_seed_cache:/seed:ro,z
 
 x-exist-volumes:
   uptime_kuma_data: { db: true }
+  uptime_kuma_seed_cache: {}

@@ -70,6 +70,7 @@ In the stack today:
 | `services/homeassistant` | `.storage/http` — `use_x_forwarded_for`, `trusted_proxies` | HA serves `data.stable` only. It stages `configuration.yaml` into `data.pending` as `not_promoted` and never promotes it, not even across a restart, so proxied requests 400 forever. Restarts itself once when the file did not exist yet. |
 | `nas/nextcloud` | `trusted_domains`, `overwrite*`, `trusted_proxies`; the `/workspace` Local mount and `allow_local_remote_servers` (via `before-starting` hooks) | The installer reads them once and then ignores the environment; `occ` exists only inside the container. |
 | `services/ntfy` | the publishing user and its ACL | `ntfy user add` needs the auth DB the server creates on first boot. |
+| `hosting/uptime-kuma` | the first admin account, only while none exists, and with it an ntfy notification (topic `host`) and the monitors `exist.initial.sh` lists | Only the running server can make it: it keeps `needSetup` in memory, so a row written into `kuma.db` would leave the setup page up. Sent over its own `setup` socket.io call. |
 
 Rules. Keep the true-up **idempotent and quiet** — converge, then say nothing, so a normal start
 is silent (nextcloud's hook logs only what changed). **`exec` the real entrypoint** so the image's
