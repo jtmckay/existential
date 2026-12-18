@@ -103,7 +103,8 @@ What only you can do, once, on your phone:
 Then make the list from the [Run page](../decree/api.md#the-run-page) (`/grocery-list`), or from Mealie:
 [mealie-grocery-list.user.js](https://existential.company/mealie-grocery-list.user.js), installed the same
 way, puts a *Send grocery list* button on Mealie's meal planner, and a magnifying glass on its
-recipe list that opens into a box: type what you feel like and the recipe is found, as above. It
+recipe list that opens into a box: type what you feel like and the recipe is found, as above. On every recipe
+with nutrition, it also draws the macro bar (below). It
 asks once for `AUTOMATION_API_SECRET` (in `services/automation/.env`), which can start any
 automation, and Tampermonkey asks once to let it reach `automation.<domain>`. It matches `mealie.<domain>`; for Mealie
 at another address, add it to `DASHY_MEALIE_URLS` ([Dashy](../services/dashy.md#userscripts)) or the
@@ -112,6 +113,37 @@ or over your VPN), wherever Mealie is. Mealie adds
 up an ingredient across recipes, and leaves off what you mark *On Hand*, only once the recipe's
 ingredients are parsed: *Edit → Parse* on each recipe, Mealie's own parser. What you add to the
 Groceries list yourself stays there and comes along.
+
+### Nutrition for each recipe
+
+Each recipe's calories, protein, fat, carbohydrate, fiber, sugar, cholesterol and sodium per
+serving, worked out from its parsed ingredients with USDA's food data, which is downloaded once
+and kept on your server. A run changes nothing in Mealie unless you tell it to write: it writes a report to
+`workspace/ai/nutrition/`, with what it could not count and why.
+
+```bash
+./existential.sh plugin on nutrition
+docker exec automation decree emit --machine nutrition </dev/null
+```
+
+Each ingredient is matched to a USDA food once, by your chat model. A match it is sure of is
+approved, and the report lists it so you can reverse it. Approve or correct the others in
+`workspace/.decree/store/nutrition/foods.yml`, where you can also give a weight for something USDA
+has no size for, such as a can. A recipe is counted only once every ingredient it gives a quantity
+for is matched. The numbers are an estimate for the ingredients as listed, not a label.
+
+When the report looks right, write it: try a few recipes first, then all. Only the recipes the
+report calls ready are written, and only their nutrition (shown on the recipe from then on) and
+a tag holding its macros, such as `macros fiber 4.1 protein 1.6 fat 3.3 carbs 24.3 sugar 17.9 water
+89%`, which the Mealie userscript above draws as a bar where the first tag would be: grams a
+serving, fiber in green, protein in blue, fat in white, the rest of the carbs in tan and sugar in
+red, with a thin light blue line under it for how much of the serving is water. Each is backed up first, to the run's `backup/` folder, and the line that puts them back is in
+the run's output.
+
+```bash
+docker exec automation decree emit --machine nutrition --param NUTRITION_WRITE=yes --param NUTRITION_SLUG="pancakes crepes" </dev/null
+docker exec automation decree emit --machine nutrition --param NUTRITION_WRITE=yes </dev/null
+```
 
 ## Talk to the house
 

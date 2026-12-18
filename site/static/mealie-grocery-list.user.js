@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Send the grocery list from Mealie
 // @namespace    https://existential.company
-// @version      1.3.0
-// @description  Mealie, with the stack's buttons: send the week's grocery list from the meal planner; find a recipe from the recipe list.
+// @version      1.5.1
+// @description  Mealie, with the stack's buttons: send the week's grocery list from the meal planner; find a recipe from the recipe list; each recipe's macros as a bar.
 // @include      https://mealie.*/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
@@ -17,7 +17,8 @@
 // through the automation API (automation.<domain>), as its Run page does:
 //   - the meal planner: Send grocery list, which runs grocery_list;
 //   - the recipe list: a magnifying glass that opens into a box; what you type there
-//     goes to recipe_find, and a tap anywhere else closes and clears it.
+//     goes to recipe_find, and a tap anywhere else closes and clears it;
+// and on every recipe card and recipe page, its macros as a colored bar (below).
 // Mealie at another address: add it to this script's User includes in Tampermonkey,
 // and the first tap asks for the automation address. It asks once for
 // AUTOMATION_API_SECRET and keeps both in Tampermonkey; a refused secret is
@@ -141,5 +142,66 @@
         const here = recipes.test(location.pathname);
         find.style.display = here ? 'flex' : 'none';
         if (!here && open) shut();
+    }, 500);
+
+    // Each recipe's macro tag, which nutrition writes ("macros fiber 4.1 protein 1.6 fat 3.3
+    // carbs 24.3 sugar 17.9 water 82%"), is drawn as a bar, always first among its tags, on
+    // the recipe cards and the recipe page: grams a serving, left to right, fiber (green),
+    // protein (blue), fat (white), the rest of the carbs (tan) and sugar (red); the thin
+    // light blue line under it is how much of the serving is water. The numbers are its tooltip.
+    // Mealie's tag order is its own, a card shows only two tags, and a phone shortens them, so
+    // the script reads every recipe's tags from Mealie (as you, with your login), once a page
+    // and again when it meets a recipe it has not seen, and hides the tag wherever it shows.
+    const MACROS = /^macros fiber ([\d.]+) protein ([\d.]+) fat ([\d.]+) carbs ([\d.]+) sugar ([\d.]+) water (\d+)%$/;
+    const COLORS = ['#43a047', '#1e88e5', '#ffffff', '#d2b48c', '#e53935'];
+    const bar = (name, small) => {
+        const [fiber, protein, fat, carbs, sugar, water] = name.match(MACROS).slice(1).map(Number);
+        const grams = [fiber, protein, fat, Math.max(0, carbs - sugar - fiber), sugar];
+        const all = grams.reduce((a, b) => a + b, 0) || 1;
+        const b = el('span', `display:inline-flex;flex-direction:column;vertical-align:middle;margin:4px 4px 0 0;flex:none;` +
+            `width:${small ? 100 : 160}px;height:${small ? 24 : 32}px;border:1px solid rgba(0,0,0,.35);border-radius:4px;overflow:hidden;background:#fff`);
+        const top = el('span', 'display:flex;flex:1');
+        grams.forEach((g, i) => { if (g > 0) top.append(el('span', `width:${100 * g / all}%;background:${COLORS[i]}`)); });
+        const under = el('span', `height:${small ? 4 : 5}px;background:#eceff1;border-top:1px solid rgba(0,0,0,.2)`);
+        under.append(el('span', `display:block;height:100%;width:${Math.min(100, water)}%;background:#81d4fa`));
+        b.append(top, under);
+        b.title = `A serving: fiber ${fiber} g, protein ${protein} g, fat ${fat} g, carbs ${carbs} g (sugar ${sugar} g); ${water}% water`;
+        b.dataset.macros = name;
+        return b;
+    };
+    let macros = new Map(), asking = false, askedAt = 0, askedPage = '';  // recipe slug → its macro tag
+    const askMealie = () => {
+        if (asking || Date.now() - askedAt < 10000) return;
+        asking = true;
+        askedAt = Date.now();
+        fetch('/api/recipes?perPage=-1', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((r) => {
+            if (r) macros = new Map(r.items.map((x) => [x.slug, (x.tags || []).map((t) => t.name).find((n) => MACROS.test(n)) || '']));
+        }).catch(() => {}).finally(() => { asking = false; });
+    };
+    const slugIn = (href) => (href || '').split('/r/')[1]?.split(/[/?#]/)[0] || '';
+    setInterval(() => {
+        if (askedPage !== location.pathname) { askedPage = location.pathname; askedAt = 0; askMealie(); }
+        // A tag that now shows another (Mealie redraws as you move around) is shown again.
+        for (const chip of document.querySelectorAll('[data-macros-hidden]')) {
+            if (chip.textContent.trim().startsWith('macros ')) continue;
+            chip.style.display = '';
+            delete chip.dataset.macrosHidden;
+        }
+        // Each recipe's tags: its card's, or the recipe page's own; the bar goes first among them.
+        const page = slugIn(location.pathname);
+        const groups = [...document.querySelectorAll('a.v-card[href*="/r/"]')].map((card) => [slugIn(card.getAttribute('href')), card]);
+        if (page) groups.push([page, null]);
+        for (const [slug, card] of groups) {
+            const chips = [...(card || document).querySelectorAll('.v-chip')].filter((c) => card || !c.closest('a.v-card'));
+            const box = (chips.find((c) => c.textContent.trim().startsWith('macros ')) || chips[0])?.parentElement;
+            const old = box?.querySelector(':scope > [data-macros]');
+            for (const c of chips) if (c.textContent.trim().startsWith('macros ')) { c.style.display = 'none'; c.dataset.macrosHidden = ''; }
+            if (!box) continue;
+            if (!macros.has(slug)) { askMealie(); continue; }
+            const name = macros.get(slug);
+            if (old && old.dataset.macros === name && box.firstElementChild === old) continue;
+            old?.remove();
+            if (name) box.prepend(bar(name, !!card));
+        }
     }, 500);
 })();

@@ -48,7 +48,7 @@ pageInfo:
   description: Self-hosted homelab dashboard
   navLinks:
     - title: Docs
-      path: https://existential.company/docs
+      path: https://existential.company/docs/intro
 
 appConfig:
   theme: colorful
