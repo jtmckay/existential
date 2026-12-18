@@ -9,8 +9,10 @@ machine:
   data:
     # The first day planned, YYYY-MM-DD; empty means next Sunday.
     MEAL_PLAN_START: {type: string, default: ""}
-    # Dinners planned, from the first day: 7 is Sunday to Saturday.
+    # Days looked at, from the first day: 7 is Sunday to Saturday.
     MEAL_PLAN_DAYS: {type: int, default: 7}
+    # The days of those that get a dinner, as `date +%a` names them.
+    MEAL_PLAN_WEEKDAYS: {type: string, default: "Sun Tue Thu"}
   state_files:
     taste.md: Yours. What a week of dinners should look like; plan reads it every run.
   initial: plan
@@ -22,7 +24,7 @@ machine:
     done: {final: true}
     failed: {final: true}
 x-exist-endpoints:
-  # Next week, Sunday to Saturday; or <days> dinners from <start> (YYYY-MM-DD).
+  # Next week, Sunday to Saturday; or <days> days from <start> (YYYY-MM-DD). Only MEAL_PLAN_WEEKDAYS get a dinner.
   - path: /meal-plan
     body: none
     message:
@@ -36,8 +38,8 @@ x-exist-endpoints:
 scripts:
   plan.sh: |
     #!/usr/bin/env bash
-    # meal_plan's plan: the chat model picks a dinner for each day from next Sunday
-    # (or MEAL_PLAN_START),
+    # meal_plan's plan: the chat model picks a dinner for each of MEAL_PLAN_WEEKDAYS
+    # from next Sunday (or MEAL_PLAN_START),
     # from every recipe in Mealie, by store/meal_plan/taste.md and the last three
     # weeks' dinners. Each goes on Mealie's meal plan; a day that already has a
     # dinner is left alone, so a run again fills only what is open.
@@ -57,6 +59,7 @@ scripts:
     open=""
     for ((i = 0; i < DECREE_DATA_MEAL_PLAN_DAYS; i++)); do
         d="$(date -d "${start} +${i} day" +%F)"
+        case " ${DECREE_DATA_MEAL_PLAN_WEEKDAYS} " in *" $(date -d "$d" +%a) "*) ;; *) continue ;; esac
         grep -qxF "$d" <<<"$taken" || open+="${d}"$'\n'
     done
     [ -n "$open" ] || { echo "plan: every dinner from ${start} to ${end} is planned already"; exit 0; }
@@ -111,7 +114,7 @@ cron:
     machine: meal_plan
     ---
 
-    Next week's dinners, Sunday to Saturday, picked by the chat model from your Mealie
+    Next week's dinners, Sunday, Tuesday and Thursday (`MEAL_PLAN_WEEKDAYS`), picked by the chat model from your Mealie
     recipes against `workspace/.decree/store/meal_plan/taste.md`, put on Mealie's meal
     plan, and sent to the `meals` topic. A day you planned yourself is left alone.
 

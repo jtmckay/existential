@@ -54,7 +54,7 @@ The admin account is made for you, with your `EXIST_EMAIL` and `EXIST_PASSWORD`.
 ## Dinner
 
 Say what you feel like and a recipe for it lands in your [Mealie](../services/mealie.md), found
-on the web and picked by your chat model. Every Saturday, next week's dinners, Sunday to Saturday, are
+on the web and picked by your chat model. Every Saturday, next week's dinners, for Sunday, Tuesday and Thursday, are
 planned from your recipes and sent to your phone.
 
 ```bash
