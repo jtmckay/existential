@@ -108,9 +108,11 @@ to override the workflow's own value, leave it out to keep it:
 | Parameter | Applies to |
 |---|---|
 | `width`, `height` | the Flux, Wan and LTX first/last flows — and an override on the other two LTX flows |
-| `aspect_ratio`, `megapixels` | `video-ltx-text` and `video-ltx-image`, which size themselves through a `ResolutionSelector` |
-| `duration`, `fps` | the LTX flows — `duration` is seconds, not frames |
-| `length` | `video-i2v`, in frames |
+| `size` | every video flow: `1280x720` (width and height) or an aspect ratio, `16:9` |
+| `aspect_ratio`, `megapixels` | every video flow: `video-ltx-text` and `video-ltx-image` pick the ratio in their `ResolutionSelector` (1:1, 2:3, 3:2, 3:4, 4:3, 9:16, 16:9, 21:9); the others get width and height from it at `megapixels` |
+| `duration` | every video flow, in seconds (`video-i2v` renders 16 frames a second) |
+| `fps` | the LTX flows |
+| `length` | `video-i2v`, in frames, instead of `duration` |
 | `seed` | any flow with a sampler; randomized when unset |
 | `enhance_prompt` | the LTX flows — rewrites the prompt through a local LLM before encoding |
 
@@ -202,7 +204,7 @@ are randomized).
 
 ## Triggering over HTTP
 
-The comfy plugin adds three endpoints to `workspace/.decree/decree-go.yml`, so anything that can POST
+The comfy plugin adds its endpoints to `workspace/.decree/decree-go.yml`, so anything that can POST
 can queue a generation. The request body is the prompt:
 
 ```bash
@@ -220,6 +222,11 @@ curl -X POST https://automation.EXIST_DOMAIN/comfy/image-text-image/edit1/ref.pn
 curl -X POST https://automation.EXIST_DOMAIN/comfy/video-ltx-first-last/pan/a.png/b.png \
   -H "Authorization: Bearer $SECRET" \
   -d 'a slow camera push between the two frames'
+
+# A video's length and size: /comfy/video/ before any video form, then seconds and a size
+curl -X POST https://automation.EXIST_DOMAIN/comfy/video/video-ltx-text/rain/8/9:16 \
+  -H "Authorization: Bearer $SECRET" \
+  -d 'rain on a window at night'
 ```
 
 The secret is `AUTOMATION_API_SECRET` in `services/automation/.env`.
@@ -233,11 +240,12 @@ path parameter. That has two consequences worth internalising:
 - **A path parameter cannot contain `/`**, so these routes reach only images sitting directly in
   `input/`, never in a subfolder. Keep reference images for the API flat in `input/`; use the batch
   loop above for subfolders.
-- **There is no optional parameter**, which is why each image count is its own route. Every
-  additional knob (`width`, `duration`, `seed`, …) would likewise be another path segment or
-  another endpoint with the value baked in — for anything more elaborate, write the inbox message
-  directly, as the batch loop above does. That applies especially to `video-ltx-first-last`,
-  which reaches its real settings (`duration`, `fps`, `width`, `height`) only that way.
+- **There is no optional parameter**, which is why each image count is its own route, and a
+  video's `duration` and `size` are a route of their own under `/comfy/video/` (the plain
+  `/comfy/{type}/{name}/{duration}/{size}` would match the same requests as the two-image
+  form). Any other knob (`fps`, `megapixels`, `seed`, …) would likewise be another path segment
+  or another endpoint with the value baked in — for anything more elaborate, write the inbox
+  message directly, as the batch loop above does.
 
 Each route sets explicit `patterns:`. The default parameter charset is `[A-Za-z0-9_\-!]+`, which
 has no `.`, so `ref.png` would be rejected with a `400` without one. Config edits load without a

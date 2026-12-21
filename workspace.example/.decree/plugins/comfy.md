@@ -18,6 +18,8 @@ machine:
     last_image: {type: string, default: ""}
     width: {type: string, default: ""}
     height: {type: string, default: ""}
+    # A video's size: WIDTHxHEIGHT (1280x720) or an aspect ratio (16:9), patch.ts's to read.
+    size: {type: string, default: ""}
     aspect_ratio: {type: string, default: ""}
     megapixels: {type: string, default: ""}
     multiple: {type: string, default: ""}
@@ -54,9 +56,11 @@ scripts:
     # Every other parameter is named by the binding and read from DECREE_DATA_<NAME>;
     # leaving one empty keeps the workflow's own value. Common ones:
     #   width / height   output size (image/WAN flows, and an override on LTX)
-    #   aspect_ratio     e.g. "16:9 (Widescreen)"   } LTX size, via ResolutionSelector
-    #   megapixels       e.g. 0.9                   }
-    #   duration / fps   video length in seconds, and frame rate (LTX)
+    #   size             any video: "1280x720" (width/height) or "16:9" (aspect_ratio)
+    #   aspect_ratio     e.g. "16:9": LTX text/image pick it in their ResolutionSelector,
+    #   megapixels       e.g. 0.9      the others get width/height from it at megapixels
+    #   duration         any video: length in seconds (WAN: duration x 16 + 1 frames)
+    #   fps              frame rate (LTX)
     #   seed             noise seed (default: random)
     #   input_image      image filename known to ComfyUI, "sub/foo.png [input]" form ok
     #   last_image       final-frame image (video-ltx-first-last)
@@ -266,6 +270,13 @@ x-exist-lib:
       default?: unknown;
       required?: boolean;
       align?: number;
+      // A selector's own labels ("16:9 (Widescreen)"): the param takes one, or the ratio it
+      // starts with ("16:9").
+      choices?: string[];
+      // The least a number may be (a duration of 0 s renders one frame).
+      min?: number;
+      // Seconds in, frames bound: value x frames_at + 1 (a graph that takes a frame count).
+      frames_at?: number;
       bind?: Bind[];
       // Where to mirror the seed control widget ("randomize" | "fixed"). Only
       // meaningful on a param whose default is `random`.
@@ -275,6 +286,8 @@ x-exist-lib:
     interface Binding {
       workflow: string;
       params?: Record<string, ParamSpec>;
+      // How an aspect ratio becomes width/height in a graph with no selector of its own.
+      size?: { megapixels?: number; align?: number };
       items?: { max?: number; branches: Record<string, Bind>[] };
     }
 
@@ -360,6 +373,50 @@ x-exist-lib:
     const given: Record<string, unknown> = input.params ?? {};
     const items: Record<string, unknown>[] = input.items ?? [];
 
+    // --- Size ---------------------------------------------------------------------
+    // `size` is exact pixels ("1280x720") or an aspect ratio ("16:9"), the same on every
+    // video binding; it fills only what width/height/aspect_ratio leave empty. A graph that
+    // sizes itself (a ResolutionSelector) takes the ratio as its aspect_ratio choice; any
+    // other gets width/height from the ratio and a megapixels budget (given, else the
+    // binding's size.megapixels), aligned as its width is.
+
+    const params = binding.params ?? {};
+    const blank = (v: unknown): boolean => v === undefined || v === "";
+
+    if (!blank(given.size)) {
+      const s = String(given.size).trim();
+      const px = s.match(/^(\d+)\s*[x×]\s*(\d+)$/i);
+      if (px) {
+        if (blank(given.width)) given.width = px[1];
+        if (blank(given.height)) given.height = px[2];
+      } else if (/^\d+(\.\d+)?:\d+(\.\d+)?$/.test(s)) {
+        if (blank(given.aspect_ratio)) given.aspect_ratio = s;
+      } else {
+        die(`size: "${s}" is neither WIDTHxHEIGHT (1280x720) nor an aspect ratio (16:9)`);
+      }
+    }
+
+    if (!blank(given.aspect_ratio)) {
+      const ar = String(given.aspect_ratio).trim();
+      const choices = params.aspect_ratio?.choices;
+      if (choices) {
+        const pick = choices.find((c) => c === ar || c.split(" ")[0] === ar);
+        if (!pick) die(`aspect_ratio: "${ar}" is not one of ${choices.map((c) => c.split(" ")[0]).join(", ")}`);
+        given.aspect_ratio = pick;
+      } else if (!params.width || !params.height) {
+        die("aspect_ratio: this workflow's size follows its input image");
+      } else if (blank(given.width) || blank(given.height)) {
+        const m = ar.match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)/);
+        if (!m || !Number(m[1]) || !Number(m[2])) die(`aspect_ratio: "${ar}" is not W:H, like 16:9`);
+        const ratio = Number(m[1]) / Number(m[2]);
+        const mp = blank(given.megapixels) ? binding.size?.megapixels : Number(given.megapixels);
+        if (!mp || !Number.isFinite(mp) || mp <= 0) die("aspect_ratio: give megapixels (this binding names no size.megapixels)");
+        const n = binding.size?.align ?? params.width.align ?? 16;
+        given.width = align(Math.sqrt(mp * 1e6 * ratio), n);
+        given.height = align(Math.sqrt((mp * 1e6) / ratio), n);
+      }
+    }
+
     // --- Patching ---------------------------------------------------------------
 
     const applied: string[] = [];
@@ -390,7 +447,7 @@ x-exist-lib:
       }
     }
 
-    for (const [name, spec] of Object.entries(binding.params ?? {})) {
+    for (const [name, spec] of Object.entries(params)) {
       let value = given[name];
       let randomized = false;
 
@@ -408,6 +465,8 @@ x-exist-lib:
       }
 
       value = coerce(name, spec, value);
+      if (spec.min !== undefined && (value as number) < spec.min) die(`${name}: ${String(value)} is under ${spec.min}`);
+      if (spec.frames_at) value = (value as number) * spec.frames_at + 1;
       for (const bind of spec.bind ?? []) apply(name, bind, value);
       for (const bind of spec.mode_bind ?? []) {
         apply(name, bind, randomized ? "randomize" : "fixed");
@@ -3440,6 +3499,9 @@ x-exist-lib:
   comfy/workflows/video-i2v.yml: |
     # WAN 2.2 14B image-to-video. The message body is the prompt.
     workflow: video_i2v_wan2.2_14B_long.json
+    # An aspect_ratio (or size "16:9") becomes width/height at megapixels, 0.41 unless given
+    # (the 640x640 default's budget: 16:9 is 848x480).
+    size: { megapixels: 0.41, align: 16 }
     params:
       prompt:
         required: true
@@ -3450,6 +3512,11 @@ x-exist-lib:
         required: true
         bind:
           - { node: 97, input: image, widget: 0 }
+      # "1280x720" (width/height) or "16:9" (aspect_ratio): patch.ts reads it, nothing binds it.
+      size: {}
+      aspect_ratio: {}
+      megapixels:
+        type: float
       width:
         type: int
         align: 16
@@ -3462,7 +3529,15 @@ x-exist-lib:
         default: 640
         bind:
           - { node: 98, input: height, widget: 1 }
-      # Frame count, not seconds. 133 frames is the template's own length.
+      # Seconds: the frame count is duration × 16 + 1 (WAN 2.2 renders at 16 fps, and wants
+      # 4n + 1 frames). A `length` given too wins.
+      duration:
+        type: int
+        min: 1
+        frames_at: 16
+        bind:
+          - { node: 98, input: length, widget: 2 }
+      # Frame count, not seconds. 133 frames (about 8 s) is the template's own length.
       length:
         type: int
         bind:
@@ -5514,10 +5589,13 @@ x-exist-lib:
     # LTX-2.5 first-and-last-frame to video (with audio): input_image anchors the
     # first frame, last_image the final one. The message body is the prompt.
     #
-    # This graph has no ResolutionSelector — width/height are the size knob, and
-    # nothing quantizes them, so they are not aligned here either: the workflow ships
-    # 1280x720 and 720 is not a multiple of 32. What you ask for is what it gets.
+    # This graph has no ResolutionSelector — width/height are the size knob (both frames
+    # are center-cropped to it), and nothing quantizes them, so they are not aligned here
+    # either: the workflow ships 1280x720 and 720 is not a multiple of 32. What you ask for
+    # is what it gets. An aspect_ratio (or size "16:9") becomes width/height at megapixels,
+    # 0.9 unless given, on the multiple of 32 the other LTX graphs' selector uses.
     workflow: video_ltx2_5_first_last.json
+    size: { megapixels: 0.9, align: 32 }
     params:
       prompt:
         required: true
@@ -5533,6 +5611,11 @@ x-exist-lib:
         required: true
         bind:
           - { node: "39", input: image }
+      # "1280x720" (width/height) or "16:9" (aspect_ratio): patch.ts reads it, nothing binds it.
+      size: {}
+      aspect_ratio: {}
+      megapixels:
+        type: float
       width:
         type: int
         bind:
@@ -5541,8 +5624,10 @@ x-exist-lib:
         type: int
         bind:
           - { node: "251:216", input: value }
+      # Seconds, not frames — the graph derives the frame count from duration × fps.
       duration:
         type: int
+        min: 1
         bind:
           - { node: "251:198", input: value }
       fps:
@@ -5577,7 +5662,11 @@ x-exist-lib:
         required: true
         bind:
           - { node: "395", input: image }
+      # "1280x720" (width/height) or "16:9" (aspect_ratio): patch.ts reads it, nothing binds it.
+      size: {}
+      # One of the selector's ratios: "16:9", or its whole label, "16:9 (Widescreen)".
       aspect_ratio:
+        choices: ["1:1 (Square)", "2:3 (Portrait Photo)", "3:2 (Photo)", "3:4 (Portrait Standard)", "4:3 (Standard)", "9:16 (Portrait Widescreen)", "16:9 (Widescreen)", "21:9 (Ultrawide)"]
         bind:
           - { node: "403", input: aspect_ratio }
       megapixels:
@@ -5600,6 +5689,7 @@ x-exist-lib:
           - { node: "398:360", input: value }
       duration:
         type: int
+        min: 1
         bind:
           - { node: "398:362", input: value }
       fps:
@@ -5632,7 +5722,11 @@ x-exist-lib:
         required: true
         bind:
           - { node: "405:376", input: value }
+      # "1280x720" (width/height) or "16:9" (aspect_ratio): patch.ts reads it, nothing binds it.
+      size: {}
+      # One of the selector's ratios: "16:9", or its whole label, "16:9 (Widescreen)".
       aspect_ratio:
+        choices: ["1:1 (Square)", "2:3 (Portrait Photo)", "3:2 (Photo)", "3:4 (Portrait Standard)", "4:3 (Standard)", "9:16 (Portrait Widescreen)", "16:9 (Widescreen)", "21:9 (Ultrawide)"]
         bind:
           - { node: "409", input: aspect_ratio }
       megapixels:
@@ -5656,6 +5750,7 @@ x-exist-lib:
       # Seconds, not frames — the graph derives the frame count from duration × fps.
       duration:
         type: int
+        min: 1
         bind:
           - { node: "405:362", input: value }
       fps:
@@ -5710,6 +5805,26 @@ x-exist-endpoints:
   # A run's status, by the id its POST answered with: {state: waiting|running|done|failed, type,
   # prompt_id, files: [{filename, subfolder, type, url}], error}. Each url is ComfyUI's
   # /view of one output, to download it from. Not found until the daemon takes the message (seconds).
+  # A video's length and size, on every video form: duration in seconds, size either
+  # WIDTHxHEIGHT (1280x720) or an aspect ratio (16:9; video-ltx-text and -image take
+  # 1:1 2:3 3:2 3:4 4:3 9:16 16:9 21:9). Both or neither: the forms above keep each
+  # workflow's own. Under /comfy/video/, since /comfy/{type}/{name}/{duration}/{size}
+  # would match the same requests as the two-image form (no type is "video").
+  - path: /comfy/video/{type}/{name}/{duration}/{size}
+    patterns: {type: "video-ltx-text", name: "[A-Za-z0-9_.-]+", duration: "[1-9][0-9]?", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", duration: "{{duration}}", size: "{{size}}"}
+  - path: /comfy/video/{type}/{name}/{image}/{duration}/{size}
+    patterns: {type: "video-i2v|video-ltx-image", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+", duration: "[1-9][0-9]?", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", duration: "{{duration}}", size: "{{size}}"}
+  - path: /comfy/video/{type}/{name}/{image}/{last}/{duration}/{size}
+    patterns: {type: "video-ltx-first-last", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+", last: "[A-Za-z0-9_.-]+", duration: "[1-9][0-9]?", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", last_image: "{{last}}", duration: "{{duration}}", size: "{{size}}"}
   - path: /comfy/run/{id}
     action: read
     patterns: {id: "[0-9A-Za-z._-]{1,80}"}
@@ -5767,15 +5882,18 @@ x-exist-examples:
   comfy-video-i2v: |
     ---
     # Wan 2.2 14B image-to-video: input_image is the first frame.
-    # `length` is a frame count, not seconds — 133 frames is the workflow's own.
+    # duration is seconds (duration x 16 + 1 frames); `length` instead is a frame
+    # count, 133 the workflow's own. size is "848x480" or an aspect ratio, "16:9",
+    # sized at megapixels (0.41 unless given).
     machine: comfy
     params:
       type: video-i2v
       input_image: example.png
       output_prefix: video/example
-      width: "640"
-      height: "640"
-      length: "133"
+      duration: "5"
+      size: "16:9"
+      # width: "640"         # or exact pixels, instead of size
+      # height: "640"
     ---
     prompt text
   comfy-video-ltx-first-last: |
@@ -5784,15 +5902,15 @@ x-exist-examples:
     # input_image at the start and last_image at the end, and the prompt describes
     # how it gets from one to the other.
     #
-    # This graph has no ResolutionSelector — width/height are the size knob.
+    # This graph has no ResolutionSelector — width/height are the size knob, and both
+    # frames are center-cropped to it. size: "16:9" instead sizes it at megapixels (0.9).
     machine: comfy
     params:
       type: video-ltx-first-last
       input_image: example-first.png
       last_image: example-last.png
       output_prefix: video/example
-      width: "1280"
-      height: "720"
+      size: "1280x720"
       duration: "5"
       fps: "24"
       enhance_prompt: "true"
@@ -5807,7 +5925,7 @@ x-exist-examples:
       type: video-ltx-image
       input_image: example.png
       output_prefix: video/example
-      aspect_ratio: "16:9 (Widescreen)"
+      aspect_ratio: "16:9"
       megapixels: "0.9"
       duration: "5"
       fps: "24"
@@ -5818,9 +5936,10 @@ x-exist-examples:
     ---
     # LTX-2.5 text-to-video, with audio.
     #
-    # Size comes from the graph's ResolutionSelector — pick an aspect ratio and a
-    # megapixel budget rather than raw pixels. Setting width/height instead replaces
-    # the selector with literals.
+    # Size comes from the graph's ResolutionSelector — pick an aspect ratio (1:1 2:3
+    # 3:2 3:4 4:3 9:16 16:9 21:9) and a megapixel budget rather than raw pixels.
+    # Setting width/height (or size: "1280x720") instead replaces the selector with
+    # literals, on a multiple of 32.
     #
     # duration is seconds; the frame count is duration x fps.
     # enhance_prompt rewrites the prompt through a local LLM before encoding it.
@@ -5828,7 +5947,7 @@ x-exist-examples:
     params:
       type: video-ltx-text
       output_prefix: video/example
-      aspect_ratio: "16:9 (Widescreen)"
+      aspect_ratio: "16:9"
       megapixels: "0.9"
       duration: "5"
       fps: "24"

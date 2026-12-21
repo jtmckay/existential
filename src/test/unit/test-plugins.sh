@@ -134,11 +134,18 @@ _ok "every notify call names its topic"
 
 echo ""; echo "=== comfy types ==="
 # comfy's endpoints list the bindings each form fits (the Run page's lists): together, every one.
+# The /comfy/video/ forms (a video's duration and size) list every video binding again, once.
 comfy="${REPO_DIR}/workspace.example/.decree/plugins/comfy.md"
 bindings="$(sed -n 's#^  comfy/workflows/\([a-z0-9-]*\)\.yml: |$#\1#p' "$comfy" | sort)"
-listed="$(sed -n 's/^    patterns: {type: "\([a-z0-9|-]*\)".*/\1/p' "$comfy" | tr '|' '\n' | sort)"
+# <base|video>: the types the endpoints under /comfy/video/ list, or the ones the others do.
+comfy_listed() {
+    awk -v want="$1" '/^  - path: /{ video = ($3 ~ /^\/comfy\/video\//) }
+        /^    patterns: \{type: "/{ if ((want == "video") == video) { s = $0; sub(/^    patterns: \{type: "/, "", s); sub(/".*/, "", s); print s } }' "$comfy" |
+        tr '|' '\n' | sort
+}
 [[ -n "$bindings" ]] || _fail "comfy.md has no workflow bindings where this test reads them"
-assert_eq "comfy's endpoints list each workflow binding once" "$bindings" "$listed"
+assert_eq "comfy's endpoints list each workflow binding once" "$bindings" "$(comfy_listed base)"
+assert_eq "comfy's /comfy/video/ endpoints list each video binding once" "$(grep '^video-' <<<"$bindings")" "$(comfy_listed video)"
 
 # Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own
 # FAIL→exit path is proven (run-all.sh selfcheck).
