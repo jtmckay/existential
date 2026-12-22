@@ -97,9 +97,9 @@ existing patterns first; invent only when you must.** When in doubt, copy the cl
    decree machines), a Unix one-liner, an existing `automation/` helper, an npm package/CLI/API.
    **If something exists and works, use it — don't convert, reimplement, or "standardize"
    working code without a concrete problem to solve.**
-2. **Custom logic is bash (preferred), TypeScript via `tsx`, or Go. Never Python for code we
-   own.** Scripts run in the adhoc or decree container, which has bash and `tsx` but no Go
-   toolchain — so Go is for compiled services, not scripts. A Go service carries its own `go
+2. **Custom logic is bash (preferred), TypeScript via `tsx`, Python, or Go.** Scripts run in
+   the adhoc or decree container, which has bash, `tsx` and `python3` but no Go toolchain — so
+   Go is for compiled services, not scripts. A Go service carries its own `go
    test` suite, which `./existential.sh test` does not run. External tooling (pi packages, upstream configs) stays in
    whatever language it shipped in. **Bash that runs on the host** (`existential.sh`, what it
    sources, `exist.initial.sh`) **runs on a Mac too**: bash 3.2 and BSD tools, checked by
