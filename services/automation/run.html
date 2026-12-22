@@ -150,6 +150,8 @@ async function load() {
       const body = !op.requestBody ? '' : op.requestBody.required ? 'required' : 'optional';
       (all[m[1]] = all[m[1]] || []).push({ path, body, params: (op.parameters || []).filter(p => p.in === 'path').map(param) });
     }
+    // Shortest endpoint first: its choices lead each list, so a form opens on the simplest one.
+    for (const m in all) all[m].sort((a, b) => a.params.length - b.params.length);
     machines = all; error = '';
     // What each does: its machine's description, near the top of its plugin file (only the top is read).
     await Promise.all(Object.keys(all).map(m => fetch('/about/' + m + '.md', { headers: { range: 'bytes=0-4095' } })
