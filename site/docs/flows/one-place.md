@@ -51,6 +51,16 @@ week changed, if anything (`politics weekly https://...`). Say what you care abo
 `taste.md` beside it. Both are read fresh every hour. Each day's picks are also kept in
 `workspace/news/<date>.md`.
 
+To add a feed from a chat instead, turn on its tool too:
+
+```bash
+./existential.sh plugin on news_feed
+```
+
+Then tell [Open WebUI](../ai/open-web-ui.md), with its decree tools on, what to follow ("follow
+jvns.ca/atom.xml, at most 2 a week, as dev"). The feed is checked first and only added if it
+has items; a chat can add a feed, never start the hourly check.
+
 ## Your notes vault
 
 - **Simplest:** keep the vault inside `workspace/`, and open it in [Obsidian](../services/obsidian.md)
