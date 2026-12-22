@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Send the grocery list from Mealie
 // @namespace    https://existential.company
-// @version      1.5.1
-// @description  Mealie, with the stack's buttons: send the week's grocery list from the meal planner; find a recipe from the recipe list; each recipe's macros as a bar.
+// @version      1.6.0
+// @description  Mealie, with the stack's buttons: send the week's grocery list from the meal planner; find a recipe from the recipe list; ask for a recipe's new image; each recipe's macros as a bar.
 // @include      https://mealie.*/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
@@ -18,7 +18,9 @@
 //   - the meal planner: Send grocery list, which runs grocery_list;
 //   - the recipe list: a magnifying glass that opens into a box; what you type there
 //     goes to recipe_find, and a tap anywhere else closes and clears it;
-// and on every recipe card and recipe page, its macros as a colored bar (below).
+// and on every recipe card and recipe page, its macros as a colored bar (below). On a recipe
+// page, New image tags the recipe "new image" in Mealie (as you, with your login; tap again to
+// take it back): the recipe_image machine finds or makes a new one within the hour.
 // Mealie at another address: add it to this script's User includes in Tampermonkey,
 // and the first tap asks for the automation address. It asks once for
 // AUTOMATION_API_SECRET and keeps both in Tampermonkey; a refused secret is
@@ -133,7 +135,33 @@
     // A tap anywhere else closes the box and clears it.
     document.addEventListener('pointerdown', (e) => { if (open && !find.contains(e.target)) shut(); }, true);
 
-    document.body.append(grocery, find, note);
+    // A recipe page: New image, the tag "new image" on or off.
+    const TAG = 'new image';
+    const redo = el('button', floating + ring + 'min-height:48px;padding:12px 20px;border-radius:24px;font-weight:600;font-size:16px', 'New image');
+    let redoSlug = '', tagged = false;
+    const api = (method, path, body) => fetch('/api' + path, { method, credentials: 'same-origin',
+        headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Mealie said ${r.status}`))));
+    const redoSay = () => { redo.textContent = tagged ? 'Undo new image' : 'New image'; };
+    redo.addEventListener('click', () => {
+        const slug = redoSlug;
+        redo.disabled = true;
+        redo.textContent = '…';
+        api('GET', '/organizers/tags?perPage=-1')
+            .then((t) => t.items.find((x) => x.name === TAG) || api('POST', '/organizers/tags', { name: TAG }))
+            .then((tag) => api('GET', '/recipes/' + slug).then((r) => {
+                const others = (r.tags || []).filter((x) => x.name !== TAG);
+                return api('PATCH', '/recipes/' + slug, { tags: tagged ? others : [...others, { id: tag.id, name: tag.name, slug: tag.slug }] });
+            }))
+            .then((r) => {
+                tagged = (r.tags || []).some((x) => x.name === TAG);
+                if (tagged) show('A new image comes within the hour; this one is not picked again.');
+            })
+            .catch((e) => show('Could not change the tag: ' + e.message))
+            .finally(() => { redo.disabled = false; redoSay(); });
+    });
+
+    document.body.append(grocery, find, redo, note);
 
     // Mealie changes pages without loading one, so the buttons follow the address.
     const recipes = /^\/g\/[^/]+(\/recipes(\/.*)?)?\/?$/;
@@ -142,6 +170,14 @@
         const here = recipes.test(location.pathname);
         find.style.display = here ? 'flex' : 'none';
         if (!here && open) shut();
+        const slug = /^\/g\/[^/]+\/r\/([^/?#]+)\/?$/.exec(location.pathname)?.[1] || '';
+        redo.style.display = slug && !location.search.includes('edit') ? 'block' : 'none';
+        if (slug && slug !== redoSlug) {
+            redoSlug = slug;
+            tagged = false;
+            redoSay();
+            api('GET', '/recipes/' + slug).then((r) => { if (redoSlug === slug) { tagged = (r.tags || []).some((x) => x.name === TAG); redoSay(); } }).catch(() => {});
+        }
     }, 500);
 
     // Each recipe's macro tag, which nutrition writes ("macros fiber 4.1 protein 1.6 fat 3.3

@@ -32,7 +32,16 @@ browser, and nothing ever reaches checkout.
 - `site/static/mealie-grocery-list.user.js` puts a *Send grocery list* button on Mealie's meal
   planner, and on its recipe list a magnifying glass that opens into a box whose text goes to
   `/recipe-find` (a tap elsewhere closes and clears it); both POST to `automation.<domain>` with
-  `AUTOMATION_API_SECRET`, asked once and kept in Tampermonkey.
+  `AUTOMATION_API_SECRET`, asked once and kept in Tampermonkey. On a recipe page (not its edit
+  page), *New image* turns the recipe's `new image` tag on or off, through Mealie's own API as the
+  person signed in.
+- `recipe_image` (automation, needs `mealie`, `agent`, `comfy`), hourly, gives each recipe tagged
+  `new image`, and each with no image, a new one: Claude (`agent`) finds a photo on the web, never
+  one in `store/recipe_image/rejected.tsv` (a tagged recipe's image from `sources.tsv` goes there
+  first); without Claude, or when it finds none, it emits a `comfy` run (`image-text`, 1024x768),
+  kept in `pending.tsv` and put in by the first run that finds it done (one not done in a day is
+  asked again). The tag comes off once the image is in; one `decree` notice lists what went in.
+  Guide: *Dinner → A picture on every recipe*.
 - The message starts with the meals, one line a day (`Wed Lemon Chicken`), then the list by aisle.
 - Endpoints `/grocery-list` and `/grocery-list/{start}/{days}`; Guide: *Dinner → Shopping for it
   at Target*.

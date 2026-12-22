@@ -145,6 +145,22 @@ docker exec automation decree emit --machine nutrition --param NUTRITION_WRITE=y
 docker exec automation decree emit --machine nutrition --param NUTRITION_WRITE=yes </dev/null
 ```
 
+### A picture on every recipe
+
+Every recipe without a picture gets one, and one you don't like is replaced: on a recipe's page,
+the Mealie userscript above has a *New image* button, which tags the recipe `new image` (tap
+again to take it back). Every hour, Claude finds a photo of the dish on the web, never one you
+turned down before. Without Claude, or when it finds none, [ComfyUI](../ai/comfyui.md) makes one,
+which goes in at the next hour after it is done. You get one notice on the `decree` topic for
+what went in, and the tag comes off.
+
+```bash
+./existential.sh plugin on recipe_image
+```
+
+What only you can do: sign Claude in once, in code-server's terminal (`claude`, then `/login`).
+Until then, every picture is made by ComfyUI, which needs a host that offers it.
+
 ## Talk to the house
 
 Ask out loud and the house answers, through your own [Home Assistant](../services/homeassistant.md):
