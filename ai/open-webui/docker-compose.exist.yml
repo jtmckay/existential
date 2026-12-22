@@ -32,11 +32,49 @@ services:
       WEBUI_ADMIN_PASSWORD: ${OPEN_WEBUI_ADMIN_PASSWORD}
       WEBUI_SECRET_KEY: ${OPEN_WEBUI_SECRET_KEY}
       # The host's /v1 endpoint, so ollama and llama.cpp alike answer, with the key
-      # every model call sends.
+      # every model call sends: blank means the fleet secret, as everywhere else.
       OPENAI_API_BASE_URLS: "${EXIST_MODEL_URL:-http://ollama:11434/v1}"
-      OPENAI_API_KEYS: "${EXIST_MODEL_KEY:-none}"
+      OPENAI_API_KEYS: "${EXIST_MODEL_KEY:-${EXIST_FLEET_SECRET:-none}}"
       # Ollama's own API too would list every model twice.
       ENABLE_OLLAMA_API: "false"
+      # decree's machines as tools: decree-go's MCP (the automation API's endpoints, one tool
+      # each, and run_status), with a system prompt saying what each is for. A chat
+      # turns it on from + > Tools > decree (a model's default toolIds does not, in 0.13).
+      # Seeded on first boot only, like every setting here; the docs page has the update
+      # for an install that booted before.
+      TOOL_SERVER_CONNECTIONS: >-
+        [{"type": "mcp", "url": "http://automation-api:8801/mcp", "path": "",
+          "auth_type": "bearer", "key": "${AUTOMATION_MCP_SECRET:-}",
+          "config": {"enable": true}, "info": {"id": "decree", "name": "decree",
+          "description": "The stack's automations: start a machine, follow its run"}}]
+      DEFAULT_MODEL_PARAMS: >-
+        {"function_calling": "native", "system": "You can start the stack's automations
+        (decree machines) with the decree tools. A call only queues a run and answers its
+        run id: tell the person it is queued, and look with run_status when they ask how it
+        went. Start one only when the person asks for what it does. recipe-find: find a
+        recipe on the web for what the body says, add it to Mealie and send its link.
+        meal-plan (or meal-plan__start___days, start YYYY-MM-DD): plan dinners from the
+        Mealie recipes and send the plan. grocery-list (or grocery-list__start___days): put
+        the meal plan's next days on Mealie's grocery list and send it as a Target link.
+        nutrition (or nutrition__slug for one recipe): work out recipes' nutrition from USDA
+        data, a dry run unless the body says to write. notify (notify__title,
+        notify__priority___title with min, low, default, high or urgent): send the body to
+        the person's phone. you-were-here: write the you-were-here digest. remember: keep the
+        body, one thing to remember, which comes back in the morning digest on a widening
+        schedule. news_feed: follow a new feed in the news, the body one line, its RSS or
+        Atom URL, or a topic, its most (N/day, N/week or weekly) and the URL; it checks the feed has items
+        before adding it, and a site's own page is no feed: ask for the feed's URL if unsure. comfy (the comfy
+        tools): make an image (type image-text) or a video (type video-ltx-text) on the GPU,
+        the body the prompt and name a short file name; from a picture, image-text-image,
+        video-ltx-image or video-i2v with image the picture: one attached to this chat by
+        its file id, or a workspace file by its path (/workspace/...), never a description;
+        image-qwen-angles makes up to eight edits of a picture, one prompt each
+        (comfy_edits); comfy_image and comfy_video set a size (1024x768 or 16:9) and a
+        video's seconds. Queue each image once: it waits its turn for the GPU, so it can
+        take minutes, and run_status says no such run until it starts, which is not a
+        failure; once done run_status gives each file's path in the workspace (ai/comfy/),
+        which the person opens in code-server. Anything else, such as coding or editing files, is for opencode or pi
+        in code-server: say so."}
       # Seeded on first boot only (persisted config wins afterwards): the admin is
       # created from WEBUI_ADMIN_* above, so open signup would just hand a public
       # account — with every model behind it — to anyone who reaches the Caddy host.

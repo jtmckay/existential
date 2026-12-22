@@ -15,7 +15,7 @@
 # serving and shows up in /healthz. GET /openapi.json lists every endpoint.
 secret_env: DECREE_GO_SECRET
 
-# MCP at /mcp, for code-server's agents: a tool per endpoint below, run_status, and
+# MCP at /mcp, for code-server's agents and Open WebUI: a tool per endpoint below, run_status, and
 # what waits in attention/ as resources. Its secret is AUTOMATION_MCP_SECRET.
 # No reply_machines: a model never answers an approval. Added or removed: restart.
 mcp: {}

@@ -83,6 +83,8 @@ services:
       # Your notes are what you tell the stack to do: nothing here changes them.
       - workspace/notes:/workspace/notes:ro,z
       - code_server_data/home/.claude:/claude:z
+      # A chat's attachments, read-only: comfy finds one by its Open WebUI file id.
+      - open_webui_data/uploads:/openwebui/uploads:ro,z
 
   # The automation API: decree-go in front of the workspace project, at
   # https://automation.<domain> (Caddy) and http://automation-api:8801. Its endpoints
@@ -277,5 +279,7 @@ x-exist-volumes:
   workspace: {}
   # code-server's, for its Claude Code login.
   code_server_data: {}
+  # Open WebUI's: automation reads only its uploads, a chat's attachments.
+  open_webui_data: { db: true }
   workspace_share: { nfs: true }  # A copy of your workspace/ on the NAS, synced both ways every minute; the newer edit wins.
   notes_share: { nfs: true }  # Your notes vault on the NAS, read-only: notes-pull copies it into workspace/notes/.

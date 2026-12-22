@@ -56,7 +56,8 @@ The same endpoints are MCP tools at `/mcp`, behind their own secret,
 `AUTOMATION_MCP_SECRET`: one tool per endpoint (`/look-back/{period}` is
 `look_back__period`), `run_status` for a run's progress, and what waits for you in
 `attention/` as resources. [code-server](../services/code-server.md) hands it to `claude` and
-`opencode` as `decree`. No tool answers an approval: `reply_machines` is left empty.
+`opencode` as `decree`, and [Open WebUI](../ai/open-web-ui.md#decree-from-a-chat) offers it in
+a chat. No tool answers an approval: `reply_machines` is left empty.
 
 It is on when `workspace/.decree/decree-go.yml` has an `mcp:` key. A copy made before it
 shipped has none: add `mcp: {}` and restart automation and code-server.

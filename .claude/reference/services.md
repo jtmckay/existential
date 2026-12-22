@@ -281,7 +281,7 @@ on when any of them is. Each daemon is its own decree project:
 | | `automation` | `automation-host` |
 |---|---|---|
 | Runs | routing, notes, file handlers, agent_task, **every order file** | the backups, `notify`, `prune`, **`triage`**, `notes_pull`, `workspace_sync`, `pull_existential`, `report_host`, `check_versions`, `lease_gpu`, `fleet_registry` (each opt-in) |
-| Sees | `/workspace` read-write but `notes/` read-only, `decree_data` | **the checkout** read-write and at `/repo` read-only, `volumes/` read-write, `/workspace` read-write, `secrets-host/` at `/secrets` read-only, `/host` read-only, the engine's socket, `decree_host_data` |
+| Sees | `/workspace` read-write but `notes/` read-only, `decree_data`, Open WebUI's uploads (a chat's attachments) read-only at `/openwebui/uploads` | **the checkout** read-write and at `/repo` read-only, `volumes/` read-write, `/workspace` read-write, `secrets-host/` at `/secrets` read-only, `/host` read-only, the engine's socket, `decree_host_data` |
 | Credentials | enumerated, only the keys its scripts use | the **master `.env`** via `env_file` |
 | Model access | the role's OpenAI-compatible `/v1` URL (`lib/model.sh`), and pi on it with tools (`lib/pi.sh`) | none — nothing here reasons |
 

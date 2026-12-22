@@ -38,12 +38,41 @@ generated into `ai/open-webui/.env` (`OPEN_WEBUI_ADMIN_EMAIL` / `OPEN_WEBUI_ADMI
 
 | Container env var | Value |
 |---|---|
-| `OPENAI_API_BASE_URLS` | `EXIST_MODEL_URL`, read at container start |
-| `OPENAI_API_KEYS` | `EXIST_MODEL_KEY`, or `none` when it is blank |
+| `OPENAI_API_BASE_URLS` | `EXIST_MODEL_URL` |
+| `OPENAI_API_KEYS` | `EXIST_MODEL_KEY`, or `EXIST_FLEET_SECRET` when it is blank (`none` when both are) |
+| `TOOL_SERVER_CONNECTIONS` | decree, through the automation API's MCP (`AUTOMATION_MCP_SECRET`) |
+| `DEFAULT_MODEL_PARAMS` | Native tool calling, and a system prompt saying what each decree tool is for |
 | `AUDIO_STT_OPENAI_API_BASE_URL` | `http://whisperx:8000/v1` |
 
-Both are read when the container starts, so a new `EXIST_MODEL_URL` reaches it on the next
-`docker compose up -d`.
+Open WebUI keeps these in its own database the first time it starts, and from then on its
+database wins: a changed value reaches it only through **Admin Settings** (Connections,
+External Tools, Models), not through `.env` and `docker compose up -d`.
+
+## Decree from a chat
+
+In a chat, **+ → Tools → decree** turns on the stack's automations as tools: one for each
+endpoint of the [automation API](../decree/api.md) (`workspace/.decree/decree-go.yml`), and
+`run_status`. Ask for what one does ("find a recipe for fried rice, no shrimp", "plan next
+week's dinners", "make an image of a lighthouse at dusk") and the model starts it, answers with
+the run id, and can tell you later how it went.
+
+It is off in each new chat until you turn it on: Open WebUI 0.13 does not switch an MCP
+server on from a model's default tools, either set for every model or attached to one.
+
+- Only machines with an endpoint are tools. To offer another, add its endpoint to
+  `decree-go.yml`, and a line for it to the system prompt in
+  `ai/open-webui/docker-compose.exist.yml`.
+- Coding and editing files are for `opencode` or `pi` in
+  [code-server](../services/code-server.md), which have the same tools and the workspace.
+- A `comfy` run saves its files in the workspace's `ai/comfy/`: open them in code-server. A
+  picture attached to the chat can be its starting image: the model passes the attachment's file
+  id, and the run copies the file from Open WebUI's uploads (mounted read-only in `automation`)
+  into ComfyUI. A workspace file works too, by its path, `/workspace/notes/…`.
+- The system prompt shipped in `ai/open-webui/docker-compose.exist.yml` changed after first
+  boot reaches a running Open WebUI only through **Admin Settings → Models** (the default
+  model's system prompt).
+- The automation API's MCP needs `mcp: {}` in `decree-go.yml`. A copy made before it shipped
+  has none: add it and restart `automation-api`.
 
 ## Admin Account
 
