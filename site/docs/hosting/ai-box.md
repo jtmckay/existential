@@ -27,9 +27,13 @@ the card first: the llama.cpp router unloads its models, ComfyUI finishes its qu
 unloads, TTS, Strata and WhisperX stop. A `tts`, `strata` or `whisperx` lease then starts its server. Up to four
 leases share it in one mode; another mode waits for them, and after 30 minutes in one mode a
 lease for another is next. A busy card is a wait, never an error: a lease waits its turn
-however long it takes, and switching away from ComfyUI waits (up to 12 hours) for its queue,
+however long it takes, and switching away from ComfyUI waits (up to an hour) for its queue,
 work sent to it outside any lease included; a ComfyUI that stops answering for two minutes
-fails the swap instead of holding the card. A cron that uses the card and fires more often
+fails the swap instead of holding the card. A host that cannot grant is not a wait: a lease
+whose host stops reporting, or that the card no longer lists after 30 minutes unchanged, is given up, and the
+call fails saying why, with no other address tried; a news or meal plan run takes its model
+step again after 5, 15 and 30 minutes. A lease that ends always says so in its status, even
+when its host ran out of processes. A cron that uses the card and fires more often
 than it may wait declares `queue: 1` on its machine, so the runs it fires while one waits are
 skipped, not stacked.
 
@@ -100,7 +104,7 @@ With the `comfy` plugin on too (`./existential.sh plugin on comfy`), the box run
 | Call | What it does |
 |---|---|
 | `POST /comfy/<type>/<name>` | Run workflow `<type>` with the body as the prompt (`/<image>` and `/<image>/<last>` for the image forms); the answer's `id` is the run |
-| `GET /comfy/run/<id>` | `{state: waiting\|running\|done\|failed, files: [{filename, url}], error}`, each `url` ComfyUI's `/view` of one output to download; `waiting` while the GPU is busy |
+| `GET /comfy/run/<id>` | `{state: waiting\|running\|done\|failed, files: [{filename, url, path}], error}`, each `url` ComfyUI's `/view` of one output to download and `path` its copy in the workspace's `ai/comfy/`; `waiting` while the GPU is busy |
 
 The run takes the `comfy` lease itself. The box's `comfy` offer then carries `generate` (where to
 POST, on its [host API](../decree/host-api.md)) and `workflows` (the types). It needs `node` (22.18 or later) or `tsx`, and `yq`, on the host

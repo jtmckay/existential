@@ -20,6 +20,7 @@ x-exist-lib:
     #   model_ready                              → 0 when a model can be reached at all
     #   model_chat <system> <user>               → assistant text on stdout (no token cap)
     #   model_gate <criteria> <text>             → 0 = YES, 1 = NO, 2 = no verdict
+    #   model_backoff                            → a retried attempt's wait first (below)
     #
     # model_gate's exit codes matter to the caller: 1 is a real verdict (the content
     # does not match, move on) while 2 means the model never answered — a server
@@ -42,7 +43,15 @@ x-exist-lib:
     # With the fleet on (EXIST_FLEET_SECRET), a call with no MODEL_URL goes to the fleet
     # service (llm or strata) whose offer lists the role's model, under its lease
     # (fleet.sh): a run of calls shares one lease, given back 5 s after the last. No host
-    # offers that model: EXIST_MODEL_URL.
+    # offers that model: EXIST_MODEL_URL. A host offers it but its lease fails (the host
+    # stopped reporting, the lease ended, its swap failed): the call fails, saying so, and
+    # does not try EXIST_MODEL_URL, which on a fleet is the controller's gateway, in front
+    # of the same hosts.
+    #
+    # A step that a scheduled run takes, and that is safe to take again, retries with a
+    # back-off: its state's `invoke: {script: {name: <step>, attempts: ["0", "5m", "15m",
+    # "30m"]}}` and `model_backoff` first in its script, which sleeps the attempt's value
+    # (decree's DECREE_ATTEMPT_VALUE: s, m or h; nothing on a first attempt).
 
     # model_url — this host's own model URL, where a call goes when the fleet has none.
     model_url() { printf '%s\n' "${EXIST_MODEL_URL:-}"; }
@@ -102,11 +111,25 @@ x-exist-lib:
             if [ -n "$MODEL_SERVICE" ]; then
                 fleet_use "$MODEL_SERVICE" || rc=$?
                 if [ "$rc" -eq 0 ]; then MODEL_BASE="$FLEET_URL"; return 0; fi
-                [ "$rc" -eq 3 ] || { echo "model: no host that offers ${MODEL_SERVICE} would lease it" >&2; return 1; }
+                [ "$rc" -eq 3 ] || { echo "model: no host that offers ${MODEL_SERVICE} would lease it (the fleet line above says why); not trying another address" >&2; return 1; }
             fi
         fi
         MODEL_BASE="${MODEL_URL:-$(model_url)}"
         [ -n "$MODEL_BASE" ] || { echo "model: no model yet: set EXIST_MODEL_URL (and EXIST_MODEL_KEY) in .env.shared" >&2; return 1; }
+    }
+
+    model_backoff() {
+        local v="${DECREE_ATTEMPT_VALUE:-0}" s
+        case "$v" in
+            *[0-9]s) s="${v%s}" ;;
+            *[0-9]m) s=$(( ${v%m} * 60 )) ;;
+            *[0-9]h) s=$(( ${v%h} * 3600 )) ;;
+            *[!0-9]* | "") s=0 ;;
+            *) s="$v" ;;
+        esac
+        [ "$s" -gt 0 ] 2>/dev/null || return 0
+        echo "model: the last attempt failed; waiting ${v} before this one" >&2
+        sleep "$s"
     }
 
     model_chat() {

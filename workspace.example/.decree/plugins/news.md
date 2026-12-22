@@ -25,7 +25,8 @@ machine:
       invoke: gather
       transitions: {done: write}
     write: # the chat model reads store/news/taste.md and items.jsonl, writes picks.md
-      invoke: write
+      # A failed call (no lease, no answer) is taken again after 5, 15 and 30 minutes.
+      invoke: {script: {name: write, attempts: ["0", "5m", "15m", "30m"]}}
       transitions: {done: deliver}
     deliver: # one notification per pick on the news topic, a line in NEWS_DIR/<date>.md, every link to seen.tsv
       invoke: deliver
@@ -257,6 +258,7 @@ scripts:
     set -euo pipefail
     # shellcheck source=../../lib/model.sh
     source ".decree/lib/model.sh"
+    model_backoff   # a retried attempt waits first
     items="${DECREE_RUN_DIR}/items.jsonl"
     taste="${DECREE_STATE_DIR}/taste.md"
     picks="${DECREE_RUN_DIR}/picks.md"

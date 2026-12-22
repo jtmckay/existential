@@ -354,7 +354,8 @@ from the repo root against the generated `docker-compose.yml`.
   hosted LLM, ollama, llama.cpp, Strata and the controller's `ai/model-gateway` all serve it;
   ollama-only steps (pull, unload, `/api/*`) run only when ollama is enabled. Decree scripts
   reach a model through `model_base` (lib/model.sh), which leases the host whose offer lists
-  the model and falls back to `EXIST_MODEL_URL`: never add a per-role or per-service address.
+  the model and falls back to `EXIST_MODEL_URL` when no host offers it (a lease that fails
+  fails the call): never add a per-role or per-service address.
   → `models.md`
 - **Model values come from the VRAM tier table** (`src/utils/model-tiers.sh`). Edit the table,
   not the individual defaults — a unit test asserts the two agree, and asserts that

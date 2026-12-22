@@ -18,7 +18,9 @@ machine:
   initial: plan
   states:
     plan:
-      invoke: plan
+      # A failed call (no lease, no answer) is taken again after 5, 15 and 30 minutes; a run
+      # again fills only the days still open.
+      invoke: {script: {name: plan, attempts: ["0", "5m", "15m", "30m"]}}
       transitions: {done: done}
       emits: [notify]
     done: {final: true}
@@ -46,6 +48,7 @@ scripts:
     set -euo pipefail
     source ".decree/lib/mealie.sh"
     source ".decree/lib/model.sh"
+    model_backoff   # a retried attempt waits first
     mealie_ready
     model_ready || { echo "plan: no model yet (EXIST_MODEL_URL in .env.shared)" >&2; exit 1; }
 

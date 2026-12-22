@@ -15,7 +15,9 @@ x-exist-lib:
     #
     #   fleet_use <service>   sets FLEET_URL to where the service is now, holding its lease;
     #                         returns 3 when the fleet has none (use your own address), 1
-    #                         when no host that offers it would lease it
+    #                         when no host that offers it would lease it, or a lease it asked
+    #                         for ended without being held (never 3 then: the host is there,
+    #                         or was, and another address would not have its model)
     #   fleet_done <service>  this call is over
     #
     # The lease is this container's, shared by every call: the first fleet_use asks for it
@@ -26,7 +28,9 @@ x-exist-lib:
     #
     #   fleet_offers [<service>]          every host's latest offers, one JSON object a line
     #   fleet_lease <offer> <holder>      ask, wait its turn until held, print the id (FLEET_WAIT s
-    #                                     gives up sooner; unset, it waits as long as the line takes)
+    #                                     gives up sooner; unset, it waits as long as the line takes);
+    #                                     2 when the lease was asked for and ended, or was given up,
+    #                                     without being held; 1 when it could not be asked for
     #   fleet_answer <offer> <id> <release|renew>
     #
     # Env: EXIST_FLEET_SECRET (every host's decree-go takes it, the controller's too) and
@@ -52,24 +56,58 @@ x-exist-lib:
     _fleet_auth() { printf 'Authorization: Bearer %s' "$EXIST_FLEET_SECRET"; }
 
     fleet_lease() {
-        local offer="$1" holder="$2" url api id state waited=0
+        local offer="$1" holder="$2" url api host svc id st state key seen="" changed waited=0 gone=0 lost=0 offers
         url="$(jq -r '.lease // empty' <<<"$offer")"; api="$(jq -r '.api // empty' <<<"$offer")"
+        host="$(jq -r '.host // empty' <<<"$offer")"; svc="$(jq -r '.service // empty' <<<"$offer")"
         [ -n "$url" ] && [ -n "$api" ] || return 1
         id="$(curl --proto =http,https -fsS --max-time 15 -X POST -H "$(_fleet_auth)" "${url}/${holder}" | jq -r '.id // empty')" || return 1
         [ -n "$id" ] || return 1
-        echo "fleet: asked $(jq -r .host <<<"$offer") for its $(jq -r .service <<<"$offer"), lease ${id}" >&2
-        # A busy card is a wait, never a failure: the line is the queue.
+        echo "fleet: asked ${host} for its ${svc}, lease ${id}" >&2
+        changed="$(date +%s)"
+        # A busy card is a wait, never a failure: the line is the queue, and a person's hold
+        # (up to 4h) keeps a lease's status the same for as long. But a host that cannot grant
+        # is not a line: the wait ends when the host stops reporting (its offer gone from the
+        # controller three minutes running, a quarter hour after its last report), or when the
+        # lease's status has not moved for FLEET_STALL seconds (default 30m, the card's
+        # max_wait) and the card (GET /gpu) no longer lists it, in line or holding, two
+        # minutes running: a host that lost track of it. A swap is bounded on the host
+        # (lease_gpu's swap timeout), which fails the lease.
         while [ -z "${FLEET_WAIT:-}" ] || [ "$waited" -lt "$FLEET_WAIT" ]; do
-            state="$(curl --proto =http,https -fsS --max-time 10 -H "$(_fleet_auth)" "${api}/gpu/lease/${id}" 2>/dev/null | jq -r '.state // empty' || true)"
+            st="$(curl --proto =http,https -fsS --max-time 10 -H "$(_fleet_auth)" "${api}/gpu/lease/${id}" 2>/dev/null || true)"
+            state="$(jq -r '.state // empty' <<<"$st" 2>/dev/null || true)"
             case "$state" in
                 granted|held) echo "$id"; return 0 ;;
-                released|expired|failed|cancelled) echo "fleet: lease ${id} ended: ${state}" >&2; return 1 ;;
+                released|expired|failed|cancelled) echo "fleet: lease ${id} on ${host} ended: ${state}" >&2; return 2 ;;
             esac
+            key="$(jq -c '[.state, .position]' <<<"$st" 2>/dev/null || true)"
+            [ "$key" = "$seen" ] || { seen="$key"; changed="$(date +%s)"; }
+            if [ "$waited" -gt 0 ] && [ $((waited % 60)) -eq 0 ] && [ "$state" != swapping ] &&
+                [ $(( $(date +%s) - changed )) -ge "${FLEET_STALL:-1800}" ]; then
+                # Only an answer that leaves it out counts: no answer is not that.
+                case "$(curl --proto =http,https -fsS --max-time 10 -H "$(_fleet_auth)" "${api}/gpu" 2>/dev/null |
+                    jq -r --arg id "$id" 'if ([.queue[]?.lease, .holders[]?.lease] | index($id)) then "listed" else "gone" end' 2>/dev/null)" in
+                    gone) lost=$((lost + 1)) ;;
+                    *) lost=0 ;;
+                esac
+                if [ "$lost" -ge 2 ]; then
+                    fleet_answer "$offer" "$id" release
+                    echo "fleet: lease ${id} on ${host}: its status has not moved for $(( ${FLEET_STALL:-1800} / 60 )) minutes (${state:-no answer}) and the card no longer lists it; given up" >&2
+                    return 2
+                fi
+            fi
+            if [ "$waited" -gt 0 ] && [ $((waited % 60)) -eq 0 ] && offers="$(fleet_offers "$svc" 2>/dev/null)"; then
+                if jq -c --arg h "$host" 'select(.host == $h)' <<<"$offers" 2>/dev/null | grep -q .; then gone=0; else gone=$((gone + 1)); fi
+                if [ "$gone" -ge 3 ]; then
+                    fleet_answer "$offer" "$id" release
+                    echo "fleet: lease ${id}: ${host} stopped reporting to the controller, so it cannot grant it; given up" >&2
+                    return 2
+                fi
+            fi
             sleep 2; waited=$((waited + 2))
         done
         fleet_answer "$offer" "$id" release
         echo "fleet: lease ${id} not granted within ${FLEET_WAIT}s" >&2
-        return 1
+        return 2
     }
 
     fleet_answer() {
@@ -89,7 +127,7 @@ x-exist-lib:
 
     # shellcheck disable=SC2034  # FLEET_URL is what the caller reads
     fleet_use() {
-        local svc="$1" d offer id holder
+        local svc="$1" d offer id holder asked rc
         FLEET_URL="" FLEET_TOKEN=""
         fleet_on || return 3
         d="${FLEET_STATE_DIR}/${svc}"; mkdir -p "$d/inflight"
@@ -99,14 +137,17 @@ x-exist-lib:
             rm -f "$d/id" "$d/offer" "$d/url"
             holder="$(printf '%s-%s' "${FLEET_HOLDER:-$(hostname -s 2>/dev/null || hostname)}" "$svc" \
                 | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-' | cut -c1-40)"
-            id=""
+            id="" asked="" rc=0
             while IFS= read -r offer; do
                 [ -n "$offer" ] || continue
-                if id="$(fleet_lease "$offer" "$holder")"; then break; fi
+                rc=0; id="$(fleet_lease "$offer" "$holder")" || rc=$?
+                [ "$rc" -ne 0 ] || break
+                [ "$rc" -ne 2 ] || asked=1
                 id=""
             done < <(fleet_offers "$svc" 2>/dev/null || true)
             if [ -z "$id" ]; then
                 _fleet_unlock "$d"
+                [ -z "$asked" ] || return 1
                 fleet_offers "$svc" 2>/dev/null | grep -q . && return 1
                 return 3
             fi
@@ -208,7 +249,8 @@ x-exist-skills:
     `model_chat` and `model_gate` (`.decree/lib/model.sh`), `pi_run` (`.decree/lib/pi.sh`) and the
     `comfy` machine already lease: `model_base` finds the host whose offer lists the role's
     model, holds its lease for the call, and falls back to `EXIST_MODEL_URL` when no host offers
-    it. Call those, and the leasing is done. Never add a per-service or per-role model address.
+    it; a lease that fails fails the call, with no fallback. Call those, and the leasing is done.
+    Never add a per-service or per-role model address.
 
     For a GPU service nothing wraps yet, lease it the same way they do:
 
@@ -246,12 +288,15 @@ x-exist-skills:
 
     ## When it goes wrong
 
-    - **"no host that offers X would lease it"**: a host offers it but every lease failed. Look
-      at the box's `lease_gpu` runs (`decree status` in its repo's `.decree`) and its
+    - **"no host that offers X would lease it"**: a host offers it but every lease failed; the
+      line before it says why (`ended: failed`, `stopped reporting`, `has not moved`). Look at
+      the box's `lease_gpu` runs (`decree status` in its repo's `.decree`) and its
       `automation-host-api` logs.
     - **A call waits a long time**: another holder has the card in another mode, or ComfyUI
       finishes work sent to it outside any lease first; `fleet_lease` waits its turn, however
-      long (`FLEET_WAIT` seconds gives up sooner). `GET /gpu` on the box is the card's state.
+      long (`FLEET_WAIT` seconds gives up sooner), unless the host stops reporting (a quarter
+      hour, then three minutes) or the lease's status stops moving for `FLEET_STALL` (30
+      minutes) and the card no longer lists it. `GET /gpu` on the box is the card's state.
     - **The wrong host, or no fleet**: `EXIST_FLEET_SECRET` blank, or no `EXIST_FLEET_URL` (set
       from `EXIST_CONTROLLER`), means no fleet, and every caller uses its own address.
     - **A host's offers are missing**: `GET /fleet/offers` on the controller lists every host

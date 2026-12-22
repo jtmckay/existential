@@ -269,9 +269,18 @@ container holds one lease for a run of calls and releases it `FLEET_IDLE` (5) se
 last (comfy: after ComfyUI's queue empties too), and a new lease asks the controller again, so
 a service moved between hosts is followed. Leases are 10 minutes, renewed by the keeper.
 **A busy card is a wait, never a failure:** `fleet_lease` waits its turn with no deadline
-(`FLEET_WAIT` only to give up sooner), and `lease_gpu` carries `decree_lease`'s machine whole
-(an extension replaces a machine, never merges it) for one change, a 12h swap timeout, since
-leaving ComfyUI waits for its queue. A GPU cron that can fire while its last run still waits
+(`FLEET_WAIT` only to give up sooner); **a host that cannot grant is not a wait**: it gives up
+(return 2) when the host's offer is gone from the controller three minutes running, or the
+lease's status has not moved for `FLEET_STALL` (30m) and the card's `GET /gpu` no longer lists
+it (a person's 4h hold is a long wait whose status does not move), and `fleet_use` then
+returns 1, never 3, so `model_base` fails with no `EXIST_MODEL_URL` fallback. A scheduled model
+step safe to take again retries with `attempts: ["0", "5m", "15m", "30m"]` and `model_backoff`
+(news `write`, meal_plan `plan`). `lease_gpu` carries `decree_lease`'s machine whole (an
+extension replaces a machine, never merges it) for two changes: a 70m swap timeout (swap/gpu.sh
+gives up at `LEASE_SWAP_LIMIT`, 1h, saying what it waited for), since leaving ComfyUI waits for
+its queue; and `settle` after `leave`, since decree_lease's `leave.sh` exits 0 doing nothing
+when its `( load )` subshell cannot fork, which left a failed lease's status `waiting` (a
+decree fix: that check should not read a fork failure as "no resource"). A GPU cron that can fire while its last run still waits
 declares decree's `queue: 1` on its machine: a firing into a full queue is skipped, which is
 the no-catch-up rule.
 With `comfy` on in a GPU box's host project (`comfy` and `fleet` are tagged `automation` and

@@ -4,7 +4,8 @@ x-exist-topic: host
 extends: decree_lease
 x-exist-project: host
 # decree_lease's machine, whole (an extension replaces the machine, never merges it), with
-# one change: the swap's timeout is 12h, not 30m. Keep it in step with decree_lease's.
+# two changes: the swap's timeout is 70m, not 30m (swap/gpu.sh gives up at 1h, saying why),
+# and a lease that ends runs settle after leave. Keep it in step with decree_lease's.
 machine:
   description: One mode per resource at a time, held by one lease (or up to the resource's holders, all in that mode) for a limited time; the next holder is picked to keep mode swaps rare. Ask with params resource and mode (and optionally callback, an address to POST the lease's status to once it is held); the lease is held from when it is granted (state granted, then held once its callback answered) until the expires of state/status/leases/<id>.json; give it back with decree reply <id> release.
   concurrency: 16
@@ -57,11 +58,11 @@ machine:
           description: Refused while the lease is not held yet; the log says so.
         error: turn
     swap:
-      description: Puts the resource into this lease's mode with scripts/swap/<resource>.sh, a step with a timeout because unloading a model can take minutes; its failure fails the lease and leaves the mode unknown. In lease_gpu it may take 12h, not decree_lease's 30m, since leaving ComfyUI waits for its queue, work sent to it outside any lease included, and a busy card is a wait, never a failure. Then the hold starts.
+      description: Puts the resource into this lease's mode with scripts/swap/<resource>.sh, a step with a timeout because unloading a model can take minutes; its failure fails the lease and leaves the mode unknown. In lease_gpu, swap/gpu.sh gives up after an hour (LEASE_SWAP_LIMIT, seconds), saying what it was waiting for, since leaving ComfyUI waits for its queue, work sent to it outside any lease included; the step's 70m timeout is for a swap that cannot even say so. Then the hold starts.
       invoke:
         script:
           name: swap
-          timeout: 12h
+          timeout: 70m
       transitions:
         done: callback
     callback:
@@ -106,11 +107,34 @@ machine:
       final: true
       onentry:
       - leave
+      - settle
     failed:
       final: true
       onentry:
       - leave
+      - settle
 scripts:
+  settle.sh: |
+    #!/usr/bin/env bash
+    # settle, after decree_lease's leave: the lease's status must say it is over, since a
+    # caller on another host waits on it. leave does nothing, and says nothing, when it
+    # cannot even start its first check (`( load ) || exit 0`): on a host out of processes
+    # that fork fails, and a failed lease said `waiting` from then on. So leave runs once
+    # more, and if the status still does not say it ended, settle writes that itself and
+    # fails, which the run's log shows. (The fix itself belongs in decree_lease's leave.)
+    set -euo pipefail
+    f="${DECREE_STATE_DIR}/status/leases/${DECREE_MESSAGE_ID}.json"
+    [ -f "$f" ] || exit 0   # it never joined the line
+    ended() { jq -e '.ended' "$f" >/dev/null 2>&1; }
+    ended && exit 0
+    bash ".decree/machines/${DECREE_MACHINE}/scripts/leave.sh" || true
+    if ended; then echo "settle: leave had left this lease's status open; it is ended now"; exit 0; fi
+    state=released
+    [ "${DECREE_STATE:-}" != failed ] || state=failed
+    jq --arg s "$state" --arg now "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" '.state = $s | .ended = $now | del(.position)' "$f" > "$f.new"
+    mv "$f.new" "$f"
+    echo "settle: leave could not end this lease; its status now says ${state}, but its place in the line may be left over" >&2
+    exit 1
   resources: |
     # A separate AI box's one card: one GPU-heavy service at a time.
     #   name  max_lease  linger  max_wait  modes         holders
@@ -136,6 +160,12 @@ scripts:
     # by its container name, with the fleet secret, which llama.cpp and Strata check.
     set -euo pipefail
     engine="$(command -v podman || command -v docker || true)"
+    # In a swap, the instant it gives up (swap/gpu.sh sets it); a wait past it fails the swap.
+    in_time() {  # <what is waited for>
+        [[ -z "${SWAP_DEADLINE:-}" || "$(date +%s)" -lt "$SWAP_DEADLINE" ]] && return 0
+        echo "swap: gave up after $(( ${LEASE_SWAP_LIMIT:-3600} / 60 )) minutes waiting for $1" >&2
+        return 1
+    }
     key="$(sed -n 's/^EXIST_FLEET_SECRET=//p' .env.shared 2>/dev/null | head -n 1)"
     auth=(-H "Authorization: Bearer ${key}")
     llm=http://llama:8080 comfy=http://comfyui:8188
@@ -151,6 +181,7 @@ scripts:
         running "$s" || "$engine" compose --profile lease up -d --no-deps "$s" >/dev/null
         until [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${auth[@]}" "$2" 2>/dev/null)" =~ ^[23] ]]; do
             running "$s" || { echo "${s}: stopped while starting (${engine##*/} logs ${s})" >&2; return 1; }
+            in_time "${s} to answer" || return 1
             sleep 5
         done
         echo "${s}: serving"
@@ -178,8 +209,8 @@ scripts:
     start_comfy() { up comfy "${comfy}/system_stats"; }
     free_comfy() {  # its queue empties, then its models are unloaded
         curl -fsS --max-time 5 "${auth[@]}" "${comfy}/queue" >/dev/null 2>&1 || { echo "comfy: no answer at ${comfy}"; return 0; }
-        # A busy queue is waited for, however long; a ComfyUI that stops answering is not busy,
-        # and two minutes of that fails the swap instead of holding the card forever.
+        # A busy queue is waited for, up to the swap's limit; a ComfyUI that stops answering is
+        # not busy, and two minutes of that fails the swap instead of holding the card.
         local q miss=0
         while :; do
             if q="$(curl -fsS --max-time 5 "${auth[@]}" "${comfy}/queue" 2>/dev/null)"; then
@@ -189,6 +220,7 @@ scripts:
                 miss=$((miss + 1))
                 (( miss < 24 )) || { echo "comfy: no answer at ${comfy} for 2 minutes" >&2; return 1; }
             fi
+            in_time "ComfyUI's queue to empty" || return 1
             sleep 5
         done
         curl -fsS --max-time 60 "${auth[@]}" -X POST "${comfy}/free" -H 'Content-Type: application/json' \
@@ -220,6 +252,7 @@ scripts:
         until curl -fsS --max-time 10 "${auth[@]}" http://strata:8080/v1/models 2>/dev/null |
                 jq -e '.data | length > 0' >/dev/null 2>&1; do
             running strata || { echo "strata: stopped while loading (${engine##*/} logs strata)" >&2; return 1; }
+            in_time "strata to load its model" || return 1
             sleep 5
         done
         curl -fsS --max-time 10 "${auth[@]}" http://strata:8080/v1/models \
@@ -232,6 +265,9 @@ scripts:
     # <to> (containers.sh): the lease is granted once it answers.
     set -euo pipefail
     to="$2"
+    # Every wait in it ends here (containers.sh's in_time): a swap that cannot finish fails the
+    # lease, saying what it waited for, and the asker is told, not kept waiting.
+    export SWAP_DEADLINE=$(( $(date +%s) + ${LEASE_SWAP_LIMIT:-3600} ))
     # shellcheck source=/dev/null
     . "$(dirname "$0")/../containers.sh"
     for m in llm comfy tts strata whisperx embed; do

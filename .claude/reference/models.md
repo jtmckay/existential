@@ -32,7 +32,8 @@ Spreading models across hosts is the fleet's job, not an address's: in decree sc
 `EXIST_FLEET_SECRET` set, `model_base <role>` (lib/model.sh) asks the controller for the
 service (`llm` or `strata`) whose offer lists the role's model (`EXIST_MODEL_CHAT`,
 `EXIST_MODEL_VISION`), takes that host's lease, and falls back to `model_url`
-(`EXIST_MODEL_URL`) when no host offers it. Apps that cannot lease (Home Assistant, Open WebUI,
+(`EXIST_MODEL_URL`) when no host offers it; a lease that fails fails the call, since on a fleet
+that URL is the gateway in front of the same hosts. Apps that cannot lease (Home Assistant, Open WebUI,
 opencode) read `EXIST_MODEL_URL`; pointing it at the controller's gateway
 (`https://model-gateway.<controller's domain>/v1`) gives them the same leasing, since `gateway.ts` holds each call
 under `fleet_use` / `fleet_done`. A blank `EXIST_MODEL_CHAT` is the first model the URL lists
