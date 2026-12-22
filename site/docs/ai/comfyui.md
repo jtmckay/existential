@@ -108,8 +108,8 @@ to override the workflow's own value, leave it out to keep it:
 | Parameter | Applies to |
 |---|---|
 | `width`, `height` | the Flux, Wan and LTX first/last flows — and an override on the other two LTX flows |
-| `size` | every video flow: `1280x720` (width and height) or an aspect ratio, `16:9` |
-| `aspect_ratio`, `megapixels` | every video flow: `video-ltx-text` and `video-ltx-image` pick the ratio in their `ResolutionSelector` (1:1, 2:3, 3:2, 3:4, 4:3, 9:16, 16:9, 21:9); the others get width and height from it at `megapixels` |
+| `size` | every video flow, and `image-text` and `image-text-image`: `1280x720` (width and height) or an aspect ratio, `16:9` |
+| `aspect_ratio`, `megapixels` | every flow `size` applies to: `video-ltx-text` and `video-ltx-image` pick the ratio in their `ResolutionSelector` (1:1, 2:3, 3:2, 3:4, 4:3, 9:16, 16:9, 21:9); the others get width and height from it at `megapixels` (1 for the Flux flows: 16:9 is 1328x752) |
 | `duration` | every video flow, in seconds (`video-i2v` renders 16 frames a second) |
 | `fps` | the LTX flows |
 | `length` | `video-i2v`, in frames, instead of `duration` |
@@ -135,7 +135,19 @@ params:
 
 Fewer than eight entries prunes the unused branches out of the submitted graph, so they cost no
 GPU time. There is no size parameter for this flow — the output resolution follows `input_image`.
-Long lists can live in a file instead of the body, via `items_file`.
+Long lists can live in a file instead of the body, via `items_file`. Or give the prompts one by
+one, as `prompt_1` to `prompt_8`: each is saved as `<output_prefix>-<n>`, the number its prompt has,
+which is how the [Run page](../decree/api.md#the-run-page) offers this flow (fields *Prompt 1* to
+*Prompt 8*, filled in order).
+
+An image parameter (`input_image`, `last_image`) is a file ComfyUI already has in its `input/`
+(`hero/ref.png`), a file in the workspace, by its path there: `/workspace/notes/ref.png`, or a
+picture attached to an [Open WebUI](open-web-ui.md) chat, by its file id (Open WebUI's uploads are
+mounted read-only in `automation` for this, and go to `input/openwebui/`).
+The run checks a workspace file before it takes the GPU (it must be inside the workspace,
+links followed), then sends it to ComfyUI's `input/` under the same path
+(`input/workspace/notes/ref.png`, replaced each run), through ComfyUI's own upload, so it reaches
+ComfyUI on another host too.
 
 Every flow is fire-and-forget: the script POSTs and exits on the HTTP code, and ComfyUI writes
 the result into its own `output/`. To do something with the file afterwards, poll `/history/{id}`
@@ -218,6 +230,11 @@ curl -X POST https://automation.EXIST_DOMAIN/comfy/image-text-image/edit1/ref.pn
   -H "Authorization: Bearer $SECRET" \
   -d 'the same scene at night'
 
+# Or a workspace file, its slashes encoded as %2F (the Run page does this for you)
+curl -X POST https://automation.EXIST_DOMAIN/comfy/image-text-image/edit2/%2Fworkspace%2Fnotes%2Fref.png \
+  -H "Authorization: Bearer $SECRET" \
+  -d 'the same scene at night'
+
 # With two — video-ltx-first-last anchors the first and last frames
 curl -X POST https://automation.EXIST_DOMAIN/comfy/video-ltx-first-last/pan/a.png/b.png \
   -H "Authorization: Bearer $SECRET" \
@@ -227,23 +244,36 @@ curl -X POST https://automation.EXIST_DOMAIN/comfy/video-ltx-first-last/pan/a.pn
 curl -X POST https://automation.EXIST_DOMAIN/comfy/video/video-ltx-text/rain/8/9:16 \
   -H "Authorization: Bearer $SECRET" \
   -d 'rain on a window at night'
+
+# An image's size: /comfy/image/ before an image form, then a size (Flux flows only)
+curl -X POST https://automation.EXIST_DOMAIN/comfy/image/image-text/poster/2:3 \
+  -H "Authorization: Bearer $SECRET" \
+  -d 'a mountain lake at dawn'
+
+# image-qwen-angles' edits one by one: /comfy/edits/, then up to eight prompts, saved as
+# comfy/hero-1, comfy/hero-2, … (no body; a prompt holds no "/")
+curl -X POST "https://automation.EXIST_DOMAIN/comfy/edits/image-qwen-angles/hero/hero.png/$(jq -rn --arg p 'Move camera facing subject, close up angle' '$p|@uri')" \
+  -H "Authorization: Bearer $SECRET"
 ```
 
 The secret is `AUTOMATION_API_SECRET` in `services/automation/.env`.
-Output goes to `output/comfy/<name>/`.
+Output goes to ComfyUI's `output/comfy/<name>/`, and the `comfy` machine saves a copy of each file
+in the workspace's `ai/comfy/`, where code-server shows it.
 
 The shape is dictated by two deliberate properties of the [automation API](../decree/api.md) (decree-go's SPEC.md):
 **the body is never parsed** — it is opaque bytes copied into the message body verbatim — and
 **the machine and its params are fixed per endpoint**. So the prompt is the body and everything else has to be a
 path parameter. That has two consequences worth internalising:
 
-- **A path parameter cannot contain `/`**, so these routes reach only images sitting directly in
-  `input/`, never in a subfolder. Keep reference images for the API flat in `input/`; use the batch
-  loop above for subfolders.
+- **A path parameter holds no `/` of its own**, so an image named by its place in ComfyUI's
+  `input/` must sit directly there. A workspace file is the exception: `/workspace/…` with each
+  `/` encoded as `%2F` stays one segment, and is decoded before its pattern is checked. Use the
+  batch loop above for subfolders of `input/`.
 - **There is no optional parameter**, which is why each image count is its own route, and a
   video's `duration` and `size` are a route of their own under `/comfy/video/` (the plain
   `/comfy/{type}/{name}/{duration}/{size}` would match the same requests as the two-image
-  form). Any other knob (`fps`, `megapixels`, `seed`, …) would likewise be another path segment
+  form), an image's `size` one under `/comfy/image/`, and each count of `image-qwen-angles`
+  prompts one under `/comfy/edits/`. Any other knob (`fps`, `megapixels`, `seed`, …) would likewise be another path segment
   or another endpoint with the value baked in — for anything more elaborate, write the inbox
   message directly, as the batch loop above does.
 

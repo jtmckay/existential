@@ -18,7 +18,7 @@ machine:
     last_image: {type: string, default: ""}
     width: {type: string, default: ""}
     height: {type: string, default: ""}
-    # A video's size: WIDTHxHEIGHT (1280x720) or an aspect ratio (16:9), patch.ts's to read.
+    # An image's or a video's size: WIDTHxHEIGHT (1280x720) or an aspect ratio (16:9), patch.ts's to read.
     size: {type: string, default: ""}
     aspect_ratio: {type: string, default: ""}
     megapixels: {type: string, default: ""}
@@ -30,6 +30,15 @@ machine:
     seed: {type: string, default: ""}
     # A batch binding's item list, instead of the message body.
     items_file: {type: string, default: ""}
+    # Or a batch's prompts one by one (the Run page's fields), each saved as <output_prefix>-<n>.
+    prompt_1: {type: string, default: ""}
+    prompt_2: {type: string, default: ""}
+    prompt_3: {type: string, default: ""}
+    prompt_4: {type: string, default: ""}
+    prompt_5: {type: string, default: ""}
+    prompt_6: {type: string, default: ""}
+    prompt_7: {type: string, default: ""}
+    prompt_8: {type: string, default: ""}
     # Empty means the fleet's ComfyUI, else the local one, + /api/prompt.
     api_url: {type: string, default: ""}
   initial: generate
@@ -56,16 +65,20 @@ scripts:
     # Every other parameter is named by the binding and read from DECREE_DATA_<NAME>;
     # leaving one empty keeps the workflow's own value. Common ones:
     #   width / height   output size (image/WAN flows, and an override on LTX)
-    #   size             any video: "1280x720" (width/height) or "16:9" (aspect_ratio)
+    #   size             any video, and an image of a set size: "1280x720" (width/height)
+    #                    or "16:9" (aspect_ratio)
     #   aspect_ratio     e.g. "16:9": LTX text/image pick it in their ResolutionSelector,
     #   megapixels       e.g. 0.9      the others get width/height from it at megapixels
     #   duration         any video: length in seconds (WAN: duration x 16 + 1 frames)
     #   fps              frame rate (LTX)
     #   seed             noise seed (default: random)
-    #   input_image      image filename known to ComfyUI, "sub/foo.png [input]" form ok
+    #   input_image      image filename known to ComfyUI, "sub/foo.png [input]" form ok,
+    #                    or a workspace file, /workspace/notes/foo.png, or a chat's attachment
+    #                    by its Open WebUI file id (either sent to ComfyUI first)
     #   last_image       final-frame image (video-ltx-first-last)
     #   output_prefix    output filename prefix (required)
     #   items_file       path to the YAML item list, instead of the message body
+    #   prompt_1 … _8    a batch's prompts instead, each saved as <output_prefix>-<n>
     #   api_url          ComfyUI API URL (default: the fleet's ComfyUI, else http://comfyui:8188, + /api/prompt)
     set -euo pipefail
 
@@ -79,9 +92,9 @@ scripts:
 
     # What anyone may read (GET /comfy/run/<id>, the id the POST answered with), in
     # $DECREE_STATE_DIR/status/runs/<id>.json: {state: waiting|running|done|failed, type,
-    # prompt_id, files: [{filename, subfolder, type, url}], error}, each url ComfyUI's
+    # prompt_id, files: [{filename, subfolder, type, url, path}], error}, each url ComfyUI's
     # /view of one output, to download it from (on a GPU box, behind its gate: send
-    # `Authorization: Bearer <EXIST_FLEET_SECRET>`).
+    # `Authorization: Bearer <EXIST_FLEET_SECRET>`), and path the copy saved in ai/comfy/.
     status() {  # <state> [<more JSON>]
         [ -n "${DECREE_STATE_DIR:-}" ] && [ -n "${DECREE_MESSAGE_ID:-}" ] || return 0
         local f="${DECREE_STATE_DIR}/status/runs/${DECREE_MESSAGE_ID}.json" more="${2:-}"
@@ -90,6 +103,44 @@ scripts:
         jq -n --arg s "$1" --arg t "$type" --argjson m "$more" '{state: $s, type: $t} + $m' > "${f}.tmp" && mv "${f}.tmp" "$f"
     }
     status waiting  # for the GPU
+    # A run that ends any other way than done says so in its status, or what waits on it
+    # (recipe_image) would wait for a run that is already over. The lease, once taken, goes back.
+    on_exit() {
+        local rc=$? f="${DECREE_STATE_DIR:-}/status/runs/${DECREE_MESSAGE_ID:-}.json"
+        [ -z "${comfy_leased:-}" ] || fleet_done comfy
+        [ "$rc" -eq 0 ] || [ "$(jq -r '.state // empty' "$f" 2>/dev/null)" = failed ] ||
+            status failed "$(jq -cn --arg e "the run ended (exit $rc) before ComfyUI made anything; its log says why" '{error: $e}')"
+    }
+    trap on_exit EXIT
+    # An image param naming a file on this server is checked now, before the GPU is leased,
+    # and sent to ComfyUI's input/ once it is: a workspace file (/workspace/notes/a.png; on a
+    # host, whose project is the repo, ./workspace/notes/a.png), only inside the workspace,
+    # links resolved; or a chat's attachment, by its Open WebUI file id (Open WebUI keeps it
+    # as <id>_<name> in its uploads, which automation mounts read-only at /openwebui/uploads).
+    workspace_images=()  # <param> TAB <file> TAB <its place under input/> TAB <as given>
+    if [ -f "$LIB_DIR/workflows/${type}.yml" ]; then
+        while read -r name; do
+            var="DECREE_DATA_${name^^}" v="${!var:-}"
+            if [[ "$v" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] && [ -d /openwebui/uploads ]; then
+                real=$(find /openwebui/uploads -maxdepth 1 -type f -name "${v}_*" -print -quit)
+                if [ -z "$real" ]; then
+                    status failed "$(jq -cn --arg e "${name}: Open WebUI has no file ${v}" '{error: $e}')"
+                    echo "Error: ${name}: Open WebUI has no file ${v}"; exit 1
+                fi
+                workspace_images+=("${name}"$'\t'"${real}"$'\t'"openwebui/${real##*/}"$'\t'"${v}")
+                continue
+            fi
+            [[ "$v" == /workspace/* ]] || continue
+            rel="${v#/workspace/}" f="$v"
+            [ -e "$f" ] || f="workspace/${rel}"
+            real=$(realpath -e -- "$f" 2>/dev/null || true) root=$(realpath -- "${f%"$rel"}")
+            if [[ "$real" != "$root"/* ]] || [ ! -f "$real" ]; then
+                status failed "$(jq -cn --arg e "${name}: ${v} is no file in the workspace" '{error: $e}')"
+                echo "Error: ${name}: ${v} is no file in the workspace"; exit 1
+            fi
+            workspace_images+=("${name}"$'\t'"${real}"$'\t'"workspace/${real#"$root"/}"$'\t'"${v}")
+        done < <(yq -r '.params // {} | to_entries[] | select(.value.type == "image") | .key' "$LIB_DIR/workflows/${type}.yml")
+    fi
     # With the fleet on, the host that offers comfy now, under its lease; the lease is
     # held until ComfyUI's queue is empty (fleet.sh). Else the local container. On a host,
     # whose daemon reads .decree/.env and not .env.shared, the fleet's settings come from there.
@@ -113,7 +164,7 @@ scripts:
             echo "Error: no host offers comfy right now (asked the fleet), and this host runs no ComfyUI"; exit 1
         fi
     fi
-    trap 'fleet_done comfy' EXIT
+    comfy_leased=1
     api_url="${DECREE_DATA_API_URL:-${comfy_base}/api/prompt}"
 
     binding="$LIB_DIR/workflows/${type}.yml"
@@ -128,6 +179,13 @@ scripts:
         [ -f "$items_file" ] || { echo "Error: items_file not found: $items_file"; exit 1; }
         body=$(comfy_read_body "$items_file")
     fi
+    # prompt_1 … prompt_8 (the Run page's fields, one per variant): a batch's items, each
+    # saved under the number its field is labeled with, <output_prefix>-<n>.
+    numbered=$(for n in 1 2 3 4 5 6 7 8; do
+        var="DECREE_DATA_PROMPT_${n}"
+        [ -z "${!var:-}" ] || jq -cn --arg p "${!var}" --arg o "${DECREE_DATA_OUTPUT_PREFIX:-comfy/${type}}-${n}" '{prompt: $p, output: $o}'
+    done | jq -cs .)
+    [ "$numbered" = "[]" ] || body="$numbered"
     if [ -z "$body" ]; then
         echo "Error: message body is empty"
         exit 1
@@ -143,10 +201,30 @@ scripts:
         [ -n "$value" ] || continue
         patch_input=$(jq --arg k "$name" --arg v "$value" '.params[$k] = $v' <<<"$patch_input")
     done < <(yq -r '.params // {} | keys | .[]' "$binding")
+    # Each of them into ComfyUI's input/, at its place there (input/workspace/notes/a.png,
+    # input/openwebui/<id>_<name>; replaced each run), through ComfyUI's upload, which reaches
+    # a GPU box as its prompts do.
+    for w in "${workspace_images[@]}"; do
+        IFS=$'\t' read -r name real rel given <<<"$w"
+        sub="$(dirname -- "$rel")"
+        if ! up=$(curl -fsS --max-time 300 ${EXIST_FLEET_SECRET:+-H "Authorization: Bearer ${EXIST_FLEET_SECRET}"} \
+                -F "image=@\"${real}\"" --form-string "subfolder=${sub}" --form-string type=input --form-string overwrite=true \
+                "${api_url%/api/prompt}/upload/image") ||
+            ! up=$(jq -er 'if (.subfolder // "") != "" then "\(.subfolder)/\(.name)" else .name end' <<<"$up"); then
+            status failed "$(jq -cn --arg e "${name}: ComfyUI would not take ${given}" '{error: $e}')"
+            echo "Error: ${name}: ComfyUI would not take ${given}"; exit 1
+        fi
+        echo "  Image:    ${name} = ${up} (from ${given})"
+        patch_input=$(jq --arg k "$name" --arg v "$up" '.params[$k] = $v' <<<"$patch_input")
+    done
 
     if yq -e '.items' "$binding" >/dev/null 2>&1; then
         items=$(yq -o=json -I=0 '.' <<<"$body") \
             || { echo "Error: message body is not a YAML list of {prompt, output}"; exit 1; }
+        if ! jq -e 'type == "array" and length > 0 and all(.[]; type == "object" and (.prompt | type) == "string")' <<<"$items" >/dev/null; then
+            status failed '{"error": "a batch takes a YAML list of {prompt, output}, or prompt_1 … prompt_8; the message was neither"}'
+            echo "Error: ${type} takes a YAML list of {prompt, output} (or prompt_1 … prompt_8), not this message"; exit 1
+        fi
         patch_input=$(jq --argjson items "$items" '.items = $items' <<<"$patch_input")
     else
         patch_input=$(jq --arg text "$body" '.params.prompt = $text' <<<"$patch_input")
@@ -186,7 +264,22 @@ scripts:
             | {filename, subfolder: (.subfolder // ""), type,
                url: ($b + "/view?filename=" + (.filename | @uri) + "&subfolder=" + ((.subfolder // "") | @uri) + "&type=output")}],
         error: (if .status.status_str == "error" then ([.status.messages[]? | select(.[0] == "execution_error") | .[1].exception_message] | first // "execution error") else null end)}' <<<"$entry")
-    jq -r '.files[].url' <<<"$result"
+    # Each file into the workspace's ai/comfy/, where code-server shows it: a GPU box's
+    # /view is behind the fleet secret, so its url opens for no person. A saved file's
+    # entry gets its `path`; one that would not download keeps only its url.
+    mkdir -p ai/comfy
+    i=0
+    while IFS=$'\t' read -r name url; do
+        dest="ai/comfy/$name"
+        if curl -fsS --max-time 600 -H "Authorization: Bearer ${EXIST_FLEET_SECRET:-}" -o "$dest.tmp" "$url"; then
+            mv "$dest.tmp" "$dest"
+            result=$(jq -c --argjson i "$i" --arg p "$dest" '.files[$i].path = $p' <<<"$result")
+            echo "$dest"
+        else
+            rm -f "$dest.tmp"; echo "$url (not saved)"
+        fi
+        i=$((i + 1))
+    done < <(jq -r '.files[] | [(.filename | split("/") | last), .url] | @tsv' <<<"$result")
     if [ "$(jq -r '.error // empty' <<<"$result")" ]; then
         status failed "$result"; jq -r .error <<<"$result"; exit 1
     fi
@@ -375,7 +468,7 @@ x-exist-lib:
 
     // --- Size ---------------------------------------------------------------------
     // `size` is exact pixels ("1280x720") or an aspect ratio ("16:9"), the same on every
-    // video binding; it fills only what width/height/aspect_ratio leave empty. A graph that
+    // binding that takes one; it fills only what width/height/aspect_ratio leave empty. A graph that
     // sizes itself (a ResolutionSelector) takes the ratio as its aspect_ratio choice; any
     // other gets width/height from the ratio and a megapixels budget (given, else the
     // binding's size.megapixels), aligned as its width is.
@@ -558,6 +651,10 @@ x-exist-lib:
     #     output: hero/front
     #   - prompt: Move camera to aerial view of subject. Remove background.
     #     output: hero/top
+    #
+    # Or, from the Run page and /comfy/edits/, prompt_1 to prompt_8, one per field: each is
+    # saved as <output_prefix>-<n>, the n its field is labeled with (the workflow's own
+    # example-1 … example-8).
     #
     # One to eight entries. Fewer than eight prunes the unused branches, so they cost
     # no GPU time. Each entry may also carry its own `seed`; without one it is
@@ -3423,7 +3520,15 @@ x-exist-lib:
     # FLUX2 image-to-image: the same graph as image-text with the reference branch
     # switched on. The message body is the prompt.
     workflow: image_flux2_text_image.json
+    # An aspect_ratio (or size "16:9") becomes width/height at megapixels, 1 unless given
+    # (FLUX2's own 1024x1024: 16:9 is 1328x752).
+    size: { megapixels: 1, align: 16 }
     params:
+      # "1280x720" (width/height) or "16:9" (aspect_ratio): patch.ts reads it, nothing binds it.
+      size: {}
+      aspect_ratio: {}
+      megapixels:
+        type: float
       prompt:
         required: true
         bind:
@@ -3463,7 +3568,15 @@ x-exist-lib:
   comfy/workflows/image-text.yml: |
     # FLUX2 text-to-image. The message body is the prompt.
     workflow: image_flux2_text_landscape.json
+    # An aspect_ratio (or size "16:9") becomes width/height at megapixels, 1 unless given
+    # (FLUX2's own 1024x1024: 16:9 is 1328x752).
+    size: { megapixels: 1, align: 16 }
     params:
+      # "1280x720" (width/height) or "16:9" (aspect_ratio): patch.ts reads it, nothing binds it.
+      size: {}
+      aspect_ratio: {}
+      megapixels:
+        type: float
       prompt:
         required: true
         bind:
@@ -5788,23 +5901,24 @@ x-exist-endpoints:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}"}
   # The reference-image form. `image` is a filename ComfyUI already knows —
-  # anything in its input/ folder. A path parameter cannot contain "/", so this
-  # reaches only images sitting directly in input/.
+  # anything directly in its input/ folder — or a workspace file, /workspace/notes/a.png,
+  # which the run sends to ComfyUI first. Its slashes go encoded (%2F, as the Run page
+  # sends them): /comfy/image-text-image/edit/%2Fworkspace%2Fnotes%2Fa.png. So do `last`'s.
   - path: /comfy/{type}/{name}/{image}
-    patterns: {type: "image-qwen-angles|image-text-image|video-i2v|video-ltx-image", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+"}
+    patterns: {type: "image-qwen-angles|image-text-image|video-i2v|video-ltx-image", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}"}
   # The two-image form, for video-ltx-first-last: input_image anchors the first
   # frame, last_image the final one.
   - path: /comfy/{type}/{name}/{image}/{last}
-    patterns: {type: "video-ltx-first-last", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+", last: "[A-Za-z0-9_.-]+"}
+    patterns: {type: "video-ltx-first-last", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", last: "[A-Za-z0-9_.-]+|/workspace/.+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", last_image: "{{last}}"}
   # A run's status, by the id its POST answered with: {state: waiting|running|done|failed, type,
-  # prompt_id, files: [{filename, subfolder, type, url}], error}. Each url is ComfyUI's
-  # /view of one output, to download it from. Not found until the daemon takes the message (seconds).
+  # prompt_id, files: [{filename, subfolder, type, url, path}], error}. Each url is ComfyUI's
+  # /view of one output, behind the GPU box's fleet secret; path is its copy in ai/comfy/. Not found until the daemon takes the message (seconds).
   # A video's length and size, on every video form: duration in seconds, size either
   # WIDTHxHEIGHT (1280x720) or an aspect ratio (16:9; video-ltx-text and -image take
   # 1:1 2:3 3:2 3:4 4:3 9:16 16:9 21:9). Both or neither: the forms above keep each
@@ -5816,15 +5930,79 @@ x-exist-endpoints:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", duration: "{{duration}}", size: "{{size}}"}
   - path: /comfy/video/{type}/{name}/{image}/{duration}/{size}
-    patterns: {type: "video-i2v|video-ltx-image", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+", duration: "[1-9][0-9]?", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
+    patterns: {type: "video-i2v|video-ltx-image", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", duration: "[1-9][0-9]?", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", duration: "{{duration}}", size: "{{size}}"}
   - path: /comfy/video/{type}/{name}/{image}/{last}/{duration}/{size}
-    patterns: {type: "video-ltx-first-last", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+", last: "[A-Za-z0-9_.-]+", duration: "[1-9][0-9]?", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
+    patterns: {type: "video-ltx-first-last", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", last: "[A-Za-z0-9_.-]+|/workspace/.+", duration: "[1-9][0-9]?", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", last_image: "{{last}}", duration: "{{duration}}", size: "{{size}}"}
+  # An image's size, on each image form whose workflow takes one (image-qwen-angles' size
+  # follows its input image): WIDTHxHEIGHT (1024x768) or an aspect ratio (2:3), at 1
+  # megapixel. Under /comfy/image/ for the same reason as /comfy/video/.
+  - path: /comfy/image/{type}/{name}/{size}
+    patterns: {type: "image-text", name: "[A-Za-z0-9_.-]+", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", size: "{{size}}"}
+  - path: /comfy/image/{type}/{name}/{image}/{size}
+    patterns: {type: "image-text-image", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", size: "{{size}}"}
+  # image-qwen-angles' edits one by one, instead of a YAML list in the body: prompt_1, then
+  # prompt_1 and prompt_2, and so on to eight, each saved as comfy/<name>-<n>. A prompt is
+  # one path segment, so it holds no "/".
+  - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}
+    body: none
+    patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}"}
+  - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}
+    body: none
+    patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}"}
+  - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}
+    body: none
+    patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}", prompt_3: "{{prompt_3}}"}
+  - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}/{prompt_4}
+    body: none
+    patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+", prompt_4: "[^/]+"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}", prompt_3: "{{prompt_3}}", prompt_4: "{{prompt_4}}"}
+  - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}/{prompt_4}/{prompt_5}
+    body: none
+    patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+", prompt_4: "[^/]+", prompt_5: "[^/]+"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}", prompt_3: "{{prompt_3}}", prompt_4: "{{prompt_4}}", prompt_5: "{{prompt_5}}"}
+  - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}/{prompt_4}/{prompt_5}/{prompt_6}
+    body: none
+    patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+", prompt_4: "[^/]+", prompt_5: "[^/]+", prompt_6: "[^/]+"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}", prompt_3: "{{prompt_3}}", prompt_4: "{{prompt_4}}", prompt_5: "{{prompt_5}}", prompt_6: "{{prompt_6}}"}
+  - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}/{prompt_4}/{prompt_5}/{prompt_6}/{prompt_7}
+    body: none
+    patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+", prompt_4: "[^/]+", prompt_5: "[^/]+", prompt_6: "[^/]+", prompt_7: "[^/]+"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}", prompt_3: "{{prompt_3}}", prompt_4: "{{prompt_4}}", prompt_5: "{{prompt_5}}", prompt_6: "{{prompt_6}}", prompt_7: "{{prompt_7}}"}
+  - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}/{prompt_4}/{prompt_5}/{prompt_6}/{prompt_7}/{prompt_8}
+    body: none
+    patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+", prompt_4: "[^/]+", prompt_5: "[^/]+", prompt_6: "[^/]+", prompt_7: "[^/]+", prompt_8: "[^/]+"}
+    message:
+      machine: comfy
+      params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}", prompt_3: "{{prompt_3}}", prompt_4: "{{prompt_4}}", prompt_5: "{{prompt_5}}", prompt_6: "{{prompt_6}}", prompt_7: "{{prompt_7}}", prompt_8: "{{prompt_8}}"}
   - path: /comfy/run/{id}
     action: read
     patterns: {id: "[0-9A-Za-z._-]{1,80}"}

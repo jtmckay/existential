@@ -134,18 +134,27 @@ _ok "every notify call names its topic"
 
 echo ""; echo "=== comfy types ==="
 # comfy's endpoints list the bindings each form fits (the Run page's lists): together, every one.
-# The /comfy/video/ forms (a video's duration and size) list every video binding again, once.
+# The /comfy/video/ forms (a video's duration and size) list every video binding again, once;
+# the /comfy/image/ forms (an image's size) every image binding that takes a size; the
+# /comfy/edits/ forms (a batch's prompts, one by one) each batch binding, once per prompt count.
 comfy="${REPO_DIR}/workspace.example/.decree/plugins/comfy.md"
 bindings="$(sed -n 's#^  comfy/workflows/\([a-z0-9-]*\)\.yml: |$#\1#p' "$comfy" | sort)"
-# <base|video>: the types the endpoints under /comfy/video/ list, or the ones the others do.
+# <binding> <key>: whether its binding names a top-level key (size, items).
+comfy_has() { sed -n "/^  comfy\/workflows\/$1\.yml: |$/,/^  [^ ]/p" "$comfy" | grep "^    $2:" >/dev/null; }
+# <base|video|image|edits>: the types the endpoints under /comfy/<that>/ list, or the others'.
 comfy_listed() {
-    awk -v want="$1" '/^  - path: /{ video = ($3 ~ /^\/comfy\/video\//) }
-        /^    patterns: \{type: "/{ if ((want == "video") == video) { s = $0; sub(/^    patterns: \{type: "/, "", s); sub(/".*/, "", s); print s } }' "$comfy" |
+    awk -v want="$1" '/^  - path: /{ under = ($3 ~ /^\/comfy\/(video|image|edits)\//) ? $3 : ""; sub(/^\/comfy\//, "", under); sub(/\/.*/, "", under); if (under == "") under = "base" }
+        /^    patterns: \{type: "/{ if (under == want) { s = $0; sub(/^    patterns: \{type: "/, "", s); sub(/".*/, "", s); print s } }' "$comfy" |
         tr '|' '\n' | sort
 }
+sized=""; batches=""
+for b in $bindings; do comfy_has "$b" size && sized+="${b}"$'\n'; comfy_has "$b" items && batches+="${b}"$'\n'; done
 [[ -n "$bindings" ]] || _fail "comfy.md has no workflow bindings where this test reads them"
 assert_eq "comfy's endpoints list each workflow binding once" "$bindings" "$(comfy_listed base)"
 assert_eq "comfy's /comfy/video/ endpoints list each video binding once" "$(grep '^video-' <<<"$bindings")" "$(comfy_listed video)"
+assert_eq "comfy's /comfy/image/ endpoints list each image binding with a size once" "$(grep '^image-' <<<"$sized")" "$(comfy_listed image)"
+assert_eq "comfy's /comfy/edits/ endpoints list each batch binding, once per prompt count (8)" \
+    "$(for b in $batches; do for _ in 1 2 3 4 5 6 7 8; do echo "$b"; done; done)" "$(comfy_listed edits)"
 
 # Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own
 # FAIL→exit path is proven (run-all.sh selfcheck).
