@@ -148,13 +148,16 @@ case "$cmd" in
                   diff -u "$f" "$want" | sed 1,2d || true
                   if tty_yes "Replace ${f} with it? (the one there is archived)"; then
                       plugin_unextras "$n"; mv "$want" "$f"; chmod 644 "$f"
-                      echo "  ~ ${f}"; plugin_extras "$n" "$p"
+                      echo "  ~ ${f}"
                       changed+="${n} "
                   else rm -f "$want"; fi
               done
               [[ -n "$changed" ]] || exit 0
+              # Its lib and endpoints only after decree install: decree-go reloads its config the
+              # moment an endpoint is written, and refuses one naming a param the machine lacks yet.
               # shellcheck disable=SC2086  # names
-              { decree install --no-color $changed 2>&1 | grep -v '^installed ' || true; plugin_add "$p" $changed; }
+              { decree install --no-color $changed 2>&1 | grep -v '^installed ' || true
+                for n in $changed; do plugin_extras "$n" "$p"; done; plugin_add "$p" $changed; }
               [[ "$p" != automation ]] || catalog_tsv
               check ) || rc=1
         done
