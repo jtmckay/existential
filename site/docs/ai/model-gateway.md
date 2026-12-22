@@ -43,8 +43,9 @@ host in the fleet has. `EXIST_MODEL_CHAT` blank means the first model the fleet 
 | `GET /v1/models` | Every model a GPU host offers now (its `report_host` sends what its `lease_gpu` offers to the controller). |
 | `POST /v1/feedback` | One host's [feedback](#feedback), into the controller's Loki. |
 | `POST /v1/...` | Finds the host whose offer lists `model`, leases it (`fleet_use`, the same lib decree scripts use) and streams that host's answer back. |
-| No host offers the model | 404, saying so. |
-| The host would not lease it | 503, saying why. |
+| The GPU is busy | The call waits its turn in the host's line. A streamed chat (Open WebUI, opencode) that waits over 10 seconds is told so at the start of its reply (*Waiting for the GPU on &lt;host&gt;…*) and kept alive until its turn; a client that leaves leaves the line. |
+| No host offers the model | 404, saying so; a streamed chat gets that as its reply, in words. |
+| The host would not lease it | 503, saying why; a streamed chat gets that as its reply, in words. |
 
 Calls in a burst share one lease, given back 5 seconds after the last (`FLEET_IDLE`). Decree
 scripts on the controller lease the same way, so they wait their turn with your editor.

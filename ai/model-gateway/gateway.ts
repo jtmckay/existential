@@ -7,7 +7,11 @@
 // FLEET_IDLE seconds after the last), and streams the host's answer back.
 //
 //   GET  /v1/models   every model a GPU host offers now
-//   POST /v1/...      to the host serving body.model (blank: the first one offered)
+//   POST /v1/...      to the host serving body.model (blank: the first one offered), after
+//                     waiting its turn for that host's GPU. A streamed chat (a person in a chat
+//                     window) that waits is told so in its reply and kept alive, and is told in
+//                     words, not a status code, when there is no answer; a client that leaves
+//                     leaves the line, so it never holds the GPU
 //   POST /v1/feedback    one host's feedback, into this host's Loki for the feedback plugin
 //   GET  /plugins/fleet_gpu.md   the fleet lib as a decree plugin, for a project of your own
 //   *    /gpu/box/<host>/<path>, GET /gpu/comfy/<host>   the GPUs page's way to a GPU host's API
@@ -71,24 +75,81 @@ function offers(only = true): Promise<Offer[]> {
 }
 
 // One call's hold on a lease: a bash process inside fleet_use until its stdin closes, so the
-// keeper counts the call in flight while it lives (fleet.sh's own rule).
-function lease(service: string): Promise<{ url: string; done: () => void }> {
-  return new Promise((resolve, reject) => {
+// keeper counts the call in flight while it lives (fleet.sh's own rule). fleet_use waits its
+// turn on a busy GPU; end() leaves the line (the process group is killed) or, once held, gives
+// the lease back, so a client that leaves never holds the GPU.
+function lease(service: string): { held: Promise<string>; end: () => void } {
+  let p: ReturnType<typeof spawn> | undefined, held = false, ended = false;
+  const end = () => {
+    if (ended || !p) return;
+    ended = true;
+    if (held) p.stdin?.end('\n');
+    else try { process.kill(-p.pid!, 'SIGTERM'); } catch { /* already gone */ }
+  };
+  const promise = new Promise<string>((resolve, reject) => {
     let src: string;
     try { src = libSource(); } catch (e) { return reject(e); }
-    const p = spawn('bash', ['-c', 'eval "$1"; fleet_use "$2" || exit $?; echo "$FLEET_URL"; read -r _; fleet_done "$2"', '_', src, service],
-      { stdio: ['pipe', 'pipe', 'inherit'] });
-    let out = '', held = false;
-    p.stdout.on('data', (d: Buffer) => {
+    p = spawn('bash', ['-c', 'eval "$1"; fleet_use "$2" || exit $?; echo "$FLEET_URL"; read -r _; fleet_done "$2"', '_', src, service],
+      { stdio: ['pipe', 'pipe', 'inherit'], detached: true });
+    let out = '';
+    p.stdout!.on('data', (d: Buffer) => {
       out += d.toString();
       const i = out.indexOf('\n');
       if (i < 0 || held) return;
       held = true;
-      let ended = false;
-      resolve({ url: out.slice(0, i).trim(), done: () => { if (!ended) { ended = true; p.stdin.end('\n'); } } });
+      resolve(out.slice(0, i).trim());
     });
     p.on('exit', code => { if (!held) reject(new Error(code === 3 ? `no host offers ${service}` : `${service}'s host would not lease it`)); });
   });
+  return { held: promise, end };
+}
+
+// A streamed chat's answer from the gateway itself (OpenAI's chat.completion.chunk), for a person
+// in a chat window: the wait for the GPU, or why there is no answer, instead of a bare error.
+const WAIT_NOTE_MS = Number(process.env.GATEWAY_WAIT_NOTE_MS ?? 10000);
+const SSE = { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' };
+const chunk = (model: string, content: string | null) => `data: ${JSON.stringify({
+  id: 'gateway', object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model,
+  choices: [{ index: 0, delta: content === null ? {} : { content }, finish_reason: content === null ? 'stop' : null }],
+})}\n\n`;
+// Its two texts have one fixed shape each, so clean() can take them out of a chat's history:
+// the model never sees them on a later turn.
+const waitNote = (host: string) => `⏳ *Waiting for the GPU on ${host} (busy, or loading the model). Your message is queued and is answered when it is free.*\n\n`;
+const NOTE = /^⏳ \*Waiting for the GPU on [^\n*]*\*\s*/;
+const SORRY = /^⚠️ \*No answer from the model: [^\n*]*\*\s*$/;
+function say(res: http.ServerResponse, model: string, why: string) {
+  if (!res.headersSent) res.writeHead(200, SSE);
+  const text = `⚠️ *No answer from the model: ${why.replace(/[\s*]+/g, ' ').trim()}*`;
+  res.end(chunk(model, text) + chunk(model, null) + 'data: [DONE]\n\n');
+}
+
+// A chat's history without what the gateway wrote into it: a waiting note at the start of a
+// reply is cut, and a reply that is only a gateway error is dropped. Only assistant messages, and
+// only those exact shapes, so nothing a person or the model wrote is touched. True if it changed.
+type Message = { role?: string; content?: unknown };
+function clean(call: { messages?: unknown }): boolean {
+  if (!Array.isArray(call.messages)) return false;
+  let changed = false;
+  const strip = (s: string): string | null => { const t = s.replace(NOTE, ''); return SORRY.test(t) ? null : t; };
+  call.messages = (call.messages as Message[]).flatMap(m => {
+    if (m?.role !== 'assistant') return [m];
+    if (typeof m.content === 'string') {
+      const t = strip(m.content);
+      if (t === m.content) return [m];
+      changed = true;
+      return t === null ? [] : [{ ...m, content: t }];
+    }
+    if (!Array.isArray(m.content)) return [m];
+    const parts = (m.content as { type?: string; text?: string }[]).flatMap(p => {
+      if (p?.type !== 'text' || typeof p.text !== 'string') return [p];
+      const t = strip(p.text);
+      if (t === p.text) return [p];
+      changed = true;
+      return t === null ? [] : [{ ...p, text: t }];
+    });
+    return parts.length ? [{ ...m, content: parts }] : [];
+  });
+  return changed;
 }
 
 // fleet_gpu.md: the fleet lib this gateway leases through, as a decree plugin file. Data to
@@ -242,22 +303,54 @@ http.createServer(async (req, res) => {
 
   let raw: Buffer;
   try { raw = await body(req); } catch { res.setHeader('connection', 'close'); return fail(res, 413, `the body is over ${MAX_BODY / 1024 / 1024} MB`); }
-  let model = '';
-  try { model = String(JSON.parse(raw.toString() || '{}').model ?? ''); } catch { return fail(res, 400, 'the body is not JSON'); }
+  let call: { model?: unknown; stream?: unknown; messages?: unknown };
+  try { call = JSON.parse(raw.toString() || '{}'); } catch { return fail(res, 400, 'the body is not JSON'); }
+  if (path === '/v1/chat/completions' && clean(call)) raw = Buffer.from(JSON.stringify(call));
+  const model = String(call.model ?? '');
+  // A streamed chat is a person in a chat window (Open WebUI, opencode): told in words, not codes.
+  const chat = path === '/v1/chat/completions' && call.stream === true;
   const offer = model ? all.find(o => (o.models ?? []).some(m => m.id === model)) : all.find(o => (o.models ?? []).length);
-  if (!offer) return fail(res, 404, model ? `no host offers ${model} now (GET /v1/models lists what they do)` : 'no host offers a model now');
+  if (!offer) {
+    if (chat) return say(res, model, `${model || 'it'} is not available right now: no GPU host offers it. The host may be off or not reporting; try again in a few minutes.`);
+    return fail(res, 404, model ? `no host offers ${model} now (GET /v1/models lists what they do)` : 'no host offers a model now');
+  }
 
-  let held: { url: string; done: () => void };
-  try { held = await lease(offer.service); } catch (e) { return fail(res, 503, (e as Error).message); }
-  const target = new URL(held.url.replace(/\/$/, '') + path.slice('/v1'.length));
+  // Wait in the host's line for its GPU. A chat that waits past WAIT_NOTE_MS is told so, and kept
+  // alive (an SSE comment every 10 s) until its turn; a client that leaves leaves the line.
+  const held = lease(offer.service);
+  res.on('close', held.end);
+  let beat: NodeJS.Timeout | undefined;
+  const note = chat ? setTimeout(() => {
+    if (res.destroyed) return;
+    res.writeHead(200, SSE);
+    res.write(chunk(model, waitNote(offer.host)));
+    beat = setInterval(() => res.write(': waiting for the GPU\n\n'), 10_000);
+  }, WAIT_NOTE_MS) : undefined;
+  let url: string;
+  try { url = await held.held; } catch (e) {
+    if (res.destroyed) return;
+    if (chat) return say(res, model, `${offer.host} would not lease its GPU (${(e as Error).message}). Try again in a few minutes.`);
+    return fail(res, 503, (e as Error).message);
+  } finally { clearTimeout(note); clearInterval(beat); }
+  if (res.destroyed) return held.end();
+
+  const target = new URL(url.replace(/\/$/, '') + path.slice('/v1'.length));
   const up = (target.protocol === 'https:' ? https : http).request(target, {
     method: req.method,
     headers: { 'content-type': req.headers['content-type'] ?? 'application/json', authorization: `Bearer ${SECRET}`, 'content-length': raw.length },
   }, upRes => {
-    res.writeHead(upRes.statusCode ?? 502, upRes.headers);
-    upRes.pipe(res);
+    const status = upRes.statusCode ?? 502;
+    if (!res.headersSent) { res.writeHead(status, upRes.headers); return void upRes.pipe(res); }
+    // Told to wait already, so the answer follows that note in the same stream, or says why not.
+    if (status < 300) return void upRes.pipe(res);
+    let b = '';
+    upRes.on('data', d => { b += d; }).on('end', () => say(res, model, `${offer.host} answered with an error (${status}): ${b.slice(0, 300)}`));
   });
-  res.on('close', held.done);
-  up.on('error', e => { held.done(); if (!res.headersSent) fail(res, 502, `${offer.host}: ${e.message}`); else res.end(); });
+  up.on('error', e => {
+    held.end();
+    if (chat) say(res, model, `${offer.host} could not be reached (${e.message}).`);
+    else if (!res.headersSent) fail(res, 502, `${offer.host}: ${e.message}`);
+    else res.end();
+  });
   up.end(raw);
 }).listen(PORT, () => console.log(`model-gateway: /v1 and Loki on :${PORT}, leasing through ${LIB}`));

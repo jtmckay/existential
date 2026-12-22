@@ -28,7 +28,7 @@ cat > "${TMP}/up.js" <<EOF
 require('http').createServer((req, res) => {
   let b = ''; req.on('data', d => b += d).on('end', () => {
     res.writeHead(200, {'content-type': 'application/json'});
-    res.end(JSON.stringify({path: req.url, auth: req.headers.authorization, model: JSON.parse(b || '{}').model}));
+    res.end(JSON.stringify({path: req.url, auth: req.headers.authorization, model: JSON.parse(b || '{}').model, messages: JSON.parse(b || '{}').messages}));
   });
 }).listen(${UP});
 EOF
@@ -68,11 +68,11 @@ node "${TMP}/card.js" & PIDS+=($!)
 # The fleet lib: one host offering llm with two models; fleet_use and fleet_done leave a trace.
 cat > "${TMP}/fleet.sh" <<EOF
 fleet_offers() { echo '{"host":"gpubox","service":"llm","models":[{"id":"qwen"},{"id":"gemma"}]}'; echo '{"host":"gpubox","service":"comfy","url":"http://127.0.0.1:${CARD}","api":"http://127.0.0.1:${CARD}","lease":"http://127.0.0.1:${CARD}/gpu/comfy"}'; }
-fleet_use() { echo "use \$1" >> "${TMP}/trace"; FLEET_URL="http://127.0.0.1:${UP}/v1"; }
+fleet_use() { echo "use \$1" >> "${TMP}/trace"; [ -f "${TMP}/slow" ] && sleep 3; echo "granted \$1" >> "${TMP}/trace"; FLEET_URL="http://127.0.0.1:${UP}/v1"; }
 fleet_done() { echo "done \$1" >> "${TMP}/trace"; }
 EOF
 
-EXIST_FLEET_SECRET=s3cret FLEET_LIB="${TMP}/fleet.sh" FLEET_LOKI_UPSTREAM="http://127.0.0.1:${LK}" PORT=$GW "$TSX" "${REPO_DIR}/ai/model-gateway/gateway.ts" >"${TMP}/gw.log" 2>&1 & PIDS+=($!)
+EXIST_FLEET_SECRET=s3cret GATEWAY_WAIT_NOTE_MS=500 FLEET_LIB="${TMP}/fleet.sh" FLEET_LOKI_UPSTREAM="http://127.0.0.1:${LK}" PORT=$GW "$TSX" "${REPO_DIR}/ai/model-gateway/gateway.ts" >"${TMP}/gw.log" 2>&1 & PIDS+=($!)
 for _ in $(seq 50); do curl -fsS "http://127.0.0.1:${GW}/health" >/dev/null 2>&1 && break; sleep 0.2; done
 
 auth=(-H "Authorization: Bearer s3cret")
@@ -88,12 +88,58 @@ assert_eq "a call reaches the host serving its model, at the same path" "/v1/cha
 assert_eq "...with the model it named" "gemma" "$(jq -r .model <<<"$out")"
 assert_eq "...and the fleet secret as the host's key" "Bearer s3cret" "$(jq -r .auth <<<"$out")"
 sleep 0.5
-assert_eq "...under that host's lease, given back once answered" "use llm done llm" "$(xargs < "${TMP}/trace" 2>/dev/null)"
+assert_eq "...under that host's lease, given back once answered" "use llm granted llm done llm" "$(xargs < "${TMP}/trace" 2>/dev/null)"
 
 assert_eq "a model no host offers is a 404" "404" \
     "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" -d '{"model":"nope"}' "http://127.0.0.1:${GW}/v1/chat/completions")"
 out="$(curl -fsS "${auth[@]}" -d '{"messages":[]}' "http://127.0.0.1:${GW}/v1/chat/completions")"
 assert_eq "no model named: the first one offered answers" "/v1/chat/completions" "$(jq -r .path <<<"$out")"
+
+# A person in a chat window (a streamed chat): told in words, and while it waits for the GPU.
+out="$(curl -s -w ' %{http_code}' "${auth[@]}" -d '{"model":"nope","stream":true,"messages":[]}' "http://127.0.0.1:${GW}/v1/chat/completions")"
+assert_eq "a streamed chat to a model no host offers is told so, as a reply" "200 not available" \
+    "${out##* } $(grep -o 'not available' <<<"$out" | head -1)"
+assert_eq "...that ends the stream" "1" "$(grep -c 'data: \[DONE\]' <<<"$out")"
+: > "${TMP}/trace"; touch "${TMP}/slow"
+out="$(curl -fsS "${auth[@]}" -d '{"model":"qwen","stream":true,"messages":[]}' "http://127.0.0.1:${GW}/v1/chat/completions")"
+assert_eq "a streamed chat waiting for the GPU is told so first" "Waiting for the GPU on gpubox" \
+    "$(grep -o 'Waiting for the GPU on gpubox' <<<"$out")"
+assert_eq "...then gets its answer in the same stream" "/v1/chat/completions" \
+    "$(grep -o '{"path":[^}]*}' <<<"$out" | jq -r .path)"
+: > "${TMP}/trace"
+out="$(curl -fsS "${auth[@]}" -d '{"model":"qwen","messages":[]}' "http://127.0.0.1:${GW}/v1/chat/completions")"
+assert_eq "a call that is not a streamed chat waits with no note" "/v1/chat/completions" "$(jq -r .path <<<"$out")"
+: > "${TMP}/trace"
+curl -s -o /dev/null --max-time 1 "${auth[@]}" -d '{"model":"qwen","stream":true,"messages":[]}' "http://127.0.0.1:${GW}/v1/chat/completions" || true
+sleep 3.5
+assert_eq "a client that leaves while it waits leaves the line, never holding the GPU" "use llm" "$(xargs < "${TMP}/trace")"
+rm -f "${TMP}/slow"
+
+# What the gateway wrote into a chat (its waiting note, its errors) never reaches the model on a
+# later turn; what a person or the model wrote does, untouched.
+note='⏳ *Waiting for the GPU on gpubox (busy, or loading the model). Your message is queued and is answered when it is free.*\n\n'
+sorry='⚠️ *No answer from the model: gpubox would not lease its GPU (x). Try again in a few minutes.*'
+hist="$(jq -n --arg n "$(printf "$note")" --arg s "$sorry" '{model: "qwen", messages: [
+  {role: "user", content: "one"}, {role: "assistant", content: ($n + "the answer")},
+  {role: "user", content: "two"}, {role: "assistant", content: $s},
+  {role: "user", content: "three"}, {role: "assistant", content: ($n + $s)},
+  {role: "user", content: ("quoting it: " + $n)},
+  {role: "assistant", content: "⚠️ *a warning the model wrote itself*"},
+  {role: "assistant", content: [{type: "text", text: ($n + "parts")}]},
+  {role: "user", content: "four"}]}')"
+out="$(curl -fsS "${auth[@]}" -d "$hist" "http://127.0.0.1:${GW}/v1/chat/completions" | jq -c '[.messages[] | .content | if type == "array" then .[0].text else . end]')"
+touch "${TMP}/slow"
+said="$(curl -fsS "${auth[@]}" -d '{"model":"qwen","stream":true,"messages":[]}' "http://127.0.0.1:${GW}/v1/chat/completions" |
+    sed -n 's/^data: //p' | grep -v '^\[DONE\]' | jq -rj '.choices[0].delta.content // empty' 2>/dev/null | head -c 200)"
+rm -f "${TMP}/slow"
+said="${said%%\{*}"   # the gateway's own note, before the stub host's JSON answer
+sorry_said="$(curl -fsS "${auth[@]}" -d '{"model":"nope","stream":true,"messages":[]}' "http://127.0.0.1:${GW}/v1/chat/completions" |
+    sed -n 's/^data: //p' | grep -v '^\[DONE\]' | jq -rj '.choices[0].delta.content // empty')"
+rt="$(jq -n --arg a "${said}kept" --arg b "$sorry_said" '{model: "qwen", messages: [{role: "assistant", content: $a}, {role: "assistant", content: $b}, {role: "user", content: "next"}]}')"
+assert_eq "what the gateway really says, sent back as history, is taken out" '["kept","next"]' \
+    "$(curl -fsS "${auth[@]}" -d "$rt" "http://127.0.0.1:${GW}/v1/chat/completions" | jq -c '[.messages[].content]')"
+assert_eq "the model gets the history without the gateway's notes and errors, and the rest as written" \
+    "$(jq -c --arg n "$(printf "$note")" -n '["one","the answer","two","three",("quoting it: " + $n),"⚠️ *a warning the model wrote itself*","parts","four"]')" "$out"
 
 # fleet_gpu.md: the fleet lib it leases through, as a plugin a decree project of its own installs.
 g="$(curl -fsS "${auth[@]}" "http://127.0.0.1:${GW}/plugins/fleet_gpu.md")"
