@@ -61,6 +61,9 @@ services:
       - IMMICH_ADMIN_PASSWORD=${IMMICH_ADMIN_PASSWORD:-}
       - MEALIE_API_TOKEN=${MEALIE_API_TOKEN:-}
       - MEALIE_BASE_URL=${MEALIE_BASE_URL:-https://mealie.$EXIST_DOMAIN}
+      # health_ingest writes the health database (services/health), and sets Grafana's read-only login.
+      - HEALTH_POSTGRES_PASSWORD=${HEALTH_POSTGRES_PASSWORD:-}
+      - HEALTH_READER_PASSWORD=${HEALTH_READER_PASSWORD:-}
       # Model roles (lib/model.sh): a script names a role, never a tag or a host.
       - EXIST_MODEL_CHAT=${EXIST_MODEL_CHAT:-}
       - EXIST_MODEL_CHAT_NUM_CTX=${EXIST_MODEL_CHAT_NUM_CTX:-65536}
@@ -111,6 +114,8 @@ services:
       - DECREE_GO_SECRET=${AUTOMATION_API_SECRET}
       # /mcp, for code-server's agents: it can start any endpoint's machine.
       - DECREE_GO_MCP_SECRET=${AUTOMATION_MCP_SECRET}
+      # /health/ingest only (health_ingest): the phone's webhook holds this, not the API's secret.
+      - AUTOMATION_HEALTH_SECRET=${AUTOMATION_HEALTH_SECRET:-}
       # GET /openapi.json, which the Run page reads.
       - DECREE_GO_OPENAPI=true
     volumes:

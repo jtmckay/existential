@@ -146,6 +146,23 @@ automation.{$CADDY_DOMAIN} {
     rewrite * /run.html
     file_server
   }
+  # The phone's health webhook (health_ingest), for an app that takes only a URL: the
+  # token is the last path segment, /health/ingest/<token>. Caddy checks it, sends the
+  # Bearer header decree-go checks, and drops the segment, so the API and its log see
+  # only /health/ingest. Any other /health/ingest/... is answered here, so a wrong token
+  # reaches no log either. A blank CADDY_HEALTH_SECRET matches nothing (fails closed).
+  @health_url {
+    path /health/ingest/{$CADDY_HEALTH_SECRET}
+    not path /health/ingest/
+  }
+  handle @health_url {
+    rewrite * /health/ingest
+    request_header Authorization "Bearer {$CADDY_HEALTH_SECRET}"
+    reverse_proxy automation-api:8801
+  }
+  handle /health/ingest/* {
+    respond 404
+  }
   # Each form's description: the top of the machine's plugin file (the repo's, read-only).
   handle_path /about/* {
     root * /srv/plugins

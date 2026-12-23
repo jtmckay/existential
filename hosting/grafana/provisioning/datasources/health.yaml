@@ -1,0 +1,18 @@
+apiVersion: 1
+
+# The health database (services/health), which health_ingest fills from the phone. Its login
+# is health_reader, which can only SELECT. With services/health off it reports no connection.
+datasources:
+  - name: Health
+    type: grafana-postgresql-datasource
+    uid: health
+    url: health-postgres:5432
+    user: health_reader
+    access: proxy
+    jsonData:
+      database: health
+      sslmode: disable
+      postgresVersion: 1700
+      timescaledb: false
+    secureJsonData:
+      password: $HEALTH_READER_PASSWORD

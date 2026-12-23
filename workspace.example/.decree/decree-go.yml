@@ -14,6 +14,10 @@
 # Edits are picked up without a restart; an invalid edit keeps the old table
 # serving and shows up in /healthz. GET /openapi.json lists every endpoint.
 secret_env: DECREE_GO_SECRET
+# The largest request body, for every endpoint: 64 MiB, for health_ingest's history uploads
+# (a phone's full Health Connect history runs to tens of MB). decree-go's own default is
+# 256 KiB, and it has no per-endpoint limit; every endpoint still needs its secret.
+limits: {max_body_bytes: 67108864}
 
 # MCP at /mcp, for code-server's agents and Open WebUI: a tool per endpoint below, run_status, and
 # what waits in attention/ as resources. Its secret is AUTOMATION_MCP_SECRET.

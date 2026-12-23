@@ -59,6 +59,8 @@ services:
       # Caddyfile) -- caddy is where the bearer key is enforced. Blank when
       # firecrawl is disabled, which fails that host closed.
       - CADDY_FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY:-}
+      # automation.<domain>/health/ingest/<token>: the phone's health webhook, token in the URL.
+      - CADDY_HEALTH_SECRET=${AUTOMATION_HEALTH_SECRET:-}
       # comfyui.<domain>'s upstream: this stack's comfyui, or an AI box's gate (<box>:8188).
       - CADDY_COMFYUI_UPSTREAM=${CADDY_COMFYUI_UPSTREAM:-comfyui:8188}
 

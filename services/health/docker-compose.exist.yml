@@ -1,0 +1,41 @@
+# Health — the store for what a phone sends about you (Health Connect through a companion
+# app: heart rate, steps, sleep, exercise, daily totals, screen time), for Grafana to read.
+#
+# Services:
+#   health-postgres — Postgres, the one database `health`. health_ingest (automation)
+#                     writes it; Grafana reads it as health_reader, which can only SELECT.
+#
+# Volumes:
+#   health_pg_data (db: true) — the database. Rebuilt from the raw payloads health_ingest
+#   keeps in workspace/.health/raw/ (`reingest: true`), so it is never the only copy.
+#
+# Access: http://health-postgres:5432 on the exist network only; no published port.
+# Telemetry: Postgres has none.
+
+services:
+  health-postgres:
+    container_name: health-postgres
+    image: docker.io/library/postgres:17.12
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    restart: unless-stopped
+    # Same image and settings as mealie-postgres, ~100 MiB idle.
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    networks:
+      - exist
+    environment:
+      POSTGRES_USER: health
+      POSTGRES_PASSWORD: ${HEALTH_POSTGRES_PASSWORD}
+      POSTGRES_DB: health
+    volumes:
+      - health_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+      interval: 10s
+      timeout: 2s
+      retries: 10
+
+x-exist-volumes:
+  health_pg_data: { db: true }

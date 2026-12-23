@@ -37,6 +37,8 @@ services:
       - NTFY_URL=${EXIST_NTFY_URL:-http://ntfy:80}
       - NTFY_USER=${EXIST_NTFY_USER:-}
       - NTFY_PASSWORD=${EXIST_NTFY_PASSWORD:-}
+      # provisioning/datasources/health.yaml: the health database, as its read-only login.
+      - HEALTH_READER_PASSWORD=${HEALTH_READER_PASSWORD:-}
     volumes:
       # SQLite (grafana.db) — must be local; NFS breaks WAL locking.
       # TODO: no backup yet — add its volume to volume_backup's cron files

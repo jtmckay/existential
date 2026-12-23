@@ -121,3 +121,15 @@ an update downloads beside the copy you have; [Kiwix](../ai/kiwix.md) says how t
 
 The first copy takes hours to download; after that a new one comes in on its own, about twice a
 year, without the old one going away first.
+
+## Your heart rate, sleep and screen time
+
+What your watch and phone record about you, on your own server instead of an app's: heart rate,
+steps, sleep, exercise and screen time, kept as your phone sent them, charted in Grafana and
+summed up for each day in `workspace/.health/daily/`. A companion app on the phone sends it to a
+webhook here; [Health](../services/health.md) has the address to give it.
+
+```bash
+./existential.sh service on health
+./existential.sh plugin on health_ingest
+```
