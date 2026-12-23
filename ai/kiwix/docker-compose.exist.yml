@@ -1,0 +1,50 @@
+# Refs:
+#   Upstream: https://github.com/kiwix/kiwix-tools (kiwix-serve), ZIM files from
+#   https://download.kiwix.org/zim/
+#
+# Kiwix — Wikipedia (or any ZIM file) offline: every article, with its pictures, read in
+# a browser at https://kiwix.<domain>, with its own full-text search.
+#
+# Services:
+#   kiwix — kiwix-serve on port 8080, serving the library /data/library.xml
+#
+# Volumes:
+#   kiwix_data (nfs: true) — the ZIM files and library.xml. English Wikipedia with
+#   pictures is ~119 GiB, and an update downloads beside the old copy, so give it twice
+#   that: EXIST_NFS_PATH_KIWIX_DATA, a NAS folder. A copy that does not fit is refused.
+#
+# The files come from kiwix-update.sh, which the kiwix_update host plugin runs here
+# (docker exec); KIWIX_ZIMS in ai/kiwix/.env says which.
+#
+# Telemetry: kiwix-serve has none.
+
+services:
+  kiwix:
+    container_name: kiwix
+    image: ghcr.io/kiwix/kiwix-serve:4.0.0
+    restart: unless-stopped
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    networks:
+      - exist
+    environment:
+      KIWIX_ZIMS: "${KIWIX_ZIMS:-wikipedia/wikipedia_en_all_maxi}"
+    # Until the first copy is in there is no library to serve: it waits, and the
+    # healthcheck counts that as healthy, rather than restarting for hours.
+    entrypoint: ["/usr/bin/dumb-init", "--", "sh", "-c", "until [ -s /data/library.xml ]; do sleep 30; done; exec /usr/local/bin/kiwix-serve --port 8080 --monitorLibrary --library /data/library.xml"]
+    volumes:
+      - kiwix_data:/data
+      - ./kiwix-update.sh:/scripts/kiwix-update.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "[ ! -s /data/library.xml ] || wget -q --spider http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # ports disabled — access via https://kiwix.<domain> (Caddy)
+
+x-exist-volumes:
+  kiwix_data: { nfs: true }

@@ -107,3 +107,17 @@ every change there ([File Handlers](../plugins/file-handlers.md)).
   browser, `./existential.sh run automation gmail-sync`, then `./existential.sh plugin on gmail_sync`.
   More: [Gmail](../integrations/gmail.md).
 
+
+## Wikipedia, offline
+
+Every article of English Wikipedia, with its pictures, on your own server: read it at
+`https://kiwix.<domain>` and search it with no network. It needs about 240 GB on a NAS, since
+an update downloads beside the copy you have; [Kiwix](../ai/kiwix.md) says how to give it that.
+
+```bash
+./existential.sh service on kiwix
+./existential.sh plugin on kiwix_update
+```
+
+The first copy takes hours to download; after that a new one comes in on its own, about twice a
+year, without the old one going away first.

@@ -172,6 +172,12 @@ it-tools.{$CADDY_DOMAIN} {
   reverse_proxy it-tools:80
 }
 
+kiwix.{$CADDY_DOMAIN} {
+  import internal_tls
+  import error_handling
+  reverse_proxy kiwix:8080
+}
+
 mealie.{$CADDY_DOMAIN} {
   import internal_tls
   import error_handling
