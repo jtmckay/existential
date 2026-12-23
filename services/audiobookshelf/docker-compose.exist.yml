@@ -58,6 +58,6 @@ services:
     # ports disabled — access via https://audiobookshelf.<domain> (Caddy)
 
 x-exist-volumes:
-  audiobookshelf_share: { nfs: true }  # Your audiobooks and podcasts, a folder each; on the NAS, EXIST_NFS_PATH_AUDIOBOOKSHELF_SHARE.
+  audiobookshelf_share: { nfs: true }  # Your audiobooks and podcasts, a folder each; on the NAS, EXIST_NFS_SHARE_AUDIOBOOKSHELF.
   audiobookshelf_config_data: { db: true }
   audiobookshelf_metadata_data: {}

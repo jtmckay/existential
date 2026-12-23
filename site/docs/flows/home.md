@@ -171,9 +171,12 @@ stopped, on your phone or in a browser at `https://audiobookshelf.<domain>`.
 docker compose up -d
 ```
 
-What only you can do, once: make a folder for audiobooks and one for podcasts, add each as a
-library, and follow your podcasts. Then install its app on your phone.
-More: [Audiobookshelf](../services/audiobookshelf.md).
+It needs [Caddy](../hosting/caddy.md) for that address. Turning it on asks for the NAS folder
+your audiobooks and podcasts go in, if you have a NAS.
+
+What only you can do, once: make a folder for audiobooks and one for podcasts there, add each
+as a library in its *Settings → Libraries*, and follow your podcasts. Then install the stack's
+CA and its app on your phone. More: [Audiobookshelf](../services/audiobookshelf.md).
 
 ## Talk to the house
 
