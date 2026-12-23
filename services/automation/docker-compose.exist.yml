@@ -3,6 +3,9 @@ services:
   # reasons, routes or reaches a service API, and the file handlers.
   automation:
     container_name: automation
+    # An init as PID 1 reaps what a step leaves behind (a <(...), a sleep loop): decree
+    # does not, and its zombies filled the container's 2048 pids.
+    init: true
     image: localhost/existential/decree:local  # built from this folder by existential-adhoc
     working_dir: /workspace
     pull_policy: never
@@ -126,6 +129,8 @@ services:
   # workspace, every volume) is data it copies, never code it runs.
   automation-host:
     container_name: automation-host
+    # As automation: an init reaps orphaned steps, which decree as PID 1 left as zombies.
+    init: true
     image: localhost/existential/decree:local  # built from this folder by existential-adhoc
     pull_policy: never
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"

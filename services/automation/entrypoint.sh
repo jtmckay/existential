@@ -52,15 +52,17 @@ if [[ -n "${EXIST_HOST_ROOT:-}" && -d .decree/machines ]]; then
   fi
 fi
 
-# A run's .lock names the daemon stepping it, which here is PID 1, and decree counts a
-# lock held while its PID lives. In a new container PID 1 is this script, about to be the
-# daemon, so a lock naming 1 is the last container's: a run it was stepping when the
+# A run's .lock names the daemon stepping it, which here is this script's PID: 1, or the
+# init's child under `init: true`. decree counts a lock held while its PID lives. In a new
+# container this script is about to be the daemon, so a lock naming its PID is the last
+# container's, and so is one naming 1 (the old daemon's, before the init; under one, PID 1
+# is the init, which lives for good): a run it was stepping when the
 # container was made again would stay active for good, past retry and cancel. Without
 # the lock, decree sees it interrupted.
-if [[ $$ == 1 && -d .decree/runs ]]; then
+if [[ ( $$ == 1 || $PPID == 1 ) && -d .decree/runs ]]; then
   while IFS= read -r -d '' lock; do
     read -r pid _ < "$lock" || true
-    [[ "${pid:-}" == 1 ]] && rm -f "$lock"
+    [[ "${pid:-}" == 1 || "${pid:-}" == "$$" ]] && rm -f "$lock"
   done < <(find .decree/runs -name .lock -print0)
 fi
 

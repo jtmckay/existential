@@ -169,9 +169,10 @@ RUN chmod +x /usr/local/bin/entrypoint.sh
 # working_dir), automation from /workspace.
 WORKDIR /work
 # Liveness for the no-network decree daemons (automation, automation-host).
-# After entrypoint.sh `exec decree daemon`, PID 1's comm is "decree". A stale
-# or mis-built image (no ENTRYPOINT → base CMD "bash") fails this check, and a
-# dead daemon stops being PID 1 — both surface as (unhealthy) in `docker ps`.
+# After entrypoint.sh `exec decree daemon`, a process named "decree" runs: PID 1, or
+# the init's child under compose's `init: true`. A stale or mis-built image (no
+# ENTRYPOINT → base CMD "bash") fails this check, and so does a dead daemon — both
+# surface as (unhealthy) in `docker ps`.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD grep -q decree /proc/1/comm || exit 1
+    CMD grep -qsx decree /proc/[0-9]*/comm || exit 1
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

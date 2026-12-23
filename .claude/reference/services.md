@@ -232,7 +232,9 @@ hands the host's engine means the same there; `automation` runs from `/workspace
 does. The image carries the engine clients (podman-remote and podman-compose, the docker CLI and its
 compose plugin); the entrypoint puts the one whose socket is mounted first on `PATH`. The
 entrypoint adds the passwd entry for `EXIST_PUID` and `exec`s `decree daemon`, which runs
-migrations, the inbox and cron itself. Baked healthcheck: `grep -q decree /proc/1/comm`.
+migrations, the inbox and cron itself, under compose's `init: true` (podman-init reaps the
+zombies a step leaves, which decree as PID 1 never did). Baked healthcheck: a process named `decree`
+(`grep -qsx decree /proc/[0-9]*/comm`); `podman build` keeps it only as `BUILDAH_FORMAT=docker`.
 Adhoc disables the healthcheck. What a machine is and how the two projects are laid out:
 `decree.md`.
 
@@ -328,7 +330,7 @@ writes nothing itself. Each endpoint in `workspace/.decree/decree-go.yml` (seede
 without a restart, and `GET /openapi.json` lists them. Its keys start `DECREE_GO_`, which decree
 strips before any script runs, so no script sees its secrets. Caddy serves it at
 `automation.<domain>`, with the Run page (`services/automation/run.html`) at `/`. The container's
-healthcheck is the daemon as PID 1 and `decree-go -healthcheck`.
+healthcheck is the decree daemon running and `decree-go -healthcheck`.
 
 ## Long-running processes outside compose: tmux
 
