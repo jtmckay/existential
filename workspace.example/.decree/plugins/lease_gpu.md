@@ -115,10 +115,10 @@ scripts:
     # A separate AI box's one card: one GPU-heavy service at a time.
     #   name  max_lease  linger  max_wait  modes         holders
     # Modes: llm (llama.cpp's router), comfy (ComfyUI), tts (Qwen3-TTS), strata (Strata),
-    # whisperx (WhisperX) and free (none of them: the card is a person's); the swap starts tts,
-    # strata and whisperx. Up to four leases share the card in one mode; another mode waits for
-    # all of them.
-    gpu     4h         5s      30m       llm,comfy,tts,strata,whisperx,free  4
+    # whisperx (WhisperX), embed (qmd-library's embedding) and free (none of them: the card is a
+    # person's); the swap starts tts, strata, whisperx and embed. Up to four leases share the
+    # card in one mode; another mode waits for all of them.
+    gpu     4h         5s      30m       llm,comfy,tts,strata,whisperx,embed,free  4
   containers.sh: |
     #!/usr/bin/env bash
     # containers.sh — this box's AI services, sourced by swap/gpu.sh and offers.sh. Each is an
@@ -129,7 +129,8 @@ scripts:
     #   tts       ai/qwen3-tts  started for its lease, stopped for another mode
     #   strata    ai/strata     the same
     #   whisperx  ai/whisperx   the same
-    # The last three are behind compose's `lease` profile on an AI box (x-exist-ai-box), so
+    #   embed     ai/qmd-library  qmd-library-embed, the same; it has no server, so it is held once it runs
+    # The last four are behind compose's `lease` profile on an AI box (x-exist-ai-box), so
     # `up -d` leaves them alone and only `docker compose --profile lease up -d <name>` here starts one.
     # It runs in automation-host, in the checkout, on the exist network: each service is reached
     # by its container name, with the fleet secret, which llama.cpp and Strata check.
@@ -139,8 +140,9 @@ scripts:
     auth=(-H "Authorization: Bearer ${key}")
     llm=http://llama:8080 comfy=http://comfyui:8188
     # A mode's compose service, and whether it is on here.
-    svc_of() { case "$1" in llm) echo llama ;; comfy) echo comfyui ;; tts) echo qwen3-tts ;; *) echo "$1" ;; esac; }
-    ours() { grep -q "^EXIST_IS_AI_$(svc_of "$1" | tr 'a-z-' 'A-Z_')=true" .env.shared 2>/dev/null; }
+    svc_of() { case "$1" in llm) echo llama ;; comfy) echo comfyui ;; tts) echo qwen3-tts ;; embed) echo qmd-library-embed ;; *) echo "$1" ;; esac; }
+    ours() { local f; f="$(svc_of "$1")"; [[ "$1" != embed ]] || f=qmd-library
+        grep -q "^EXIST_IS_AI_$(tr 'a-z-' 'A-Z_' <<< "$f")=true" .env.shared 2>/dev/null; }
     running() { [[ -n "$engine" && -n "$("$engine" ps -q --filter "name=^${1}\$" 2>/dev/null)" ]]; }
     up() {  # <mode> <url>: started unless it runs, then held until the url answers (a first
             # start downloads or builds, so it may take long)
@@ -200,6 +202,17 @@ scripts:
     start_whisperx() { up whisperx http://whisperx:8000/health; }
     free_whisperx() { down whisperx 60; }
 
+    # qmd-library-embed embeds whatever is pending, then waits for more: held once it runs.
+    start_embed() {
+        local s; s="$(svc_of embed)"
+        ours embed || { echo "embed: qmd-library is off here: ./existential.sh service on qmd-library" >&2; return 1; }
+        running "$s" || "$engine" compose --profile lease up -d --no-deps "$s" >/dev/null
+        sleep 5
+        running "$s" || { echo "${s}: stopped while starting (${engine##*/} logs ${s})" >&2; return 1; }
+        echo "${s}: embedding"
+    }
+    free_embed() { down embed 30; }
+
     # Strata loads its model when it starts: held once it serves one, which takes minutes. What
     # it serves is kept for offers.sh, to offer while it is stopped.
     start_strata() {
@@ -221,7 +234,7 @@ scripts:
     to="$2"
     # shellcheck source=/dev/null
     . "$(dirname "$0")/../containers.sh"
-    for m in llm comfy tts strata whisperx; do
+    for m in llm comfy tts strata whisperx embed; do
         [[ "$to" == "$m" ]] || ! ours "$m" || "free_${m}"
     done
     [[ "$to" == free ]] || "start_${to}"
@@ -342,9 +355,11 @@ x-exist-endpoints:
 # lease_gpu
 
 The card on a separate AI box, as decree's `decree_lease` with one resource, `gpu`, in mode
-`llm`, `comfy`, `tts`, `strata`, `whisperx` or `free` (none of them). A lease in one mode stops the others first: the llama.cpp
-router unloads its models, ComfyUI finishes its queue and unloads, Qwen3-TTS, Strata and WhisperX
-stop. A `tts`, `strata` or `whisperx` lease starts its server and is granted once it answers.
+`llm`, `comfy`, `tts`, `strata`, `whisperx`, `embed` or `free` (none of them). A lease in one mode
+stops the others first: the llama.cpp router unloads its models, ComfyUI finishes its queue and
+unloads, Qwen3-TTS, Strata, WhisperX and qmd-library's embedder stop. A `tts`, `strata` or
+`whisperx` lease starts its server and is granted once it answers; an `embed` lease starts
+`qmd-library-embed` (`ai/qmd-library`), which `qmd_library` asks for while vectors are pending.
 Each is the box's `ai/<name>` compose service, on where its flag is in `.env.shared`: the box
 offers what it has on. It runs in `automation-host`, which reaches each by its container name
 and starts and stops them with the host's engine, through its socket.
@@ -369,8 +384,8 @@ on, the services a lease starts are behind compose's `lease` profile, so `up -d`
 alone.
 
 Linux only (decree_lease needs `flock`). ComfyUI, llama.cpp (`ai/llama`, its `presets.ini`) and
-GLiNER (CPU, never leased) run all the time, as compose starts them; Qwen3-TTS, Strata and
-WhisperX only for their lease. Each one's settings are its own service's (`ai/<name>/.env`, its
+GLiNER (CPU, never leased) run all the time, as compose starts them; Qwen3-TTS, Strata,
+WhisperX and qmd-library-embed only for their lease. Each one's settings are its own service's (`ai/<name>/.env`, its
 rendered `docker-compose.yml`): WhisperX needs `WHISPERX_HF_TOKEN` for `transcribe`, which labels
 speakers, and Strata `STRATA_FAMILY`. A port changed in `ai/ai-box`'s rendered
 `docker-compose.yml` is what the box offers.

@@ -1,0 +1,100 @@
+# Refs:
+#   Upstream: https://github.com/tobi/qmd
+#
+# qmd-library — a second qmd, for reference text too big for the workspace's: Wikipedia from a
+# Kiwix ZIM file, and any other folder of Markdown put beside it. ai/qmd searches the person's
+# own notes; this searches the library, with its index on this host's disk.
+#
+# Services:
+#   qmd-library        MCP over Streamable HTTP at http://qmd-library:8181/mcp (no published
+#                      port), on the CPU: keyword index on a loop, search always up.
+#   qmd-library-embed  the vectors, on the GPU. On an AI box lease_gpu starts it for an `embed`
+#                      lease and stops it for another mode (the `lease` profile keeps `up -d`
+#                      from starting it); stopped mid-way, it goes on from what is pending.
+#
+# Volumes:
+#   qmd_library_data — the library: a top-level folder is a collection, named for it, once
+#     listed in QMD_LIBRARY_COLLECTIONS (`wikipedia/`, written by `./existential.sh run
+#     qmd-library extract`). Nothing is searched until it is listed; restart qmd-library after.
+#   qmd_library_cache (db: true) — the SQLite index (WAL: never on NFS), its config and the
+#     model. Rebuilt from the library if deleted.
+#   kiwix_share (nfs: true), read-only — the Kiwix ZIM files the library is extracted from.
+#
+# Access: the exist network only; qmd's HTTP server has no authentication.
+# Telemetry: qmd has none. Its only outbound connection is the one-time model download.
+
+services:
+  qmd-library:
+    container_name: qmd-library
+    build: .
+    image: localhost/existential/qmd-library:local
+    restart: unless-stopped
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    x-exist-engine:
+      rootless-podman:
+        userns_mode: keep-id
+    # The refresh loop runs beside the server; tini reaps what it starts.
+    init: true
+    command: ["serve"]
+    # A whole Wikipedia index is tens of GB of SQLite: read through the page cache, not this limit.
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+    networks:
+      - exist
+    environment:
+      - QMD_ALLOWED_HOSTS=qmd-library:8181
+      - QMD_LIBRARY_REFRESH_SECONDS=${QMD_LIBRARY_REFRESH_SECONDS:-3600}
+      - QMD_LIBRARY_COLLECTIONS=${QMD_LIBRARY_COLLECTIONS:-}
+      - QMD_EMBED_MODEL=${QMD_LIBRARY_EMBED_MODEL:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8181/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    volumes:
+      - qmd_library_data:/library:ro
+      - qmd_library_cache:/cache
+      - kiwix_share:/zim:ro
+
+  qmd-library-embed:
+    container_name: qmd-library-embed
+    x-exist-ai-box:
+      on:
+        profiles: [lease]
+        labels:
+          exist.watch: "false"
+    image: localhost/existential/qmd-library:local
+    restart: unless-stopped
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    x-exist-engine:
+      rootless-podman:
+        userns_mode: keep-id
+    init: true
+    command: ["embed"]
+    # Without CUDA (vendor amd or none) node-llama-cpp embeds on the CPU instead: slow, but right.
+    # Measured: 5.8 GiB at the peak of a pass with 8 contexts (the CUDA runtime's host memory).
+    deploy:
+      resources:
+        limits:
+          memory: 8G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - exist
+    environment:
+      - QMD_EMBED_MODEL=${QMD_LIBRARY_EMBED_MODEL:-}
+      - QMD_EMBED_PARALLELISM=${QMD_LIBRARY_EMBED_PARALLELISM:-8}
+    volumes:
+      - qmd_library_data:/library:ro
+      - qmd_library_cache:/cache
+
+x-exist-volumes:
+  qmd_library_data: {}
+  qmd_library_cache: { db: true }
+  kiwix_share: { nfs: true }
