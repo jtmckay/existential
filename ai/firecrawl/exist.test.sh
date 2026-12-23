@@ -28,6 +28,16 @@ http_probe "firecrawl / via firecrawl:3002" "http://firecrawl:3002/" 200 5
 # nothing else notices when it dies.
 http_probe "firecrawl-playwright /health" "http://firecrawl-playwright:3000/health" 200 5
 
+# The search engine /v2/search asks. Up is not enough: every engine blocking this
+# host, or JSON output off, still answers 200 with nothing firecrawl can read.
+_sx=$(curl -s --max-time 30 "http://firecrawl-searxng:8080/search?q=docker+compose&format=json" | jq -r '.results | length' 2>/dev/null || true)
+if [ "${_sx:-0}" -gt 0 ] 2>/dev/null; then
+    ok "firecrawl-searxng search answers"
+else
+    fail "firecrawl-searxng search answers" "no JSON results from firecrawl-searxng:8080/search" \
+         "docker logs firecrawl-searxng; JSON output is search.formats in ai/firecrawl/firecrawl-searxng/settings.yml"
+fi
+
 # Queue backend. nuq-metrics reads job counts straight out of nuq-postgres, so a
 # 200 here is the one cheap check that proves the workers' datastore is wired —
 # a scrape request alone would only prove the HTTP layer. redis-health is the
@@ -39,11 +49,12 @@ if [ -n "${FIRECRAWL_BULL_AUTH_KEY:-}" ]; then
                "http://firecrawl:3002/admin/${FIRECRAWL_BULL_AUTH_KEY}/nuq-metrics" 200 5
 fi
 
-# /v1/scrape reachable. This proves routing only — self-hosted firecrawl accepts
-# ANY bearer (USE_DB_AUTHENTICATION false short-circuits controllers/auth.js), so
-# a 400 here says nothing about the key. The key is checked at caddy, below.
-http_probe_any "firecrawl /v1/scrape reachable" \
-               "http://firecrawl:3002/v1/scrape" "^(400|422)$" 5 \
+# /v2/scrape reachable (v1 answers 410 Gone; firecrawl.sh calls v2). This proves
+# routing only — self-hosted firecrawl accepts ANY bearer (USE_DB_AUTHENTICATION
+# false short-circuits controllers/auth.js), so a 400 here says nothing about the
+# key. The key is checked at caddy, below.
+http_probe_any "firecrawl /v2/scrape reachable" \
+               "http://firecrawl:3002/v2/scrape" "^(400|422)$" 5 \
                -X POST -H "Content-Type: application/json" -d '{}'
 
 # The auth gate. Because firecrawl has no auth of its own, caddy's bearer check

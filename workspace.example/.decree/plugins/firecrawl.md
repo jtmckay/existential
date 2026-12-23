@@ -6,7 +6,7 @@ x-exist-lib:
     #!/usr/bin/env bash
     # firecrawl.sh — the web, read through the stack's own Firecrawl.
     #
-    # Sourced. Firecrawl searches DuckDuckGo itself and scrapes each result in the
+    # Sourced. Firecrawl searches (through its own SearXNG) and scrapes each result in the
     # same call, so one web_search is a set of sources a model can read, not a list
     # of links. Over the exist bridge it needs no key (caddy gates only the LAN side).
     #

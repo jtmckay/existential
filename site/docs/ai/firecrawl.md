@@ -21,6 +21,7 @@ Turns a URL into markdown a model can read, and searches the web.
 | `firecrawl-redis` | Rate limiting and job-state cache |
 | `firecrawl-rabbitmq` | Crawl job queue |
 | `firecrawl-postgres` | Crawl results and job history |
+| `firecrawl-searxng` | [SearXNG](https://github.com/searxng/searxng), the search engine Firecrawl asks (internal) |
 
 ## Access
 
@@ -32,9 +33,15 @@ Turns a URL into markdown a model can read, and searches the web.
   with each page's text) and `web_read <url>`. Every [automation built from a
   note](../flows/tell-it-once.md#write-next-time-and-it-offers-to-do-it) has them.
 
-Search needs no account: with no search backend configured, Firecrawl queries DuckDuckGo
-itself. A search engine can rate-limit any one address, so a search can come back empty; a
-built automation is told to use only the sources it was given and to say when there are none.
+Search needs no account. Firecrawl asks its own SearXNG, which asks Google, Bing, DuckDuckGo,
+Brave and the rest of SearXNG's default engines at once, so one engine blocking this address
+(DuckDuckGo does, to a host that searches often) leaves the others answering. Its settings,
+`ai/firecrawl/firecrawl-searxng/settings.yml`, change only three things from upstream's: JSON
+output on, which Firecrawl reads, and the limiter and public-instance mode off, since only the
+`exist` bridge reaches it. Wikipedia, Wikidata and OpenStreetMap stay off: they ask for the
+operator's contact address, which you can give as `general.contact_url` there. SearXNG has
+no telemetry. A search can still come back empty; a built automation is told to use only
+the sources it was given and to say when there are none.
 
 Self-hosted Firecrawl has no authentication of its own: `USE_DB_AUTHENTICATION=true` needs
 Supabase, and with it false the server accepts any API key, including none. Caddy carries the
@@ -49,4 +56,4 @@ firecrawl` turns it off: pi and the automations then have no web search or reade
 ## Notes
 
 Its Postgres volume is `volumes/firecrawl_postgres_data`, declared `db: true` — local only,
-never NFS. Scraped content is a cache: if you lose it, re-crawl.
+never NFS. Scraped content is a cache: if you lose it, re-crawl. SearXNG's cache is `volumes/firecrawl_searxng_cache`, safe to delete.
