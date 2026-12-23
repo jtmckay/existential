@@ -9,3 +9,5 @@ something worth pursuing, kept until it either becomes a plugin or a service wit
 own, or is dropped.
 
 - [Changes wanted in decree](decree-changes.md): what existential has hit in decree and decree-go, with the evidence.
+- [Audiobookshelf and Symfonium](./audiobookshelf.md): podcasts and audiobooks on a server of
+  your own, and the app to play them.
