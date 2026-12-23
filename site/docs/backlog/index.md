@@ -8,4 +8,4 @@ Things still to work out. Nothing here ships in the stack yet: each is a set of 
 something worth pursuing, kept until it either becomes a plugin or a service with a page of its
 own, or is dropped.
 
-Nothing right now.
+- [Changes wanted in decree](decree-changes.md): what existential has hit in decree and decree-go, with the evidence.
