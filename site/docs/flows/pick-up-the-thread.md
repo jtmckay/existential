@@ -69,3 +69,19 @@ fire a call per note. To check the backlog once:
 Search is part of Core. Ask Claude in code-server *"what did I decide about syncing my notes?"*
 and it searches your notes, PDFs and Word files, by meaning and by exact words, and answers with
 the file and line. Nothing to turn on: [qmd](../ai/qmd.md).
+
+## Learn something new
+
+Name a subject, *"planning domain definition language; I know Python"*, and a syllabus comes
+back: four to eight modules from first contact to real use, each with the docs, tutorials and
+videos the web has on it. Where nothing found teaches a step by doing, it writes a guide for
+it: one Markdown file of small steps, each one short snippet to copy, then what it did and how to
+check it. It lands in `workspace/ai/learn/<subject>/`, and your phone says so.
+
+```bash
+./existential.sh plugin on learn
+```
+
+Ask for one through the [automation API](../decree/api.md)'s `/learn`, or in a chat in Open
+WebUI. Every link in the syllabus is a page the search found; a guide is the model's, written
+from those pages, so check a step against the docs when it doesn't work.

@@ -23,6 +23,7 @@ The endpoints are `workspace/.decree/decree-go.yml`, copied once from
 | `/capture` | `capture`: a line in the [capture stream](../flows/one-place.md#everything-you-typed-to-an-ai) |
 | `/you-were-here` | `you_were_here`: [the digest](../flows/pick-up-the-thread.md#where-you-were-every-morning), now |
 | `/look-back`, `/look-back/{period}`, `/look-back/{period}/{scope}` | `look_back`: [a look back](../flows/pick-up-the-thread.md#what-did-i-even-do-this-year) |
+| `/learn` | `learn`: [a syllabus](../flows/pick-up-the-thread.md#learn-something-new) for what the body names |
 | `/recipe-find`, `/meal-plan`, `/meal-plan/{start}/{days}`, `/grocery-list`, `/grocery-list/{start}/{days}` | `recipe_find`, `meal_plan`, `grocery_list`: [dinner](../flows/home.md#dinner) |
 | `/nutrition`, `/nutrition/{slug}` | `nutrition`: [a dry run](../flows/home.md#nutrition-for-each-recipe) of every recipe's nutrition, or one recipe's |
 | `/notify`, `/notify/{title}`, `/notify/{priority}/{title}` | `notify`: an ntfy push, high priority unless one is named (`min`, `low`, `default`, `high`, `urgent`) |
