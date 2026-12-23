@@ -10,6 +10,7 @@ These services ship Android apps, so the parts of the stack you reach for most c
 |---|---|
 | [ntfy](./ntfy.md) | The stack's notifications: the digest, a run that needs you, something broken |
 | [Immich](./immich.md) | Your photos, and camera-roll backup |
+| [Audiobookshelf](./audiobookshelf.md) | Podcasts and audiobooks, picking up where you stopped; or Symfonium |
 | [Home Assistant](./homeassistant.md) | House controls and automations, plus presence detection from the phone itself |
 | [Obsidian](./obsidian.md) | The vault, editable offline; changes reconcile when the folder next syncs |
 | [Nextcloud](../storage/nextcloud.md) | Files on demand, and automatic camera-roll upload |

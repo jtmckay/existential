@@ -1,0 +1,63 @@
+# Refs:
+#   Upstream: https://github.com/advplyr/audiobookshelf
+#
+# Audiobookshelf — podcasts and audiobooks on your own server: it downloads new podcast
+# episodes on its own, and remembers where you stopped in each episode and book, on every
+# device. https://audiobookshelf.<domain>, or its app, or Symfonium.
+#
+# Services:
+#   audiobookshelf — the server and its web player, on port 13378
+#
+# Volumes:
+#   audiobookshelf_share (nfs: true) — your audiobooks and podcasts, at /media: a library
+#     is a folder in it (/media/audiobooks, /media/podcasts), added once in the UI.
+#   audiobookshelf_config_data (db: true) — its SQLite database: users, libraries, progress.
+#   audiobookshelf_metadata_data — covers, ABS's own backups, logs, transcode scratch.
+#
+# Telemetry: the server sends none (checked against v3.0.1's source); the one switch
+# below is Next.js's, for the React client it serves.
+
+services:
+  audiobookshelf:
+    container_name: audiobookshelf
+    image: ghcr.io/advplyr/audiobookshelf:3.0.1
+    restart: unless-stopped
+    # The image has no USER and runs whatever uid it is given; only its port needs
+    # moving off 80 (PORT below) for that.
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    # Measured: ~96 MiB idle on a fresh v3.0.1. A library scan and ffmpeg transcoding
+    # a stream for a browser are what move it.
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - exist
+    # entrypoint.sh creates the admin account from the login below on first boot,
+    # then execs the image's own `tini -- node dist-server/index.js`.
+    entrypoint: /entrypoint.sh
+    environment:
+      PORT: "13378"
+      # Next.js's anonymous usage reporting, for the React client.
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Your login (services/audiobookshelf/.env); used only while no account exists.
+      AUDIOBOOKSHELF_ADMIN_USER: "${AUDIOBOOKSHELF_ADMIN_USER:-}"
+      AUDIOBOOKSHELF_ADMIN_PASSWORD: "${AUDIOBOOKSHELF_ADMIN_PASSWORD:-}"
+    volumes:
+      - audiobookshelf_share:/media
+      # SQLite — must be local; NFS breaks its locking.
+      - audiobookshelf_config_data:/config
+      - audiobookshelf_metadata_data:/metadata
+      - ./entrypoint.sh:/entrypoint.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:13378/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # ports disabled — access via https://audiobookshelf.<domain> (Caddy)
+
+x-exist-volumes:
+  audiobookshelf_share: { nfs: true }  # Your audiobooks and podcasts, a folder each; on the NAS, EXIST_NFS_PATH_AUDIOBOOKSHELF_SHARE.
+  audiobookshelf_config_data: { db: true }
+  audiobookshelf_metadata_data: {}

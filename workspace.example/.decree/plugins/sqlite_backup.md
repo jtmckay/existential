@@ -104,6 +104,7 @@ cron:
       TIER: nightly
       TARGETS: |
         kuma uptime_kuma_data/kuma.db
+        audiobookshelf audiobookshelf_config_data/absdatabase.sqlite
     ---
 
     Copy every SQLite database listed nightly, consistently, and rclone it to the backup
@@ -116,6 +117,7 @@ cron:
       TIER: weekly
       TARGETS: |
         kuma uptime_kuma_data/kuma.db
+        audiobookshelf audiobookshelf_config_data/absdatabase.sqlite
     ---
 
     The same databases weekly, kept 28 days.

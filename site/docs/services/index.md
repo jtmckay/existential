@@ -17,6 +17,7 @@ watches the stack under [Hosting](../hosting/index.md).
 ## Add-ons
 
 - [Actual Budget](./actual-budget.md): your budget
+- [Audiobookshelf](./audiobookshelf.md): podcasts and audiobooks, and where you stopped in each
 - [Immich](./immich.md): photos and videos
 - [Mealie](./mealie.md): recipes and meal plans
 - [Home Assistant](./homeassistant.md): the house, and voice

@@ -123,6 +123,12 @@ actual-budget.{$CADDY_DOMAIN} {
   reverse_proxy actual-budget:5006
 }
 
+audiobookshelf.{$CADDY_DOMAIN} {
+  import internal_tls
+  import error_handling
+  reverse_proxy audiobookshelf:13378
+}
+
 code-server.{$CADDY_DOMAIN} {
   import internal_tls
   import error_handling

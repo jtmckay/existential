@@ -67,6 +67,7 @@ across the network.
 | App | Upstream | License | Flag | Notes / action |
 |---|---|---|---|---|
 | Actual Budget | [actual](https://github.com/actualbudget/actual) | MIT | 🟢 | |
+| Audiobookshelf | [audiobookshelf](https://github.com/advplyr/audiobookshelf) | GPL-3.0 | 🟢 | |
 | code-server | [code-server](https://github.com/coder/code-server) | MIT | 🟢 | Runs inside the shared decree base image, not the upstream Docker image — same MIT software either way. |
 | Dashy | [dashy](https://github.com/Lissy93/dashy) | MIT | 🟢 | |
 | Decree | custom / cloned | Your code | 🟢 | First-party automation. |

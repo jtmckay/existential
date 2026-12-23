@@ -59,6 +59,7 @@ offer is required; attribution is given here.
 | Component | License | Source |
 |---|---|---|
 | Actual Budget | MIT | https://github.com/actualbudget/actual |
+| Audiobookshelf | GPL-3.0 | https://github.com/advplyr/audiobookshelf |
 | Dashy | MIT | https://github.com/Lissy93/dashy |
 | Home Assistant | Apache-2.0 | https://github.com/home-assistant/core |
 | IT-Tools | GPL-3.0 | https://github.com/CorentinTh/it-tools |

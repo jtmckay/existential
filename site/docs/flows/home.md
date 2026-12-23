@@ -161,6 +161,20 @@ what went in, and the tag comes off.
 What only you can do: sign Claude in once, in code-server's terminal (`claude`, then `/login`).
 Until then, every picture is made by ComfyUI, which needs a host that offers it.
 
+## Podcasts and audiobooks
+
+The podcasts you follow download on their own, and every episode and book picks up where you
+stopped, on your phone or in a browser at `https://audiobookshelf.<domain>`.
+
+```bash
+./existential.sh service on audiobookshelf
+docker compose up -d
+```
+
+What only you can do, once: make a folder for audiobooks and one for podcasts, add each as a
+library, and follow your podcasts. Then install its app on your phone.
+More: [Audiobookshelf](../services/audiobookshelf.md).
+
 ## Talk to the house
 
 Ask out loud and the house answers, through your own [Home Assistant](../services/homeassistant.md):

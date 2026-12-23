@@ -33,6 +33,7 @@ _has "whisperx pyannote metrics off" ai/whisperx/docker-compose.exist.yml       
 _has "whisperx hf telemetry off"     ai/whisperx/docker-compose.exist.yml       'HF_HUB_DISABLE_TELEMETRY: "1"'
 _has "chatterbox hf telemetry off"   ai/chatterbox/docker-compose.exist.yml     "HF_HUB_DISABLE_TELEMETRY=1"
 _has "wyoming-whisper hf telemetry off" ai/wyoming-whisper/docker-compose.exist.yml 'HF_HUB_DISABLE_TELEMETRY: "1"'
+_has "audiobookshelf next telemetry off" services/audiobookshelf/docker-compose.exist.yml 'NEXT_TELEMETRY_DISABLED: "1"'
 _has "collabora home mode"           nas/collabora/docker-compose.exist.yml     "--o:home_mode.enable=true"
 HOOK=nas/nextcloud/hooks/before-starting/03-no-phone-home.sh
 _has "nextcloud update check off"    "$HOOK" "config:system:set updatechecker --type=boolean --value=false"
