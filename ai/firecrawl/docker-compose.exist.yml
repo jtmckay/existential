@@ -15,7 +15,7 @@
 #
 # Volumes:
 #   firecrawl_postgres_data  (db: true) — postgres data; not NFS-safe (WAL/flock)
-#   firecrawl_searxng_cache            — SearXNG's cache; safe to delete
+#   firecrawl_searxng_cache            — the image's declared cache folder, bound; safe to delete
 #
 # Access: http://firecrawl:3002 on the exist network -- UNAUTHENTICATED.
 #   Self-hosted firecrawl has no auth: with USE_DB_AUTHENTICATION false,
@@ -100,8 +100,8 @@ services:
       OPENAI_API_KEY: ${FIRECRAWL_OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${FIRECRAWL_OPENAI_BASE_URL:-}
       OLLAMA_BASE_URL: ${FIRECRAWL_OLLAMA_BASE_URL:-}
-      # Search goes through SearXNG below. Without it firecrawl scrapes DuckDuckGo
-      # itself, which blocks a host that searches often ("Blocked by anti-bot measures").
+      # Search goes through SearXNG below. Without it, or when it finds nothing, firecrawl
+      # scrapes DuckDuckGo itself, which blocks a host that searches often.
       SEARXNG_ENDPOINT: http://firecrawl-searxng:8080
     # Harness launches the API + internal workers as a single process group
     command: ["node", "dist/src/harness.js", "--start-docker"]
@@ -174,7 +174,8 @@ services:
       start_period: 10s
 
   # SearXNG: a metasearch engine, the one firecrawl's /v2/search asks (SEARXNG_ENDPOINT
-  # above). Its settings turn on the JSON output firecrawl reads; it has no telemetry.
+  # above). Its settings turn on the JSON output firecrawl reads, and Bing and Yahoo;
+  # it has no telemetry.
   firecrawl-searxng:
     container_name: firecrawl-searxng
     image: docker.io/searxng/searxng:2026.12.22-3d7dbb6a3
@@ -190,6 +191,7 @@ services:
       SEARXNG_SECRET: "${FIRECRAWL_SEARXNG_SECRET}"
     volumes:
       # The image declares both as volumes: bound here, so neither is an anonymous one.
+      # SearXNG keeps its query cache in /tmp, not in the cache volume.
       - ./firecrawl-searxng:/etc/searxng:ro,z
       - firecrawl_searxng_cache:/var/cache/searxng
     healthcheck:

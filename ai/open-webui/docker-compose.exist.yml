@@ -86,6 +86,17 @@ services:
       # does not resolve and voice input errors out (text chat is unaffected).
       # Enable EXIST_IS_AI_WHISPERX to use it. wyoming-whisper, which Core does
       # ship, speaks the Wyoming protocol and cannot stand in here.
+      # Web search (a chat's + > Web Search) through Firecrawl's SearXNG, which asks
+      # several engines at once. Needs Firecrawl on here (EXIST_IS_AI_FIRECRAWL).
+      ENABLE_WEB_SEARCH: "true"
+      WEB_SEARCH_ENGINE: searxng
+      SEARXNG_QUERY_URL: http://firecrawl-searxng:8080/search
+      WEB_SEARCH_RESULT_COUNT: "5"
+      # The result pages are read through Firecrawl too: Open WebUI's own fetch waits
+      # minutes on a page that never answers. Over the exist bridge Firecrawl needs no key.
+      WEB_LOADER_ENGINE: firecrawl
+      FIRECRAWL_API_BASE_URL: http://firecrawl:3002
+      FIRECRAWL_TIMEOUT: "30"
       AUDIO_STT_ENGINE: openai
       AUDIO_STT_OPENAI_API_BASE_URL: http://whisperx:8000/v1
       AUDIO_STT_OPENAI_API_KEY: "none"

@@ -1,19 +1,24 @@
-# SearXNG for firecrawl's /v2/search: it asks Google, Bing, DuckDuckGo, Brave and the
-# rest of upstream's default engines at once, so one engine blocking this host does not
-# stop search. Only these keys differ from upstream's defaults.
+# SearXNG for firecrawl's /v2/search: it asks several engines at once, so one engine
+# blocking this host does not stop search. Only these keys differ from upstream's defaults
+# (upstream already ships the limiter and public-instance mode off).
 use_default_settings: true
 
 server:
   # SEARXNG_SECRET (compose, from FIRECRAWL_SEARXNG_SECRET) is the real key; this one
   # only stands in so the file never holds a secret.
   secret_key: "set-by-SEARXNG_SECRET"
-  # The limiter needs a Valkey server and guards a public instance: this one answers
-  # only containers on the exist bridge.
-  limiter: false
-  public_instance: false
 
 search:
   # Firecrawl reads results as JSON, which upstream ships turned off.
   formats:
     - html
     - json
+
+# Upstream's web defaults are only Google (its "google cse" engine) and DuckDuckGo, which
+# answers a host that searches often with a CAPTCHA. Bing and Yahoo (its own endpoint, on
+# Bing's index) answer this host; Brave, Qwant, Yep and "google" refuse it.
+engines:
+  - name: bing
+    disabled: false
+  - name: yahoo
+    disabled: false

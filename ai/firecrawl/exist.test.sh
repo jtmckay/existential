@@ -29,7 +29,7 @@ http_probe "firecrawl / via firecrawl:3002" "http://firecrawl:3002/" 200 5
 http_probe "firecrawl-playwright /health" "http://firecrawl-playwright:3000/health" 200 5
 
 # The search engine /v2/search asks. Up is not enough: every engine blocking this
-# host, or JSON output off, still answers 200 with nothing firecrawl can read.
+# host answers 200 with no results, and JSON output off answers 403.
 _sx=$(curl -s --max-time 30 "http://firecrawl-searxng:8080/search?q=docker+compose&format=json" | jq -r '.results | length' 2>/dev/null || true)
 if [ "${_sx:-0}" -gt 0 ] 2>/dev/null; then
     ok "firecrawl-searxng search answers"

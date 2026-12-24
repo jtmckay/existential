@@ -11,7 +11,7 @@ sidebar_position: 5
 - UI: `https://open-webui.<domain>`
 
 Chat interface for LLMs, talking straight to the stack's chat model and to [WhisperX](./whisperx.md)
-for speech-to-text.
+for speech-to-text, with web search through [Firecrawl](./firecrawl.md).
 
 ## Enable
 
@@ -31,7 +31,7 @@ generated into `ai/open-webui/.env` (`OPEN_WEBUI_ADMIN_EMAIL` / `OPEN_WEBUI_ADMI
 | Tool | Use for |
 |---|---|
 | Open WebUI | Day-to-day conversations |
-| `pi` in [code-server](../services/code-server.md)'s terminal | The same model with tools: the workspace, search and the web |
+| `pi` in [code-server](../services/code-server.md)'s terminal | The same model with tools: the workspace, search and reading the web |
 | [decree](../decree/decree.md) routines | Work with nobody present — `agent_task` files the answer into `workspace/ai/` |
 
 ## Backend Wiring
@@ -43,6 +43,8 @@ generated into `ai/open-webui/.env` (`OPEN_WEBUI_ADMIN_EMAIL` / `OPEN_WEBUI_ADMI
 | `TOOL_SERVER_CONNECTIONS` | decree, through the automation API's MCP (`AUTOMATION_MCP_SECRET`) |
 | `DEFAULT_MODEL_PARAMS` | Native tool calling, and a system prompt saying what each decree tool is for |
 | `AUDIO_STT_OPENAI_API_BASE_URL` | `http://whisperx:8000/v1` |
+| `WEB_SEARCH_ENGINE`, `SEARXNG_QUERY_URL` | `searxng`, [Firecrawl](./firecrawl.md)'s `http://firecrawl-searxng:8080/search` |
+| `WEB_LOADER_ENGINE`, `FIRECRAWL_API_BASE_URL` | `firecrawl`, `http://firecrawl:3002`: the result pages are read through Firecrawl |
 
 Open WebUI keeps these in its own database the first time it starts, and from then on its
 database wins: a changed value reaches it only through **Admin Settings** (Connections,
@@ -73,6 +75,19 @@ server on from a model's default tools, either set for every model or attached t
   model's system prompt).
 - The automation API's MCP needs `mcp: {}` in `decree-go.yml`. A copy made before it shipped
   has none: add it and restart `automation-api`.
+
+## Search the web
+
+In a chat, **+ → Web Search** gives the model two tools: a search, which asks
+[Firecrawl](./firecrawl.md)'s SearXNG (Google, Bing, Yahoo and DuckDuckGo) and answers the top
+five results' titles, links and snippets, and a page reader, which reads a page the model
+picks through Firecrawl. The model decides when to search, so ask for something it cannot know
+("search the web for…"). It shows no images. It needs Firecrawl on here
+(`EXIST_IS_AI_FIRECRAWL`); with Firecrawl off, web search answers with an error.
+
+An install that booted before this shipped turns it on in **Admin Settings → Web Search**:
+engine `searxng`, query URL `http://firecrawl-searxng:8080/search`, result count `5`, and web
+loader `firecrawl` with base URL `http://firecrawl:3002` and timeout `30`.
 
 ## Admin Account
 
