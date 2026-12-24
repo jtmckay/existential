@@ -95,7 +95,7 @@ services:
   # through the daemon's socket. Read-only: it writes nothing itself.
   automation-api:
     container_name: automation-api
-    image: ghcr.io/jtmckay/decree-go:0.6.3
+    image: ghcr.io/jtmckay/decree-go:0.6.4
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     x-exist-engine:
       rootless-podman:
@@ -211,7 +211,7 @@ services:
   # :8801 behind the fleet secret. A GPU box's lease API (`run fleet api`) is one use.
   automation-host-api:
     container_name: automation-host-api
-    image: ghcr.io/jtmckay/decree-go:0.6.3
+    image: ghcr.io/jtmckay/decree-go:0.6.4
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     x-exist-engine:
       rootless-podman:

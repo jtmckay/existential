@@ -28,10 +28,12 @@ machine:
 x-exist-endpoints:
   # Next week, Sunday to Saturday; or <days> days from <start> (YYYY-MM-DD). Only MEAL_PLAN_WEEKDAYS get a dinner.
   - path: /meal-plan
+    mcp: true
     body: none
     message:
       machine: meal_plan
   - path: /meal-plan/{start}/{days}
+    mcp: true
     body: none
     patterns: {start: "\\d{4}-\\d{2}-\\d{2}", days: "1|2|3|4|5|6|7|8|9|10|11|12|13|14"}
     message:

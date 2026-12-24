@@ -17,6 +17,7 @@ x-exist-endpoints:
   # The body is one line of news's feeds.txt: a feed's URL, or "<topic> <most> <URL>"
   # (<most> N/day, N/week or weekly). It only adds the feed: news's next hourly run reads it.
   - path: /news/feed
+    mcp: true
     message:
       machine: news_feed
 scripts:

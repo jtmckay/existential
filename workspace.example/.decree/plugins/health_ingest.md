@@ -31,10 +31,12 @@ x-exist-endpoints:
       machine: health_ingest
   # The last 7 days and the last 24 hours, as Markdown: for agents and Open WebUI.
   - path: /health/recent
+    mcp: true
     action: read
     read: {machine: health_ingest, path: "recent.md"}
   # One day's summary, YYYY-MM-DD in the phone's time zone.
   - path: /health/day/{date}
+    mcp: true
     action: read
     patterns: {date: "\\d{4}-\\d{2}-\\d{2}"}
     read: {machine: health_ingest, path: "daily/{{date}}.md"}

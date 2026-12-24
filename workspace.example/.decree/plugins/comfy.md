@@ -5896,6 +5896,7 @@ x-exist-endpoints:
   # Each form lists the bindings it fits, so a form (the Run page) offers them as a list and
   # an unknown one is refused before it runs; a new binding is added to its form here.
   - path: /comfy/{type}/{name}
+    mcp: true
     patterns: {type: "image-text|video-ltx-text", name: "[A-Za-z0-9_.-]+"}
     message:
       machine: comfy
@@ -5905,6 +5906,7 @@ x-exist-endpoints:
   # which the run sends to ComfyUI first. Its slashes go encoded (%2F, as the Run page
   # sends them): /comfy/image-text-image/edit/%2Fworkspace%2Fnotes%2Fa.png. So do `last`'s.
   - path: /comfy/{type}/{name}/{image}
+    mcp: true
     patterns: {type: "image-qwen-angles|image-text-image|video-i2v|video-ltx-image", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+"}
     message:
       machine: comfy
@@ -5912,6 +5914,7 @@ x-exist-endpoints:
   # The two-image form, for video-ltx-first-last: input_image anchors the first
   # frame, last_image the final one.
   - path: /comfy/{type}/{name}/{image}/{last}
+    mcp: true
     patterns: {type: "video-ltx-first-last", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", last: "[A-Za-z0-9_.-]+|/workspace/.+"}
     message:
       machine: comfy
@@ -5925,16 +5928,19 @@ x-exist-endpoints:
   # workflow's own. Under /comfy/video/, since /comfy/{type}/{name}/{duration}/{size}
   # would match the same requests as the two-image form (no type is "video").
   - path: /comfy/video/{type}/{name}/{duration}/{size}
+    mcp: true
     patterns: {type: "video-ltx-text", name: "[A-Za-z0-9_.-]+", duration: "[1-9][0-9]?", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", duration: "{{duration}}", size: "{{size}}"}
   - path: /comfy/video/{type}/{name}/{image}/{duration}/{size}
+    mcp: true
     patterns: {type: "video-i2v|video-ltx-image", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", duration: "[1-9][0-9]?", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", duration: "{{duration}}", size: "{{size}}"}
   - path: /comfy/video/{type}/{name}/{image}/{last}/{duration}/{size}
+    mcp: true
     patterns: {type: "video-ltx-first-last", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", last: "[A-Za-z0-9_.-]+|/workspace/.+", duration: "[1-9][0-9]?", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
     message:
       machine: comfy
@@ -5943,11 +5949,13 @@ x-exist-endpoints:
   # follows its input image): WIDTHxHEIGHT (1024x768) or an aspect ratio (2:3), at 1
   # megapixel. Under /comfy/image/ for the same reason as /comfy/video/.
   - path: /comfy/image/{type}/{name}/{size}
+    mcp: true
     patterns: {type: "image-text", name: "[A-Za-z0-9_.-]+", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", size: "{{size}}"}
   - path: /comfy/image/{type}/{name}/{image}/{size}
+    mcp: true
     patterns: {type: "image-text-image", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", size: "[0-9]{3,4}x[0-9]{3,4}|[0-9]{1,2}:[0-9]{1,2}"}
     message:
       machine: comfy
@@ -5956,48 +5964,56 @@ x-exist-endpoints:
   # prompt_1 and prompt_2, and so on to eight, each saved as comfy/<name>-<n>. A prompt is
   # one path segment, so it holds no "/".
   - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}
+    mcp: true
     body: none
     patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}"}
   - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}
+    mcp: true
     body: none
     patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}"}
   - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}
+    mcp: true
     body: none
     patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}", prompt_3: "{{prompt_3}}"}
   - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}/{prompt_4}
+    mcp: true
     body: none
     patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+", prompt_4: "[^/]+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}", prompt_3: "{{prompt_3}}", prompt_4: "{{prompt_4}}"}
   - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}/{prompt_4}/{prompt_5}
+    mcp: true
     body: none
     patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+", prompt_4: "[^/]+", prompt_5: "[^/]+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}", prompt_3: "{{prompt_3}}", prompt_4: "{{prompt_4}}", prompt_5: "{{prompt_5}}"}
   - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}/{prompt_4}/{prompt_5}/{prompt_6}
+    mcp: true
     body: none
     patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+", prompt_4: "[^/]+", prompt_5: "[^/]+", prompt_6: "[^/]+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}", prompt_3: "{{prompt_3}}", prompt_4: "{{prompt_4}}", prompt_5: "{{prompt_5}}", prompt_6: "{{prompt_6}}"}
   - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}/{prompt_4}/{prompt_5}/{prompt_6}/{prompt_7}
+    mcp: true
     body: none
     patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+", prompt_4: "[^/]+", prompt_5: "[^/]+", prompt_6: "[^/]+", prompt_7: "[^/]+"}
     message:
       machine: comfy
       params: {type: "{{type}}", output_prefix: "comfy/{{name}}", input_image: "{{image}}", prompt_1: "{{prompt_1}}", prompt_2: "{{prompt_2}}", prompt_3: "{{prompt_3}}", prompt_4: "{{prompt_4}}", prompt_5: "{{prompt_5}}", prompt_6: "{{prompt_6}}", prompt_7: "{{prompt_7}}"}
   - path: /comfy/edits/{type}/{name}/{image}/{prompt_1}/{prompt_2}/{prompt_3}/{prompt_4}/{prompt_5}/{prompt_6}/{prompt_7}/{prompt_8}
+    mcp: true
     body: none
     patterns: {type: "image-qwen-angles", name: "[A-Za-z0-9_.-]+", image: "[A-Za-z0-9_.-]+|/workspace/.+", prompt_1: "[^/]+", prompt_2: "[^/]+", prompt_3: "[^/]+", prompt_4: "[^/]+", prompt_5: "[^/]+", prompt_6: "[^/]+", prompt_7: "[^/]+", prompt_8: "[^/]+"}
     message:

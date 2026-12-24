@@ -74,7 +74,8 @@ server on from a model's default tools, either set for every model or attached t
   boot reaches a running Open WebUI only through **Admin Settings → Models** (the default
   model's system prompt).
 - The automation API's MCP needs `mcp: {}` in `decree-go.yml`. A copy made before it shipped
-  has none: add it and restart `automation-api`.
+  has none: add it and restart `automation-api`. An endpoint is a tool only with `mcp: true`
+  ([MCP](../decree/api.md#for-ai-agents-mcp)).
 
 ## Search the web
 

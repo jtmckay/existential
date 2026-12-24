@@ -23,7 +23,7 @@ schema by path; machines carry no schema line.
 | --- | --- | --- |
 | Root | `name` | Equals the file stem; `^[a-z][a-z0-9_]*$`. |
 | Root | `description` | Required. Shown in prompts, `decree status` and graphs. |
-| Root | `data` | `name: { type: string\|int\|number\|bool, default: ..., enum?: [...] }`. `number` is an int or a float; `enum` (string only) lists the allowed values, which the default and `params` must be one of (V14). Read-only; a message's `params` override defaults. Scripts see `DECREE_DATA_<NAME>`. |
+| Root | `data` | `name: { type: string\|int\|number\|bool, default: ..., enum?: [...], description?: ... }`. `number` is an int or a float; `enum` (string only) lists the allowed values, which the default and `params` must be one of (V14); `description` says what it is for, to whoever sends the message. Read-only; a message's `params` override defaults. Scripts see `DECREE_DATA_<NAME>`. |
 | Root | `state_files` | `name: description`: what the machine keeps between runs in `.decree/machines/<machine>/state/` (`$DECREE_STATE_DIR`). A name is a file or folder directly in that folder, `^[A-Za-z0-9][A-Za-z0-9._-]*$`; a description says what it is and which states read or write it (V14). `decree check` warns about undeclared files there. |
 | Root | `concurrency` | How many runs of this machine may execute at once, across processes (default 1). Machines run beside each other; a waiting run holds no slot (V14). |
 | Root | `concurrency_group` | Machines naming one group share its slots, such as those editing one work tree (`worktree`: `decree_develop`, `decree_qa`, `decree_infra`); each gives the same `concurrency` (V14); no chain of invokes may lead from a group back to it (V20). |
@@ -31,7 +31,7 @@ schema by path; machines carry no schema line.
 | Root | `env_file` | `.env.<name>`: a gitignored dotenv file in `.decree/` whose variables this machine's scripts get, over `.decree/.env` and the process environment; no other machine's scripts see them (V14). |
 | Root | `onentry`, `onexit` | Scripts run once when the run starts, and once after a root final state is entered. |
 | Root | `initial`, `states` | Required. `initial` is a direct child. |
-| State | `invoke` | The state's function (below). `attempts` and `timeout` go inside it. |
+| State | `invoke` | The state's function (below). `attempts`, `backoff` and `timeout` go inside it. |
 | State | `transitions` | `event: target`, or `event: { target, description, type: internal }`. |
 | State | `onentry`, `onexit` | Scripts run every time the state is entered or exited. They produce no event. |
 | State | `initial`, `states` | Make the state compound (no `invoke`). |
@@ -53,7 +53,7 @@ name is short for `{ name: <name> }`, and `invoke: implement` is short for
 
 | `invoke` | What runs | Events |
 | --- | --- | --- |
-| `script: { name: <script>, attempts?: <n> \| [<value>, …], timeout?: <duration> }` | The script (see `scripts.md`), re-run in place while it fails, once per attempt (default 1), each stopped after `timeout`. A list gives each attempt its value in `$DECREE_ATTEMPT_VALUE`. | `done` (exit 0), `error` (non-zero), or the event it writes to `$DECREE_EVENT_FILE`. |
+| `script: { name: <script>, attempts?: <n> \| [<value>, …], backoff?: { initial, factor?, max? }, timeout?: <duration> }` | The script (see `scripts.md`), re-run in place while it fails, once per attempt (default 1), each stopped after `timeout`. A list gives each attempt its value in `$DECREE_ATTEMPT_VALUE`; `backoff` waits between them. | `done` (exit 0), `error` (non-zero), or the event it writes to `$DECREE_EVENT_FILE`. |
 | `check: <condition>` | decree evaluates the condition. No AI. | `true` or `false`. |
 | `model: { question: ..., router?: <machine>, min_confidence?: 0.8, output?: <state> }` | A router machine asks a model to pick one of the state's transitions. | An option; `unsure` below `min_confidence`; `error` if the router fails. |
 | `reply: { question: ..., notify: <script>, timeout?: <duration> \| timeout_at?: <file>[#<pointer>], attention?: false }` | The `notify` script tells someone (a person, a UI, a program); the run pauses for a reply. `timeout_at` ends the wait at an instant a script wrote in the run's folder (`lease.deadline`, or `job.json#/due`). | An option; `error` on timeout. |
@@ -163,6 +163,17 @@ state when what happens next differs. Each new visit starts again at attempt 1.
 
 Only `error` (a non-zero exit or a timeout) runs the next attempt. `done`, or any event the
 script names, such as `stop`, ends the list at once and goes to the state's `transitions`.
+
+Attempts follow each other at once. For a failure that needs time (a service restarting, a rate
+limit), `backoff` waits between them: 30s, then 1m, 2m, … at most 10m here. Meanwhile the run is
+`waiting`, holds no slot and survives a restart of the daemon:
+
+```yaml
+upload:
+  invoke:
+    script: { name: upload, attempts: 6, backoff: { initial: 30s, factor: 2, max: 10m } }
+  transitions: { done: done, error: ask_person }
+```
 
 A stronger model answering a weaker one's `STOP` is not an attempt: transition to a child
 machine.

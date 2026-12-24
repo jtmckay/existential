@@ -25,8 +25,8 @@ time by app. A companion app on the phone,
 
 `health_ingest` takes each upload at the [automation API](../decree/api.md)'s
 `/health/ingest`, with a secret of its own, `AUTOMATION_HEALTH_SECRET` in
-`services/automation/.env`, that can post health data and nothing else. (Anything that holds
-the MCP secret can post too, through the `health_ingest` tool.)
+`services/automation/.env`, that can post health data and nothing else. It is not an MCP tool, so the MCP secret
+cannot post.
 
 - An app that sends headers: `POST https://automation.<domain>/health/ingest` with
   `Authorization: Bearer <secret>`.
@@ -66,10 +66,10 @@ docker exec -i automation decree emit --machine health_ingest --param reingest=t
   zone; single readings show in the browser's. It reads the `Health` datasource, provisioned,
   which logs in as `health_reader`, granted `SELECT` only. Its password is
   `HEALTH_READER_PASSWORD` in `services/health/.env`.
-- **Agents:** code-server's agents read `workspace/.health/` (`recent.md`, `daily/<date>.md`).
-- **Over HTTP:** `GET /health/recent` and `GET /health/day/{date}` on the automation API, the
-  same Markdown, with `AUTOMATION_API_SECRET`. Neither is an MCP tool (the MCP's tools only
-  start runs), so Open WebUI cannot read them yet.
+- **Agents and Open WebUI:** `GET /health/recent` and `GET /health/day/{date}` on the
+  automation API, the same Markdown, with `AUTOMATION_API_SECRET`, and the MCP tools
+  `health_recent` and `health_day__date`; code-server's agents can also read
+  `workspace/.health/` (`recent.md`, `daily/<date>.md`).
 
 ## On or off
 

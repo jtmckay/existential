@@ -39,11 +39,13 @@ To find out why a run failed, read its `events.jsonl` from the end, then the log
 
 | Status | Meaning | What to do |
 | --- | --- | --- |
-| `finished` | Reached a final state (`done`, `failed`, ...). | Nothing; for `failed`, what its file in `.decree/attention/` says, `decree retry <id>`; or that to run it again from a state. |
+| `finished` | Reached a final state (`done`, `failed`, ...). | Nothing; for `failed`, what its file in `.decree/attention/` says, `decree retry <id>`; or that to run it again from a state; or `decree dismiss <id>` when it was dealt with another way. |
 | `active` | A live process holds its lock. | `decree tail` to watch it. |
-| `waiting` | Paused for a person, or for a child run. | `decree reply <wait id> <event>`; the run's file in `.decree/attention/` and `decree daemon --once` give the commands. `decree cancel <id>` if nobody will answer. |
+| `waiting` | Paused for a person, for a child run, or for a script's next attempt (`backoff`), which runs by itself. | `decree reply <wait id> <event>`; the run's file in `.decree/attention/` and `decree daemon --once` give the commands. `decree cancel <id>` if nobody will answer. |
 | `pending` | A reply arrived, or a `retry` transition was written. | `decree daemon --once` continues it. |
 | `interrupted` | Stopped by a signal or crash. | Fix the cause, then `decree retry <id>`, as its file in `.decree/attention/` says, or `decree cancel <id>` to drop it. decree never continues it on its own. |
+| `unreadable` | A line of its `events.jsonl` is not an event. | Its file in `.decree/attention/` names the line: delete it, then `decree retry <id>`. Other runs go on. |
+| `queued` | `decree status <id>` of a message still in `inbox/`, with its place in line. | Nothing; `decree cancel <id>` to drop it. |
 
 A failed order file stops the order files after it: its run has the attention file, the
 `decree_order` run ends `done` naming it, and once `decree retry <id>` finishes it the next
@@ -53,7 +55,7 @@ start goes on. `decree daemon --once` exits 1 when a run failed in its pass, nam
 ## Attention
 
 `.decree/attention/<id>.md` is decree's list of what needs a person: a file per run that is
-`failed`, `interrupted` or `waiting` in a `reply` state. Frontmatter `kind: run`, `run`, `machine`, `message`,
+`failed`, `interrupted`, `waiting` in a `reply` state, or `unreadable`. Frontmatter `kind: run`, `run`, `machine`, `message`,
 `status`, `state`, `since`, `holds` (`.decree/schema/v1/attention.schema.json`), then what
 happened, the exact command (`decree retry <id>`, or one `decree reply <wait id>
 <option>` per option), the run's `hold` text, its `leftovers` and its `STOP` question. decree

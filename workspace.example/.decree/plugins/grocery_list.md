@@ -23,10 +23,12 @@ machine:
 x-exist-endpoints:
   # The next 7 days; or <days> days from <start> (YYYY-MM-DD).
   - path: /grocery-list
+    mcp: true
     body: none
     message:
       machine: grocery_list
   - path: /grocery-list/{start}/{days}
+    mcp: true
     body: none
     patterns: {start: "\\d{4}-\\d{2}-\\d{2}", days: "1|2|3|4|5|6|7|8|9|10|11|12|13|14"}
     message:

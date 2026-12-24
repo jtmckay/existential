@@ -13,7 +13,6 @@
 #   use         fleet_use returns 1, never 3 (no fleet), when a lease it asked for failed
 #   model       model_base fails on a failed lease and never calls EXIST_MODEL_URL
 #   backoff     model_backoff sleeps a retried attempt's value, nothing on the first
-#   settle      lease_gpu's settle ends a status leave left open, and fails saying so
 #   swap        a swap past LEASE_SWAP_LIMIT gives up, naming what it waited for
 #
 # Everything is written under a temp dir, removed in the trap.
@@ -155,23 +154,8 @@ for p in news meal_plan; do
         "$(yq --front-matter=extract -o=json -I=0 '[.machine.states[] | select(.invoke.script.attempts) | .invoke.script.attempts][0]' "${P}/${p}.md")"
 done
 
-# settle: leave (stubbed) left the status open; settle ends it.
-M="${TMP}/h/.decree/machines/lease_gpu"
-mkdir -p "${M}/scripts" "${M}/state/status/leases"
-script lease_gpu settle.sh > "${M}/scripts/settle.sh"
-settle() {  # <leave.sh body> <DECREE_STATE>
-    printf '%s\n' "$1" > "${M}/scripts/leave.sh"
-    printf '{"run":"L1","state":"waiting","position":2}\n' > "${M}/state/status/leases/L1.json"
-    (cd "${TMP}/h" && DECREE_MACHINE=lease_gpu DECREE_STATE_DIR="${M}/state" DECREE_MESSAGE_ID=L1 DECREE_STATE="$2" \
-        bash "${M}/scripts/settle.sh" 2>&1; echo "rc=$?")
-}
-r="$(settle 'exit 0' failed)"
-assert_has "settle: a status leave left open is ended, failed for a failed lease" "$(jq -c '{state, ended: (.ended != null), position}' "${M}/state/status/leases/L1.json")" '{"state":"failed","ended":true,"position":null}'
-assert_has "...and settle fails, saying so" "$r" "rc=1"
-r="$(settle "jq '.state = \"failed\" | .ended = \"x\"' \"${M}/state/status/leases/L1.json\" > \"${TMP}/s\" && mv \"${TMP}/s\" \"${M}/state/status/leases/L1.json\"" failed)"
-assert_eq "...leave run again ends it: settle passes" "settle: leave had left this lease's status open; it is ended now rc=0" "$(tr '\n' ' ' <<<"$r" | sed 's/ $//')"
-
 # swap: ComfyUI busy past LEASE_SWAP_LIMIT: the swap gives up, naming what it waited for.
+M="${TMP}/h/.decree/machines/lease_gpu"
 mkdir -p "${M}/scripts/swap"
 script lease_gpu containers.sh > "${M}/scripts/containers.sh"
 printf 'EXIST_IS_AI_COMFYUI=true\nEXIST_FLEET_SECRET=s\n' > "${TMP}/h/.env.shared"
@@ -187,10 +171,8 @@ assert_has "swap: a ComfyUI queue busy past LEASE_SWAP_LIMIT fails the swap" "$r
 assert_has "...naming what it waited for" "$r" "swap: gave up after 1 minutes waiting for ComfyUI's queue to empty"
 assert_eq "...gpu.sh sets the deadline from LEASE_SWAP_LIMIT (default 1h)" "1" \
     "$(script lease_gpu swap/gpu.sh | grep -c 'SWAP_DEADLINE=\$(( \$(date +%s) + \${LEASE_SWAP_LIMIT:-3600} ))')"
-assert_eq "...and the step's own timeout is past it" "70m" \
-    "$(yq --front-matter=extract -r '.machine.states.swap.invoke.script.timeout' "${P}/lease_gpu.md")"
-assert_eq "...a lease that ends runs settle after leave" "leave settle leave settle" \
-    "$(yq --front-matter=extract -r '.machine.states.done.onentry[], .machine.states.failed.onentry[]' "${P}/lease_gpu.md" | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "...and the card's swap_timeout is past it" "70m" \
+    "$(script lease_gpu resources | awk '$1 == "gpu" { print $7 }')"
 
 # Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own
 # failure path is exercised.

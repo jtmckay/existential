@@ -504,6 +504,7 @@ x-exist-endpoints:
   # The "you were here" digest, on demand. It also runs every morning from
   # workspace/.decree/machines/you_were_here/cron/you-were-here.md.
   - path: /you-were-here
+    mcp: true
     body: optional
     message:
       machine: you_were_here

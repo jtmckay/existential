@@ -402,16 +402,19 @@ x-exist-endpoints:
   # week, month, quarter or year so far, optionally work only (scope.md in
   # ai/you-were-here/). Any other range: the machine from the work dir.
   - path: /look-back
+    mcp: true
     body: optional
     message:
       machine: look_back
   - path: /look-back/{period}
+    mcp: true
     body: optional
     patterns: {period: "week|month|quarter|year"}
     message:
       machine: look_back
       params: {period: "{{period}}"}
   - path: /look-back/{period}/{scope}
+    mcp: true
     body: optional
     patterns: {period: "week|month|quarter|year", scope: "all|work"}
     message:

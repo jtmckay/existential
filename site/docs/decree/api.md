@@ -54,16 +54,19 @@ and keeps it in the browser.
 
 ## For AI agents (MCP)
 
-The same endpoints are MCP tools at `/mcp`, behind their own secret,
-`AUTOMATION_MCP_SECRET`: one tool per endpoint that starts a run (a `GET` that reads, like
-`/health/recent`, is not one) (`/look-back/{period}` is
-`look_back__period`), `run_status` for a run's progress, and what waits for you in
-`attention/` as resources. [code-server](../services/code-server.md) hands it to `claude` and
+Endpoints a person would ask for are MCP tools at `/mcp`, behind their own secret,
+`AUTOMATION_MCP_SECRET`: one tool per endpoint that sets `mcp: true` (`/look-back/{period}` is
+`look_back__period`, `/health/recent` reads the health summary), `run_status` for a run's
+progress, queued or running, and what waits for you in `attention/` as resources. What another
+program posts to (`/health/ingest`, the fleet's and plugins' endpoints) is not a tool: the
+MCP secret would reach it past its own. [code-server](../services/code-server.md) hands it to `claude` and
 `opencode` as `decree`, and [Open WebUI](../ai/open-web-ui.md#decree-from-a-chat) offers it in
 a chat. No tool answers an approval: `reply_machines` is left empty.
 
 It is on when `workspace/.decree/decree-go.yml` has an `mcp:` key. A copy made before it
-shipped has none: add `mcp: {}` and restart automation and code-server.
+shipped has none: add `mcp: {}` and restart automation and code-server. One made before
+decree-go 0.6.4 lists no tools: add `mcp: true` to each `/notify` endpoint there, and
+`./existential.sh plugin update` brings the plugins' endpoints with theirs.
 
 ## From a terminal
 

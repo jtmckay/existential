@@ -18,6 +18,7 @@ machine:
 x-exist-endpoints:
   # The body says what you want: "fried rice, no shrimp".
   - path: /recipe-find
+    mcp: true
     message:
       machine: recipe_find
 scripts:

@@ -72,9 +72,11 @@ services:
         image-qwen-angles makes up to eight edits of a picture, one prompt each
         (comfy_edits); comfy_image and comfy_video set a size (1024x768 or 16:9) and a
         video's seconds. Queue each image once: it waits its turn for the GPU, so it can
-        take minutes, and run_status says no such run until it starts, which is not a
-        failure; once done run_status gives each file's path in the workspace (ai/comfy/),
-        which the person opens in code-server. Anything else, such as coding or editing files, is for opencode or pi
+        take minutes, and run_status says queued, with its place in line, until it starts;
+        once done run_status gives each file's path in the workspace (ai/comfy/), which the
+        person opens in code-server. health_recent (the last week and day) and
+        health_day__date (date YYYY-MM-DD): read the person's health summary from their phone
+        (heart rate, steps, sleep, exercise, screen time). Anything else, such as coding or editing files, is for opencode or pi
         in code-server: say so."}
       # Seeded on first boot only (persisted config wins afterwards): the admin is
       # created from WEBUI_ADMIN_* above, so open signup would just hand a public

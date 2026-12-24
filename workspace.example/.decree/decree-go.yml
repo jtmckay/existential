@@ -19,23 +19,26 @@ secret_env: DECREE_GO_SECRET
 # 256 KiB, and it has no per-endpoint limit; every endpoint still needs its secret.
 limits: {max_body_bytes: 67108864}
 
-# MCP at /mcp, for code-server's agents and Open WebUI: a tool per endpoint below that starts a
-# run (an `action: read` one is none), run_status, and what waits in attention/ as resources.
-# Its secret is AUTOMATION_MCP_SECRET.
+# MCP at /mcp, for code-server's agents and Open WebUI: a tool per endpoint below that sets
+# `mcp: true` (none does by default), run_status, and what waits in attention/ as resources.
+# Its secret is AUTOMATION_MCP_SECRET, which reaches every such endpoint, its own secret or not.
 # No reply_machines: a model never answers an approval. Added or removed: restart.
 mcp: {}
 
 endpoints:
   - path: /notify
+    mcp: true
     message:
       machine: notify
       params: { ntfy_topic: exist, ntfy_title: Untitled, ntfy_priority: high, ntfy_tags: lobster }
   - path: /notify/{title}
+    mcp: true
     message:
       machine: notify
       params: { ntfy_topic: exist, ntfy_title: "{{title}}", ntfy_priority: high, ntfy_tags: anger }
   # A title, at the priority ntfy gives it on your phone (min, low, default, high, urgent).
   - path: /notify/{priority}/{title}
+    mcp: true
     patterns: {priority: "min|low|default|high|urgent"}
     message:
       machine: notify

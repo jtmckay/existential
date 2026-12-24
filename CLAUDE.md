@@ -57,8 +57,8 @@ own cron and order files; one with no machine is lib others need (`model`, `pi`,
 decree's official plugins are `decree_*` (`decree_order`, `decree_ai`, `decree_prune`,
 `decree_lease`...), which a plugin here `needs:` and decree adds, and which are never edited:
 **to change one, a plugin here `extends:` it under its own name** and holds only what it changes
-(`lease_gpu`, `skill`, `repo_develop`; a `machine:` replaces the base's whole, so `lease_gpu`
-carries `decree_lease`'s with one change); a `needs:` entry `{<need>: <plugin>}` meets the base's
+(`lease_gpu`, `skill`, `repo_develop`; a `machine:` replaces the base's whole, so set one
+only to change the machine itself); a `needs:` entry `{<need>: <plugin>}` meets the base's
 need with another plugin. Never fork an official plugin's scripts into a plugin here. All
 automation code lives in plugins: a project's `.decree/lib/` is its plugins' `x-exist-lib`, and
 what runs beside the daemon (the file watcher, the attention notifier) is in the image.
@@ -368,7 +368,7 @@ from the repo root against the generated `docker-compose.yml`.
 
 ## Decree (Automations)
 
-decree **0.6** (0.6.3): the `/decree` skill covers decree itself, and `.claude/reference/decree.md`
+decree **0.6** (0.6.4): the `/decree` skill covers decree itself, and `.claude/reference/decree.md`
 covers how existential uses it. The rules worth keeping here:
 
 **Two decree projects, each plugin copied in by its `x-exist-project` tag, not one per

@@ -23,10 +23,12 @@ machine:
 x-exist-endpoints:
   # A dry run of every recipe, or of one by its slug.
   - path: /nutrition
+    mcp: true
     body: none
     message:
       machine: nutrition
   - path: /nutrition/{slug}
+    mcp: true
     body: none
     patterns: {slug: "[a-z0-9-]+"}
     message:

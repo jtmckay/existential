@@ -25,6 +25,7 @@ x-exist-endpoints:
   # The body is what you want to learn, and anything about you that helps:
   # "planning domain definition language; I know Python".
   - path: /learn
+    mcp: true
     body: required
     message:
       machine: learn

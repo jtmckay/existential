@@ -65,7 +65,7 @@ ecosystem writes its own plugin that extends `decree_develop` with its gate.
     [escalation ladder](https://github.com/jtmckay/decree/blob/main/docs/escalation.md)
     recipe adds them: rounds with a cheap agent, one with Claude, then a person.
 - **Ordered work is an order file**, `.decree/machines/<machine>/order/*.md`: the official
-  `decree_order` plugin runs them at each daemon start (`decree daemon`, `decree daemon --once`), one at
+  `decree_order` plugin runs them at each daemon start (`decree daemon --once` while building, or `decree daemon`), one at
   a time in byte order of filename, each only once `.decree/inbox/` is empty, and records each in
   that machine's `state/order.git.txt` with its hash. An order file says how things should be:
   editing it runs it again, so write it to be safe to re-run. Each runs as a top-level run of its
@@ -225,25 +225,35 @@ ecosystem writes its own plugin that extends `decree_develop` with its gate.
 | `decree install <name>... [--cron]` | Install these plugins, archiving an edited installed copy; an official plugin not in `.decree/plugins/` is copied there first, with those it extends or needs, which go when nothing needs them. A name already added for a need is kept from then on. |
 | `decree install --update [<name>...]` | Fetch each plugin with a `source` from its https URL, print the diff and ask `y/N` on a terminal; only `y` takes it. |
 | `decree install <file\|->`, or `curl -fsSL <url> \| decree install -` | Check a plugin file, copy it to `.decree/plugins/` and install it. |
-| `decree list` / `decree export [<name>]` | List the project's plugins (`official` or `own`, `extends <base>`, `differs`, `not installed`, `edited`), the machines no plugin installed, and the official plugins it can add. Write `.decree/plugins/<name>.md` from the installed `machines/<name>/` (its `machine.yml`, `scripts/` and `cron/`; for a plugin that extends another, only what differs from its base); with no name, every plugin of the project's own whose installed copy was edited. Never an official plugin. |
+| `decree list` / `decree export [<name>]` | List the project's plugins (`official` or `own`, `extends <base>`, `differs`, `not installed`, `edited`), the machines no plugin installed, and the official plugins it can add. Write `.decree/plugins/<name>.md` from the installed `machines/<name>/` (its `machine.yml`, `scripts/` and `cron/`; for a plugin that extends another, only what differs from its base); with no name, every machine of the project's own that is new or was edited. Never an official plugin. |
 | `decree graph` | Write `.decree/machines/<machine>/graph.md` (Mermaid) for every machine, plus `.decree/system.md`. |
 | `decree install` after an upgrade | Takes the new decree's copy of every official plugin, `decree_skill` included; the next daemon start rewrites this skill, keeping other files in the skill folder. |
 | `decree` | Print a synopsis of the quick start and run nothing; run the queue with `decree daemon --once`. |
 | `decree upgrade [--yes] [--format json]` | Print how to upgrade decree (the install line, pinned with `\| sh -s -- <tag>`, and `cargo install --git … --force` for a cargo copy) and what to run in each project after, then ask y/N before running the install line, and then before running `decree install` in this project; `--yes` runs both without asking. After an upgrade, run `decree install` in each project: it writes the new schemas and installs the plugins. An agent never answers `y` for a person. |
+| `decree new <name>` | Write a machine and a script that work as they are, in `.decree/machines/<name>/`, to edit: the start of any machine of the project's own. |
+| `decree run <machine> [<text>] [--param k=v]...` | Try a machine: queue one message with this body and see that run through, and no other. Exit 1 if it ends in `failed`. With no terminal, a run that waits for a person is left waiting and the `decree reply` commands are printed. Never in a script: a script uses `decree emit`. |
 | `decree emit [--machine <m>] [--param k=v]... [--idempotency-key <key>]` | Queue a message from stdin: a body for machine `m`, or a whole message whose frontmatter the flags override (`decree emit < <file>` runs a message again). Prints the new id; with a key a message took in the last 24 hours, queues nothing and prints that message's id (exit 0), so a retry queues once. Exits 75 when `m`'s `queue` is full (nothing queued; send it again later), 1 when the message is invalid. |
 | `decree daemon --once [--quiet] [--machine <m> \| --exclude-machine <m>]` | Start (firing `@reboot` cron files, so `decree_order` runs the order files), run everything queued: replies, pending runs, the inbox (FIFO), printing each run's output, then exit. `--quiet` for cron and CI. `--machine` runs only those machines, `--exclude-machine` all but those (repeatable, comma-separated; or `DECREE_MACHINES`, `DECREE_EXCLUDE_MACHINES`), so several processes can share one folder. |
 | `decree retry <id> [--state <s>]` | Make a failed or interrupted run pending again; a running `decree daemon`, or the next `decree daemon --once`, continues it. The failure message prints the exact command. Retrying a child run also redrives each parent that ended because of it (took its result straight to a final state): the parent waits on the child again and takes its new result; it prints `run <parent> waits again in ...` for each. A parent that went on to another state is left alone. |
-| `decree daemon [--interval <duration>] [--machine <m> \| --exclude-machine <m>]` | The same, in a loop, with scheduled cron, every `2s` by default; `--machine` and `--exclude-machine` as for `--once`. |
+| `decree daemon [--interval <duration>] [--machine <m> \| --exclude-machine <m>]` | For a system that is built, not while building it: the same, in a loop, with scheduled cron, every `2s` by default; `--machine` and `--exclude-machine` as for `--once`. |
 | `decree status [<id>] [--cron] [--all] [--format json]` | Starts with `Attention:` (the files in `.decree/attention/`, those that hold first), then runs by status (`--all`: every run), and active runs in projects below; one run's events; `--cron`: cron files and when each fires next (`daemon start` for `@reboot`). |
 | `decree tail [<id>]` | Follow each run's output as it comes, or one run's until it stops. |
 | `decree reply <wait id> <event> [-m <note>]` | Answer a run waiting in a `reply` state; a run id means its current wait. |
-| `decree cancel <id> [-m <note>]` | End a waiting, pending or interrupted run, and the child runs below it, in `failed`; no script runs, and no attention file stays. `decree retry` continues it. |
+| `decree cancel <id> [-m <note>]` | End a queued message, or a waiting, pending or interrupted run and the child runs below it, in `failed`; no script runs, and no attention file stays. `decree retry` continues it. |
+| `decree dismiss <id>... \| --failed [--machine <m>] [-m <note>]` | Mark failed runs as dealt with: no attention file, no hold, and their history stays. `decree retry` still continues one. |
 | `decree pause [-m <note>]` | Let the runs going now finish their step, then run nothing more until `decree resume` (no restart needed). Ctrl-C interrupts the runs instead. |
 | `decree resume` | Go on after `decree pause`. |
 
 `daemon --once` exits once nothing more can run, leaving `reply` waits for the next start;
-`daemon` keeps polling, fires scheduled cron and continues runs as replies arrive, so unattended
-work runs under `daemon`. Both read machines and `.env` files again before each run: an edit
+`daemon` keeps polling, fires scheduled cron and continues runs as replies arrive.
+
+**While building, suggest `decree daemon --once`; suggest `decree daemon` only once development is
+mostly complete**, to run the system and its automations unattended. In development each `--once`
+runs what is queued and the order files (which run only at a start, so a daemon left running does
+not pick up a new one), shows the output and ends. Stop the daemon before going back to `--once`:
+a second one for the same machines is refused with exit 75.
+
+Both read machines and `.env` files again before each run: an edit
 applies to the next run without a restart, and an edit that fails `decree check` is not used
 until fixed (the old machines keep running and the errors are printed).
 

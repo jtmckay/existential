@@ -201,6 +201,7 @@ x-exist-endpoints:
   # line. The body is {"source": "...", "text": "..."} or plain text. Delete this
   # entry, or `./existential.sh plugin off capture`, to turn capture through the API off.
   - path: /capture
+    mcp: true
     message:
       machine: capture
 ---
