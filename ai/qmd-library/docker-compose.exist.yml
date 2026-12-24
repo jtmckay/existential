@@ -74,6 +74,13 @@ services:
         userns_mode: keep-id
     init: true
     command: ["embed"]
+    x-exist-gpu:
+      amd:
+        environment:
+          QMD_FORCE_CPU: "1"
+      none:
+        environment:
+          QMD_FORCE_CPU: "1"
     # Without CUDA (vendor amd or none) node-llama-cpp embeds on the CPU instead: slow, but right.
     # Measured: 5.8 GiB at the peak of a pass with 8 contexts (the CUDA runtime's host memory).
     deploy:
