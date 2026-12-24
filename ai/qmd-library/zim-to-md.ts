@@ -3,19 +3,27 @@
 // characters of the path's hash, so no folder holds more than a few tens of thousands.
 // A file is written only when its text changed, so a newer ZIM touches only the articles
 // that changed and qmd re-embeds only those. A whole run (no limit) then deletes the files
-// of articles the ZIM no longer has. Redirects, media, anything not HTML and pages with no
-// text are skipped.
+// of articles the ZIM no longer has: those it did not touch. Redirects, media, anything not
+// HTML and pages with no text are skipped.
+//
+// The work is done in slices of the file, each by a child process: @openzim/libzim 4.7 keeps
+// about 0.5 KB of native memory for every entry it hands out, GC or not, which for
+// Wikipedia's 30 million entries is more than a container has. A child stops at RSS_MB
+// (some 4 million entries), and its memory goes with it. Each first spends about 50 s
+// loading the cluster order, so a slice is as long as memory allows.
 import { Archive } from "@openzim/libzim";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
-const [zim, out, limitArg] = process.argv.slice(2);
+const RSS_MB = 2500; // where a child stops; qmd-library's limit is 4 GB
+const [zim, out, limitArg, fromArg] = process.argv.slice(2);
 if (!zim || !out) {
   console.error("usage: zim-to-md.ts <zim> <folder> [limit]");
   process.exit(2);
 }
-const limit = limitArg ? Number(limitArg) : Infinity;
+const limit = limitArg && limitArg !== "all" ? Number(limitArg) : Infinity;
 
 // What a reader of the text has no use for: scripts, pictures, footnote markers, edit links,
 // and the navigation boxes and reference lists at the foot of an article.
@@ -61,49 +69,71 @@ function fileFor(path: string): [string, string] {
   return [hash.slice(0, 2), `${name}.md`];
 }
 
-const archive = new Archive(zim);
-const kept = new Set<string>();
-let seen = 0, written = 0, same = 0;
 const start = Date.now();
-const report = () => {
+const report = (seen: number, written: number, same: number) => {
   const s = (Date.now() - start) / 1000;
   console.log(`${seen} articles (${written} written, ${same} unchanged) in ${s.toFixed(0)}s, ${(seen / s).toFixed(0)}/s`);
 };
 
-// Cluster order reads each compressed cluster once, the fast way through a whole file.
-for (const entry of archive.iterEfficient()) {
-  if (seen >= limit) break;
-  if (entry.isRedirect) continue;
-  const item = entry.item;
-  if (!item.mimetype.startsWith("text/html")) continue;
-  const html = item.data.toString();
-  // A page with no heading is a link to a section of another article, not an article.
-  if (!/<h1\b/i.test(html)) continue;
-  const text = markdown(entry.title || entry.path, html);
-  seen++;
-  const [shard, name] = fileFor(entry.path);
-  const rel = `${shard}/${name}`;
-  kept.add(rel);
-  const file = join(out, rel);
-  let old: string | undefined;
-  try { old = readFileSync(file, "utf8"); } catch { /* new */ }
-  if (old === text) { same++; } else {
-    mkdirSync(join(out, shard), { recursive: true });
-    writeFileSync(`${file}.tmp`, text);
-    renameSync(`${file}.tmp`, file);
-    written++;
+if (fromArg === undefined) {
+  // The parent: hand out slices in cluster order (each compressed cluster read once, the fast
+  // way through a whole file) until the file or the limit runs out.
+  const entries = new Archive(zim).entryCount;
+  let from = 0, seen = 0, written = 0, same = 0;
+  while (from < entries && seen < limit) {
+    const left = limit === Infinity ? "all" : String(limit - seen);
+    const child = spawnSync(process.execPath, [process.argv[1], zim, out, left, String(from)],
+      { stdio: ["ignore", "pipe", "inherit"], maxBuffer: 1 << 20 });
+    const last = child.stdout.toString().trim().split("\n").pop() ?? "";
+    if (child.status !== 0 || !last.startsWith("{")) {
+      console.error(`slice from entry ${from} failed (exit ${child.status ?? child.signal})`);
+      process.exit(1);
+    }
+    const r = JSON.parse(last);
+    if (r.next <= from) { console.error(`slice from entry ${from} made no progress`); process.exit(1); }
+    seen += r.seen; written += r.written; same += r.same; from = r.next;
+    report(seen, written, same);
   }
-  if (seen % 10000 === 0) report();
-}
-report();
-
-if (limit === Infinity) {
-  let gone = 0;
-  for (const shard of readdirSync(out)) {
-    if (!/^[0-9a-f]{2}$/.test(shard)) continue;
-    for (const name of readdirSync(join(out, shard))) {
-      if (!kept.has(`${shard}/${name}`)) { rmSync(join(out, shard, name)); gone++; }
+  if (limit === Infinity) {
+    let gone = 0;
+    for (const shard of readdirSync(out)) {
+      if (!/^[0-9a-f]{2}$/.test(shard)) continue;
+      for (const name of readdirSync(join(out, shard))) {
+        const file = join(out, shard, name);
+        if (statSync(file).mtimeMs < start) { rmSync(file); gone++; }
+      }
+    }
+    console.log(`${gone} files of articles no longer in the ZIM deleted`);
+  }
+} else {
+  // A child: one slice, then its counts and where the next slice starts, as JSON.
+  const archive = new Archive(zim);
+  const end = archive.entryCount;
+  let i = Number(fromArg), seen = 0, written = 0, same = 0;
+  for (; i < end && seen < limit; i++) {
+    if (i % 10000 === 0 && process.memoryUsage.rss() > RSS_MB * 1048576) break;
+    const entry = archive.getEntryByClusterOrder(i);
+    if (entry.isRedirect) continue;
+    const item = entry.item;
+    if (!item.mimetype.startsWith("text/html")) continue;
+    const html = item.data.toString();
+    // A page with no heading is a link to a section of another article, not an article.
+    if (!/<h1\b/i.test(html)) continue;
+    const text = markdown(entry.title || entry.path, html);
+    seen++;
+    const [shard, name] = fileFor(entry.path);
+    const file = join(out, shard, name);
+    let old: string | undefined;
+    try { old = readFileSync(file, "utf8"); } catch { /* new */ }
+    if (old === text) {
+      // Touched, so a whole run's sweep knows the article is still in the ZIM.
+      const now = new Date(); utimesSync(file, now, now); same++;
+    } else {
+      mkdirSync(join(out, shard), { recursive: true });
+      writeFileSync(`${file}.tmp`, text);
+      renameSync(`${file}.tmp`, file);
+      written++;
     }
   }
-  console.log(`${gone} files of articles no longer in the ZIM deleted`);
+  console.log(JSON.stringify({ seen, written, same, next: i }));
 }
