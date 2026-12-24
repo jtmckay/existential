@@ -178,6 +178,23 @@ What only you can do, once: make a folder for audiobooks and one for podcasts th
 as a library in its *Settings → Libraries*, and follow your podcasts. Then install the stack's
 CA and its app on your phone. More: [Audiobookshelf](../services/audiobookshelf.md).
 
+## Your music
+
+Your music collection, played from your phone or a browser at `https://navidrome.<domain>`,
+from your own server, with no streaming service involved.
+
+```bash
+./existential.sh service on navidrome
+docker compose up -d
+```
+
+It needs [Caddy](../hosting/caddy.md) for that address. Turning it on asks for the NAS folder
+your music is in, if you have a NAS; new music there shows up within the hour.
+
+What only you can do, once: put your music in that folder, then install the stack's CA and
+[Tempus](https://github.com/eddyizm/tempus) on your phone and sign in to it with your login.
+More: [Navidrome](../services/navidrome.md).
+
 ## Talk to the house
 
 Ask out loud and the house answers, through your own [Home Assistant](../services/homeassistant.md):

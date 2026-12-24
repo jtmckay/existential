@@ -241,6 +241,7 @@ declare -a CHECKS=(
     "automation-host-alloy	services/automation/docker-compose.exist.yml	grafana/alloy	github	grafana/alloy	v"
     "playwright	ai/playwright/docker-compose.exist.yml	mcr.microsoft.com/playwright/mcp	github	microsoft/playwright-mcp	v"
     "mealie	services/mealie/docker-compose.exist.yml	ghcr.io/mealie-recipes/mealie	github	mealie-recipes/mealie	v"
+    "navidrome	services/navidrome/docker-compose.exist.yml	deluan/navidrome	github	navidrome/navidrome	bare"
     "nextcloud	nas/nextcloud/docker-compose.exist.yml	nextcloud	hub_clean	library/nextcloud	bare"
     "nextcloud-redis	nas/nextcloud/docker-compose.exist.yml	redis	hub_clean	library/redis	-alpine3.23"
     "ntfy	services/ntfy/docker-compose.exist.yml	binwiederhier/ntfy	github	binwiederhier/ntfy	v"

@@ -105,6 +105,7 @@ cron:
       TARGETS: |
         kuma uptime_kuma_data/kuma.db
         audiobookshelf audiobookshelf_config_data/absdatabase.sqlite
+        navidrome navidrome_data/navidrome.db
     ---
 
     Copy every SQLite database listed nightly, consistently, and rclone it to the backup
@@ -118,6 +119,7 @@ cron:
       TARGETS: |
         kuma uptime_kuma_data/kuma.db
         audiobookshelf audiobookshelf_config_data/absdatabase.sqlite
+        navidrome navidrome_data/navidrome.db
     ---
 
     The same databases weekly, kept 28 days.

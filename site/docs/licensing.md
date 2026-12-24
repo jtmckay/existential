@@ -75,6 +75,7 @@ across the network.
 | Immich | [immich](https://github.com/immich-app/immich) | AGPL-3.0 | 🟡 | Run unmodified; link to source. Bundles Valkey (BSD) + Postgres. |
 | IT-Tools | [it-tools](https://github.com/CorentinTh/it-tools) | GPL-3.0 | 🟢 | Client-side; GPL, no SaaS clause. |
 | Mealie | [mealie](https://github.com/mealie-recipes/mealie) | AGPL-3.0 | 🟡 | |
+| Navidrome | [navidrome](https://github.com/navidrome/navidrome) | GPL-3.0 | 🟢 | |
 | Ntfy | [ntfy](https://github.com/binwiederhier/ntfy) | Apache-2.0 / GPL-2.0 | 🟢 | |
 
 ## Storage

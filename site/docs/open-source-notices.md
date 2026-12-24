@@ -63,6 +63,7 @@ offer is required; attribution is given here.
 | Dashy | MIT | https://github.com/Lissy93/dashy |
 | Home Assistant | Apache-2.0 | https://github.com/home-assistant/core |
 | IT-Tools | GPL-3.0 | https://github.com/CorentinTh/it-tools |
+| Navidrome | GPL-3.0 | https://github.com/navidrome/navidrome |
 | Ntfy | Apache-2.0 / GPL-2.0 | https://github.com/binwiederhier/ntfy |
 | Chatterbox TTS | MIT | https://github.com/devnen/Chatterbox-TTS-Server |
 | ComfyUI | GPL-3.0 | https://github.com/comfyanonymous/ComfyUI |

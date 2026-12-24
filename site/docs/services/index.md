@@ -20,6 +20,7 @@ watches the stack under [Hosting](../hosting/index.md).
 - [Audiobookshelf](./audiobookshelf.md): podcasts and audiobooks, and where you stopped in each
 - [Immich](./immich.md): photos and videos
 - [Mealie](./mealie.md): recipes and meal plans
+- [Navidrome](./navidrome.md): your music, in a browser or a phone app
 - [Home Assistant](./homeassistant.md): the house, and voice
 - [Dashy](./dashy.md): a start page linking every app you have on
 - [IT-Tools](./it-tools.md): small developer utilities

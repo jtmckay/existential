@@ -1,0 +1,60 @@
+# Refs:
+#   Upstream: https://github.com/navidrome/navidrome
+#
+# Navidrome — your music on your own server, played in a browser at
+# https://navidrome.<domain>, or on a phone through its Subsonic API (Tempus, Symfonium).
+#
+# Services:
+#   navidrome — the server, its web player and the Subsonic API (/rest), on port 4533
+#
+# Volumes:
+#   navidrome_share (nfs: true) — your music, read-only at /music; rescanned every hour.
+#   navidrome_data (db: true) — its SQLite database (users, playlists, plays) and caches.
+#
+# Telemetry: off below, with the lookups that send your library's names out.
+
+services:
+  navidrome:
+    container_name: navidrome
+    image: docker.io/deluan/navidrome:0.66.0
+    restart: unless-stopped
+    # The image has no USER and runs whatever uid it is given (upstream's own example).
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    # Measured: ~15 MiB idle on an empty library. A scan and transcoding a stream for a
+    # phone (ffmpeg) are what move it.
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - exist
+    # entrypoint.sh creates the admin account from the login below on first boot,
+    # then execs the image's own /app/navidrome.
+    entrypoint: /entrypoint.sh
+    environment:
+      # A full rescan every hour: its file watcher does not see changes on a NAS share.
+      ND_SCANNER_SCHEDULE: "@every 1h"
+      # The anonymous usage report it sends upstream once a day.
+      ND_ENABLEINSIGHTSCOLLECTOR: "false"
+      # Last.fm, Deezer and ListenBrainz: artist pictures and bios, looked up by your
+      # library's artist and album names; NAVIDROME_ARTIST_LOOKUPS in services/navidrome/.env.
+      ND_ENABLEEXTERNALSERVICES: "${NAVIDROME_ARTIST_LOOKUPS:-false}"
+      # Your login (services/navidrome/.env); used only while no account exists.
+      NAVIDROME_ADMIN_USER: "${NAVIDROME_ADMIN_USER:-}"
+      NAVIDROME_ADMIN_PASSWORD: "${NAVIDROME_ADMIN_PASSWORD:-}"
+    volumes:
+      - navidrome_share:/music:ro
+      # SQLite — must be local; NFS breaks WAL locking.
+      - navidrome_data:/data
+      - ./entrypoint.sh:/entrypoint.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:4533/ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # ports disabled — access via https://navidrome.<domain> (Caddy)
+
+x-exist-volumes:
+  navidrome_share: { nfs: true }  # Your music, read-only; on the NAS, EXIST_NFS_SHARE_NAVIDROME.
+  navidrome_data: { db: true }

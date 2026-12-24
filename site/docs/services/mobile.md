@@ -4,12 +4,13 @@ sidebar_position: 3
 
 # On your phone
 
-These services ship Android apps, so the parts of the stack you reach for most come with you. None of this is deployed by Existential — they're clients you install.
+These services have Android apps, so the parts of the stack you reach for most come with you. None of this is deployed by Existential — they're clients you install.
 
 | App | What it gives you |
 |---|---|
 | [ntfy](./ntfy.md) | The stack's notifications: the digest, a run that needs you, something broken |
 | [Immich](./immich.md) | Your photos, and camera-roll backup |
+| [Navidrome](./navidrome.md) | Your music, through [Tempus](https://github.com/eddyizm/tempus) (free) or Symfonium (paid) |
 | [Audiobookshelf](./audiobookshelf.md) | Podcasts and audiobooks, picking up where you stopped, through its own app or Symfonium |
 | [Home Assistant](./homeassistant.md) | House controls and automations, plus presence detection from the phone itself |
 | [Obsidian](./obsidian.md) | The vault, editable offline; changes reconcile when the folder next syncs |

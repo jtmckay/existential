@@ -207,6 +207,12 @@ mealie.{$CADDY_DOMAIN} {
   reverse_proxy mealie:9000
 }
 
+navidrome.{$CADDY_DOMAIN} {
+  import internal_tls
+  import error_handling
+  reverse_proxy navidrome:4533
+}
+
 ntfy.{$CADDY_DOMAIN} {
   import internal_tls
   import error_handling

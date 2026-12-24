@@ -185,6 +185,7 @@ Everything else is an add-on: a service (`./existential.sh service on <slug>`) o
 | [Actual Budget](https://existential.company/docs/services/actual-budget) | Budgeting |
 | [Audiobookshelf](https://existential.company/docs/services/audiobookshelf) | Podcasts and audiobooks |
 | [Mealie](https://existential.company/docs/services/mealie) | Recipes and meal planning |
+| [Navidrome](https://existential.company/docs/services/navidrome) | Music |
 | [Dashy](https://existential.company/docs/services/dashy) | A start page for everything that's on |
 | [IT-Tools](https://existential.company/docs/services/it-tools) | Developer odds and ends |
 | [Caddy](https://existential.company/docs/hosting/caddy) | A hostname for each add-on, `https://<slug>.<domain>` |
