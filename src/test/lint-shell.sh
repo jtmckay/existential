@@ -34,8 +34,9 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 # A worker may have neither docker nor podman; CI's lint job always has docker.
-# :z on each mount: under SELinux (podman on Fedora) the container cannot read
-# it otherwise. Without SELinux it does nothing.
+# label=disable on each run: under SELinux (podman on Fedora) the container cannot read
+# a mount otherwise, and a relabel (:z) stops at a read-only mount inside the checkout
+# (a NAS share a host mounts under volumes/). Without SELinux it does nothing.
 # shellcheck source=../utils/adhoc.sh
 . src/utils/adhoc.sh
 if ! adhoc_find_runtime; then
@@ -62,7 +63,7 @@ trap 'rm -rf "$(dirname "$_canary")"' EXIT
 # Captured, not piped: shellcheck exits non-zero when it finds something, and
 # `set -o pipefail` would let that failure win over a successful grep — the
 # check would then report "not running" precisely when it IS working.
-_canary_out="$($DOCKER_CMD run --rm -v "$(dirname "$_canary")":/c:z -w /c \
+_canary_out="$($DOCKER_CMD run --rm --security-opt label=disable -v "$(dirname "$_canary")":/c -w /c \
     --entrypoint shellcheck "$SHELLCHECK_IMAGE" -S warning canary.sh 2>/dev/null || true)"
 if ! printf '%s' "$_canary_out" | grep -q SC2154; then
     echo "  FAIL  lint-shell: shellcheck did not flag the canary — the linter is not running" >&2
@@ -72,7 +73,7 @@ fi
 echo "  linting ${#FILES[@]} shell scripts at -S ${SEVERITY}"
 
 _rc=0
-$DOCKER_CMD run --rm -v "$ROOT":/repo:z -w /repo \
+$DOCKER_CMD run --rm --security-opt label=disable -v "$ROOT":/repo -w /repo \
     --entrypoint shellcheck "$SHELLCHECK_IMAGE" \
     -x -S "$SEVERITY" -f gcc "${FILES[@]}" || _rc=1
 
@@ -103,7 +104,7 @@ for _f in ${PLUGIN_LIB[@]+"${PLUGIN_LIB[@]}"}; do
     [ -s "${_pd}/${_f}" ] || { echo "  FAIL  lint-shell: plugin ${_f} was not written out" >&2; _rc=1; }
 done
 echo "  linting ${#PLUGIN_SCRIPTS[@]} plugin scripts and ${#PLUGIN_LIB[@]} plugin lib files (workspace.example/.decree/plugins/)"
-$DOCKER_CMD run --rm -v "$_pd":/plugins:z -w /plugins \
+$DOCKER_CMD run --rm --security-opt label=disable -v "$_pd":/plugins -w /plugins \
     --entrypoint shellcheck "$SHELLCHECK_IMAGE" \
     -x -S "$SEVERITY" -f gcc "${PLUGIN_SCRIPTS[@]}" ${PLUGIN_LIB[@]+"${PLUGIN_LIB[@]}"} \
     | sed 's#^scripts/\([^/]*\)/#workspace.example/.decree/plugins/\1.md: scripts.#' || _rc=1

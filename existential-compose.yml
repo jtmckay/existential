@@ -16,6 +16,9 @@ services:
     # escalates — the one sudo in the repo, exist.log-rotation.sh, is host-side.
     security_opt:
       - no-new-privileges:true
+      # Not relabelled (:z): a relabel stops at a read-only mount inside the checkout,
+      # such as a NAS share a host mounts under volumes/.
+      - label=disable
     restart: "no"
     # adhoc runs ephemeral one-shots (--entrypoint ""), never the decree daemon,
     # so the image's daemon HEALTHCHECK (PID 1 == decree) never applies here.
@@ -27,9 +30,9 @@ services:
       - SECRETS_DIR=/secrets
       - NTFY_URL=${EXIST_NTFY_URL:-}
     volumes:
-      - ./services/automation/secrets:/secrets:z
-      - ./src:/src:z
-      - .:/repo:z
+      - ./services/automation/secrets:/secrets
+      - ./src:/src
+      - .:/repo
 
     networks:
       - exist
