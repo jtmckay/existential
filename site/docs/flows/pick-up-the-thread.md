@@ -75,13 +75,16 @@ the file and line. Nothing to turn on: [qmd](../ai/qmd.md).
 Name a subject, *"planning domain definition language; I know Python"*, and a syllabus comes
 back: four to eight modules from first contact to real use, each with the docs, tutorials and
 videos the web has on it. Where nothing found teaches a step by doing, it writes a guide for
-it: one Markdown file of small steps, each one short snippet to copy, then what it did and how to
-check it. It lands in `workspace/ai/learn/<subject>/`, and your phone says so.
+it (three at most): one Markdown file of small steps, each one short snippet to copy, then what
+it did and how to check it. Say what you already use, *"I use NATS"*, and the guides build on
+it. It lands in `workspace/ai/learn/<subject>/`, and your phone says so; asking again on the same
+subject replaces it. On a CPU model it can take an hour.
 
 ```bash
 ./existential.sh plugin on learn
 ```
 
-Ask for one through the [automation API](../decree/api.md)'s `/learn`, or in a chat in Open
-WebUI. Every link in the syllabus is a page the search found; a guide is the model's, written
-from those pages, so check a step against the docs when it doesn't work.
+Ask Claude in code-server for one, or, from elsewhere, the [automation API](../decree/api.md)'s
+`/learn` (or Open WebUI, with its decree tools on). Every link in the syllabus is a page the
+search found; a guide is the model's, links and all, so check a step against the docs when it
+doesn't work.

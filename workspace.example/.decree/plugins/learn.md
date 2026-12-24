@@ -6,7 +6,7 @@ needs:
   - model
   - notify
 machine:
-  description: A syllabus for learning what the message names, from what the web has on it (docs, tutorials, videos), with a hands-on guide written where nothing found teaches a step; to workspace/ai/learn/<topic>/.
+  description: A syllabus for learning what the message names, from what the web has on it (docs, tutorials, videos), with a hands-on guide written where nothing found teaches a step; to workspace/ai/learn/<subject>/.
   data:
     workspace: {type: string, default: /workspace}
     ntfy_topic: {type: string, default: digest}
@@ -38,7 +38,7 @@ scripts:
     # `guides`) it writes a guide: one Markdown file of small steps, each one snippet to
     # copy, then what it did. A link in the syllabus is always one the search found.
     #
-    # Writes ai/learn/<slug>/syllabus.md and its guides, NN-<slug>.md, beside it; a
+    # Writes ai/learn/<subject>/syllabus.md and its guides, NN-<module>.md, beside it; a
     # second run on the same topic replaces them.
     #
     #   docker exec -i automation decree emit --machine learn <<<'planning domain definition language'
@@ -59,11 +59,13 @@ scripts:
 
     # ── what the web has ──────────────────────────────────────────────────────────
     # Short pages here: 25 of them fit the model's context beside the instructions.
-    : >"${run}/sources.md"
+    : >"${run}/search.md"
     for q in "${topic} official documentation" "${topic} tutorial for beginners" \
         "${topic} guide with examples" "${topic} site:youtube.com" "${topic} course lecture"; do
-        WEB_PAGE_CHARS=1500 web_search "$q" 5 >>"${run}/sources.md" || echo "learn: no results for: ${q}"
+        WEB_PAGE_CHARS=1500 web_search "$q" 5 >>"${run}/search.md" || echo "learn: no results for: ${q}"
     done
+    # A page two searches found goes to the model once.
+    awk '/^<source url="/ { keep = !seen[$0]++ } keep' "${run}/search.md" >"${run}/sources.md"
     # url<TAB>title of each page found, once.
     awk '/^<source url="/ { u = $0; sub(/^<source url="/, "", u); sub(/">$/, "", u); getline; sub(/^# /, ""); if (!seen[u]++) print u "\t" $0 }' \
         "${run}/sources.md" >"${run}/found.tsv"
@@ -80,7 +82,7 @@ scripts:
      \"modules\": [{\"title\": \"short\", \"goal\": \"what they can do after it, one sentence\",
        \"topics\": [\"the ideas it covers, short\"],
        \"resources\": [{\"url\": \"a URL from the pages given\", \"note\": \"what to read or watch there, and why\"}],
-       \"guide\": \"empty, or one sentence: the hands-on example a guide should walk through, when no page given teaches this module by doing\"}],
+       \"guide\": \"empty, or one sentence: the hands-on example a guide should walk through, when no page given teaches this module by doing; built on the tech the learner says they use, when they name any\"}],
      \"project\": \"one exercise at the end that uses every module\"}
     Four to eight modules, from first contact to real use, each building on the one before.
     Every url must be one of the pages given, copied exactly; never invent one, and leave out a page that is off the subject, a forum question or an advertisement.
@@ -105,7 +107,10 @@ scripts:
 
     # ── the guides ────────────────────────────────────────────────────────────────
     guide_system="You write a hands-on guide: one Markdown file a person follows at their keyboard to learn by doing.
-    - Start with a # title, one paragraph on what they will build and why it teaches the subject, and what to install, with the commands.
+    - Start with a # title, one paragraph on what they will build and why it teaches the subject, and what to install.
+    - For the subject's own tools, install only what the pages given show how to install, with their commands; for a tool they do not, name it and link the page given that names it. Never invent a package name or command for them. Prefer a tool that runs in the browser when a page given shows one.
+    - Where the learner names tech they use (a language, a database, a message bus), build the example on it, through its official client library, installed the usual way (pip, npm, go get); never reimplement its protocol. Assume the tech itself is installed and running.
+    - The guide stands on its own: never refer to an earlier guide, module or project they have not been shown.
     - Then numbered steps, each a ## Step N heading. A step is one small idea: a sentence or two on why, then ONE short code block (at most about fifteen lines) with its language, saying above it which file it goes in and whether to create the file, add to the end of it, or replace a named part.
     - After the block, a short What just happened paragraph, then how to run or check it and what they should see.
     - Build one working example a little at a time. Never show the whole program in one block; the last step runs the finished example and suggests two changes to try.
@@ -138,7 +143,8 @@ scripts:
             # Some models wrap the whole answer in one fence: only that outer one is taken off.
             awk 'NR == 1 && /^```/ { wrapped = 1; next } { line[++k] = $0 } END { if (wrapped && line[k] ~ /^```[[:space:]]*$/) k--; for (j = 1; j <= k; j++) print line[j] }' \
                 <<<"$guide" >"${out}.new/${name}"
-            printf '%s\t%s\n' "$i" "$name" >>"${run}/guides.tsv"
+            heading="$(sed -n 's/^# //p' "${out}.new/${name}" | head -n 1)"
+            printf '%s\t%s\t%s\n' "$i" "$name" "${heading:-$title}" >>"${run}/guides.tsv"
             n=$((n + 1))
             echo "learn: wrote ${name}"
         else
@@ -147,7 +153,7 @@ scripts:
     done < <(jq -r '.modules | to_entries[] | select(.value.guide != "") | "\(.key)\t\(.value.title | gsub("[\t\n]"; " "))\t\(.value.guide | gsub("[\t\n]"; " "))"' "${run}/plan.json")
 
     # ── syllabus.md ───────────────────────────────────────────────────────────────
-    jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {key: .[0], value: .[1]}) | from_entries' \
+    jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {key: .[0], value: {name: .[1], title: .[2]}}) | from_entries' \
         "${run}/guides.tsv" >"${run}/guides.json"
     jq -r --slurpfile guides "${run}/guides.json" --arg want "$want" --arg date "$(date +%F)" '
         def kind: if test("youtube\\.com/|youtu\\.be/|vimeo\\.com/") then "Video" else "Read" end;
@@ -161,7 +167,7 @@ scripts:
             "\(.value.goal // "")\n",
             (if (.value.topics // []) | length > 0 then "Covers: \(.value.topics | join(", ")).\n" else empty end),
             ((.value.resources[] | "- \(.url | kind): [\(.title | md)](\(.url)): \(.note // "")")),
-            (if $guides[0][.key | tostring] then "- Guide: [\($guides[0][.key | tostring])](./\($guides[0][.key | tostring])): \(.value.guide)" else empty end),
+            ($guides[0][.key | tostring] // empty | "- Guide: [\(.title | md)](./\(.name))"),
             ""),
         (if (.project // "") != "" then "## Put it together\n", .project, "" else empty end)
     ' "${run}/plan.json" >"${out}.new/syllabus.md"
@@ -179,7 +185,7 @@ scripts:
 
 A syllabus for learning what the message names, from what the web has on it (docs,
 tutorials, videos), with a hands-on guide written where nothing found teaches a step; to
-workspace/ai/learn/<topic>/syllabus.md and its guides beside it, with a pointer on ntfy's
+workspace/ai/learn/<subject>/syllabus.md and its guides beside it, with a pointer on ntfy's
 `digest` topic.
 
 ```bash

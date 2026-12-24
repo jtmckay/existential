@@ -61,7 +61,8 @@ services:
         notify__priority___title with min, low, default, high or urgent): send the body to
         the person's phone. you-were-here: write the you-were-here digest. remember: keep the
         body, one thing to remember, which comes back in the morning digest on a widening
-        schedule. news_feed: follow a new feed in the news, the body one line, its RSS or
+        schedule. learn: a syllabus for learning what the body names, with hands-on guides;
+        the body may also say what the person already uses, which the guides build on. news_feed: follow a new feed in the news, the body one line, its RSS or
         Atom URL, or a topic, its most (N/day, N/week or weekly) and the URL; it checks the feed has items
         before adding it, and a site's own page is no feed: ask for the feed's URL if unsure. comfy (the comfy
         tools): make an image (type image-text) or a video (type video-ltx-text) on the GPU,
