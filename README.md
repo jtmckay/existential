@@ -175,6 +175,7 @@ Everything else is an add-on: a service (`./existential.sh service on <slug>`) o
 |---|---|
 | [Nextcloud](https://existential.company/docs/storage/nextcloud) | File sync and sharing, or a Nextcloud elsewhere that `workspace/` syncs with |
 | [Collabora](https://existential.company/docs/storage/collabora) | Document editing in the browser |
+| [Kiwix](https://existential.company/docs/ai/kiwix) | Wikipedia offline, read and searched in a browser |
 | [Obsidian](https://existential.company/docs/services/obsidian) | The desktop app for `workspace/notes/` (not a container) |
 
 ### More apps and tools

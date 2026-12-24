@@ -32,12 +32,14 @@ format Kiwix publishes Wikipedia and many other sites in.
 English Wikipedia with pictures, by default. Space-separated, so another language, Wiktionary
 or a smaller copy (`wikipedia_en_all_nopic`) is one more word.
 
-The [kiwix_update](../plugins/index.md) host plugin keeps each at its newest copy, every Monday
-night. A new copy downloads beside the old one, resuming where a cut-off run stopped; it must
+The [kiwix_update](../plugins/index.md) host plugin, which runs in
+[automation-host](../hosting/host-daemon.md), keeps each at its newest copy, early every Monday
+morning. A new copy downloads beside the old one, resuming where a cut-off run stopped; it must
 match the sha256 Kiwix publishes for it, or it is deleted and downloaded again; and it is
 served before the old copy is deleted, so the library is never down for an update.
 
 ```bash
+./existential.sh service on automation-host
 ./existential.sh plugin on kiwix_update
 docker exec automation-host decree emit --machine kiwix_update </dev/null   # the first copy, now
 ```

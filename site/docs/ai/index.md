@@ -18,6 +18,7 @@ Model hosting, agents, chat, transcription and text-to-speech.
 | [Chatterbox](./chatterbox.md) | Text-to-speech |
 | [Qwen3-TTS](./qwen3-tts.md) | Expressive text-to-speech: a described, named or cloned voice |
 | [GLiNER](./gliner.md) | A small CPU classifier, decree's typed router |
+| [Kiwix](./kiwix.md) | Wikipedia offline, read and searched in a browser |
 | [ComfyUI](./comfyui.md) | Node-based image generation |
 | [Playwright](./playwright.md) | A browser for agents |
 | [Firecrawl](./firecrawl.md) | The web, searched and read, for agents. In Core |

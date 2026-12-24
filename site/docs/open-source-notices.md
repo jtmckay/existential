@@ -49,6 +49,8 @@ written request and we will provide it: **[insert contact email]**.
 | Collabora Online (CODE) | MPL-2.0 | https://github.com/CollaboraOnline/online |
 | Redis (`redis:8.10.3-alpine3.23`) | AGPLv3 *(option selected)* | https://github.com/redis/redis |
 | Firecrawl | AGPL-3.0 | https://github.com/firecrawl/firecrawl |
+| SearXNG (via Firecrawl) | AGPL-3.0 | https://github.com/searxng/searxng |
+| RabbitMQ (via Firecrawl) | MPL-2.0 | https://github.com/rabbitmq/rabbitmq-server |
 | Proxmox VE (host hypervisor) | AGPL-3.0 | https://git.proxmox.com |
 
 ## Permissive components (attribution)
@@ -63,6 +65,7 @@ offer is required; attribution is given here.
 | Dashy | MIT | https://github.com/Lissy93/dashy |
 | Home Assistant | Apache-2.0 | https://github.com/home-assistant/core |
 | IT-Tools | GPL-3.0 | https://github.com/CorentinTh/it-tools |
+| Kiwix (kiwix-serve) | GPL-3.0 | https://github.com/kiwix/kiwix-tools |
 | Navidrome | GPL-3.0 | https://github.com/navidrome/navidrome |
 | Ntfy | Apache-2.0 / GPL-2.0 | https://github.com/binwiederhier/ntfy |
 | Chatterbox TTS | MIT | https://github.com/devnen/Chatterbox-TTS-Server |

@@ -115,7 +115,7 @@ Every article of English Wikipedia, with its pictures, on your own server: read 
 an update downloads beside the copy you have; [Kiwix](../ai/kiwix.md) says how to give it that.
 
 ```bash
-./existential.sh service on kiwix
+./existential.sh service on kiwix automation-host
 ./existential.sh plugin on kiwix_update
 ```
 

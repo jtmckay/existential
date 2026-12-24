@@ -49,6 +49,7 @@ across the network.
 | ComfyUI | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | GPL-3.0 | 🟢 | GPL has no SaaS clause — safe to host. |
 | Firecrawl | [firecrawl](https://github.com/firecrawl/firecrawl) | AGPL-3.0 | 🟡 | Run unmodified; link to source. |
 | GLiNER | [GLiNER2](https://github.com/fastino-ai/GLiNER2) | Apache-2.0 | 🟢 | Model weights carry their own licenses. |
+| Kiwix | [kiwix-tools](https://github.com/kiwix/kiwix-tools) | GPL-3.0 | 🟢 | The software. The Wikipedia it serves is CC BY-SA 4.0: a mirror you offer others must credit Wikipedia and keep that license. |
 | llama.cpp | [llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT | 🟢 | Model weights carry their own licenses. |
 | Playwright | [playwright-mcp](https://github.com/microsoft/playwright-mcp) | Apache-2.0 | 🟢 | Bundles Chromium (BSD-3 and others). |
 | Model Gateway | first-party (`ai/model-gateway/gateway.ts`) | Your code | 🟢 | |
@@ -57,6 +58,7 @@ across the network.
 | Open WebUI | [open-webui](https://github.com/open-webui/open-webui) | BSD-3 + **branding clause** | 🔴 | For **>50 users** (rolling 30 days) you must **keep "Open WebUI" branding** or buy an enterprise license. White-label = enterprise license required. Hosting *with* branding intact is allowed. |
 | pi | [pi](https://github.com/earendil-works/pi) | MIT | 🟢 | CLI baked into the decree image. |
 | qmd | [qmd](https://github.com/tobi/qmd) | MIT | 🟢 | Embedding and reranking models carry their own licenses. |
+| SearXNG (via Firecrawl) | [searxng](https://github.com/searxng/searxng) | AGPL-3.0 | 🟡 | Run unmodified; link to source. Reached only over the `exist` bridge. |
 | Qwen3-TTS | [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) | Apache-2.0 | 🟢 | |
 | WhisperX | [whisperX-FastAPI](https://github.com/pavelzbornik/whisperX-FastAPI) | MIT | 🟢 | |
 | wyoming-piper | [wyoming-piper](https://github.com/rhasspy/wyoming-piper) | MIT | 🟢 | |
@@ -113,6 +115,7 @@ Bundled *inside* app stacks, not offered as standalone database services.
 | PostgreSQL | PostgreSQL License | 🟢 | Permissive. |
 | MariaDB | GPL-2.0 | 🟢 | GPL — hosting imposes no obligations. |
 | Valkey (via Immich) | BSD-3 | 🟢 | The open Redis fork. |
+| RabbitMQ (via Firecrawl) | MPL-2.0 | 🟢 | Firecrawl's job queue. |
 
 ## Compliance checklist
 
