@@ -19,8 +19,9 @@ secret_env: DECREE_GO_SECRET
 # 256 KiB, and it has no per-endpoint limit; every endpoint still needs its secret.
 limits: {max_body_bytes: 67108864}
 
-# MCP at /mcp, for code-server's agents and Open WebUI: a tool per endpoint below, run_status, and
-# what waits in attention/ as resources. Its secret is AUTOMATION_MCP_SECRET.
+# MCP at /mcp, for code-server's agents and Open WebUI: a tool per endpoint below that starts a
+# run (an `action: read` one is none), run_status, and what waits in attention/ as resources.
+# Its secret is AUTOMATION_MCP_SECRET.
 # No reply_machines: a model never answers an approval. Added or removed: restart.
 mcp: {}
 

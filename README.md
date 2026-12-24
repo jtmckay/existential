@@ -182,6 +182,7 @@ Everything else is an add-on: a service (`./existential.sh service on <slug>`) o
 | | |
 |---|---|
 | [Immich](https://existential.company/docs/services/immich) | Photos and video |
+| [Health](https://existential.company/docs/services/health) | Your phone's heart rate, sleep and screen time, charted |
 | [Actual Budget](https://existential.company/docs/services/actual-budget) | Budgeting |
 | [Audiobookshelf](https://existential.company/docs/services/audiobookshelf) | Podcasts and audiobooks |
 | [Mealie](https://existential.company/docs/services/mealie) | Recipes and meal planning |

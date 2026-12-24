@@ -20,9 +20,11 @@ Dashboards for [Prometheus](./prometheus.md) metrics and [Loki](./loki.md) logs,
 |---|---|---|
 | Prometheus datasource | `provisioning/datasources/prometheus.yaml` | Default datasource, 15s scrape interval |
 | Loki datasource | `provisioning/datasources/loki.yaml` | Log queries, max 1000 lines |
+| Health datasource | `provisioning/datasources/health.yaml` | The [health](../services/health.md) database, as `health_reader` (`SELECT` only) |
 | Decree Overview dashboard | `provisioning/dashboards/decree-overview.json` | Every decree run on every host that reports |
 | Decree Run Detail dashboard | `provisioning/dashboards/decree-run-detail.json` | One run's `events.jsonl` and script output, by run ID |
 | Hosts dashboard | `provisioning/dashboards/hosts.json` | Every host that reports: free disk space, CPU, RAM and VRAM, each GPU card's leases and a link to the GPUs page that takes one, containers running, plugins and crons per project ([Controller and Workers](./controller-and-workers.md)) |
+| Health dashboard | `provisioning/dashboards/health.json` | The phone's [health](../services/health.md) data: heart rate, steps, sleep, screen time by day and by app, exercise |
 | Notifications dashboard | `provisioning/dashboards/notifications.json` | Every notification the stack sent to ntfy: which topics, and what each said |
 | decree alerts | `provisioning/alerting/decree.yaml` | A failed run in a host's own project (`automation-host`), a backup with no `done` run in 48h, a container that stopped running on a host, or a host that stopped reporting → one ntfy notification |
 

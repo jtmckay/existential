@@ -19,6 +19,7 @@ watches the stack under [Hosting](../hosting/index.md).
 - [Actual Budget](./actual-budget.md): your budget
 - [Audiobookshelf](./audiobookshelf.md): podcasts and audiobooks, and where you stopped in each
 - [Immich](./immich.md): photos and videos
+- [Health](./health.md): your phone's heart rate, sleep and screen time, for Grafana
 - [Mealie](./mealie.md): recipes and meal plans
 - [Navidrome](./navidrome.md): your music, in a browser or a phone app
 - [Home Assistant](./homeassistant.md): the house, and voice

@@ -126,10 +126,18 @@ year, without the old one going away first.
 
 What your watch and phone record about you, on your own server instead of an app's: heart rate,
 steps, sleep, exercise and screen time, kept as your phone sent them, charted in Grafana and
-summed up for each day in `workspace/.health/daily/`. A companion app on the phone sends it to a
-webhook here; [Health](../services/health.md) has the address to give it.
+summed up for each day in `workspace/.health/daily/`, where your agents can read it. A
+companion app on the phone sends it to a webhook here.
 
 ```bash
 ./existential.sh service on health
 ./existential.sh plugin on health_ingest
+docker compose up -d
 ```
+
+It needs [Caddy](../hosting/caddy.md) for the phone to reach it, and
+[Grafana](../hosting/grafana.md) for the charts.
+
+What only you can do, once: install the stack's CA and
+[Life Dashboard](https://github.com/owen282000/life-dashboard-companion-app) on your phone,
+and give it the address and secret [Health](../services/health.md) names.

@@ -9,7 +9,7 @@
 #   health_pg_data (db: true) — the database. Rebuilt from the raw payloads health_ingest
 #   keeps in workspace/.health/raw/ (`reingest: true`), so it is never the only copy.
 #
-# Access: http://health-postgres:5432 on the exist network only; no published port.
+# Access: health-postgres:5432 (Postgres) on the exist network only; no published port.
 # Telemetry: Postgres has none.
 
 services:
@@ -18,7 +18,7 @@ services:
     image: docker.io/library/postgres:17.12
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     restart: unless-stopped
-    # Same image and settings as mealie-postgres, ~100 MiB idle.
+    # Postgres 17, as mealie-postgres; about 40 MiB idle.
     deploy:
       resources:
         limits:

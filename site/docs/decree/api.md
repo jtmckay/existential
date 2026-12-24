@@ -14,7 +14,7 @@ queues through the daemon's socket, and decree runs it. The host has one too, th
 
 The endpoints are `workspace/.decree/decree-go.yml`, copied once from
 `workspace.example/.decree/decree-go.yml`. Each [plugin](../plugins/index.md) you have on adds its own
-(`endpoints:`) and takes them away when it goes off. Edits are picked up without a restart, and
+(`x-exist-endpoints:`) and takes them away when it goes off. Edits are picked up without a restart, and
 `GET /openapi.json` lists them all, and the [Run page](#the-run-page)
 (`https://automation.<domain>/`) turns that list into a form for each. Among them:
 
@@ -26,6 +26,7 @@ The endpoints are `workspace/.decree/decree-go.yml`, copied once from
 | `/learn` | `learn`: [a syllabus](../flows/pick-up-the-thread.md#learn-something-new) for what the body names |
 | `/recipe-find`, `/meal-plan`, `/meal-plan/{start}/{days}`, `/grocery-list`, `/grocery-list/{start}/{days}` | `recipe_find`, `meal_plan`, `grocery_list`: [dinner](../flows/home.md#dinner) |
 | `/nutrition`, `/nutrition/{slug}` | `nutrition`: [a dry run](../flows/home.md#nutrition-for-each-recipe) of every recipe's nutrition, or one recipe's |
+| `/health/ingest` (POST, its own secret), `/health/recent`, `/health/day/{date}` (GET) | `health_ingest`: [the phone's health data](../services/health.md) in, the summaries out |
 | `/notify`, `/notify/{title}`, `/notify/{priority}/{title}` | `notify`: an ntfy push, high priority unless one is named (`min`, `low`, `default`, `high`, `urgent`) |
 
 Every request carries `Authorization: Bearer <secret>`. The default secret is
@@ -54,7 +55,8 @@ and keeps it in the browser.
 ## For AI agents (MCP)
 
 The same endpoints are MCP tools at `/mcp`, behind their own secret,
-`AUTOMATION_MCP_SECRET`: one tool per endpoint (`/look-back/{period}` is
+`AUTOMATION_MCP_SECRET`: one tool per endpoint that starts a run (a `GET` that reads, like
+`/health/recent`, is not one) (`/look-back/{period}` is
 `look_back__period`), `run_status` for a run's progress, and what waits for you in
 `attention/` as resources. [code-server](../services/code-server.md) hands it to `claude` and
 `opencode` as `decree`, and [Open WebUI](../ai/open-web-ui.md#decree-from-a-chat) offers it in
