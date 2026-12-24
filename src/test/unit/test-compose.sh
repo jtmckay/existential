@@ -151,6 +151,16 @@ assert_contains "db volume stays a bind" "/host/realrepo/volumes/foo_sql_data:/s
 assert_no_dir() { if [[ -d "$2" ]]; then _fail "$1" "unexpected dir: $2"; else _ok "$1"; fi; }
 assert_no_dir "no local dir for a nas volume" "$repo/volumes/foo_files_data"
 
+# Rootless podman cannot mount NFS: the host's mount at /mnt/existential/<name>, bound rslave.
+repo="$(nas_repo)"
+printf 'EXIST_IS_SERVICES_FOO=true\nEXIST_NFS_ADDRESS=10.0.0.5\nEXIST_NFS_PATH_FOO_FILES_DATA=/tank/cloud\nEXIST_NFS_PATH_FOO_THEMES_DATA=none\nEXIST_NFS_SHARE_FOO_PHOTOS=/tank/photos\n' > "$repo/.env.shared"
+ROOTLESS_PODMAN=true tsx "$GC" "$repo" docker-compose.yml "/host/realrepo" >/dev/null 2>&1 || true
+compose="$(cat "$repo/docker-compose.yml" 2>/dev/null || true)"
+assert_contains "rootless podman: a nas volume binds the host's mount, rslave, no relabel" "/mnt/existential/foo_files_data:/files:rslave" "$compose"
+assert_contains "rootless podman: a _share too" "/mnt/existential/foo_photos_share:/photos:rslave" "$compose"
+if grep -q '^volumes:' <<<"$compose"; then _fail "rootless podman: no top-level nfs volume"
+else _ok "rootless podman: no top-level nfs volume"; fi
+
 repo="$(nas_repo)"
 printf 'EXIST_IS_SERVICES_FOO=true\nEXIST_NFS_ADDRESS=10.0.0.5\nEXIST_NFS_PATH_FOO_FILES_DATA=/tank/cloud\nEXIST_NFS_PATH_FOO_THEMES_DATA=none\nEXIST_NFS_SHARE_FOO_PHOTOS=none\n' > "$repo/.env.shared"
 tsx "$GC" "$repo" docker-compose.yml "/host/realrepo" >/dev/null 2>&1 || true

@@ -608,6 +608,23 @@ printf 'EXIST_NFS_ADDRESS=10.0.0.5\nEXIST_NFS_SHARE_FOO_PHOTOS=/photos\n' > "${F
 _rc=0; _out="$(_source_existential "$FAKE_NAS" "${_nas_stub}; _check_nas" 2>&1)" || _rc=$?
 assert_eq "...but one writable mount anywhere still needs a write" "1" "$_rc"
 
+# Rootless podman: the host's mount at /mnt/existential/<name>, checked through a bind. The stub's
+# findmnt plays the host: /good is mounted, /photos is not.
+_host_stub='podman() { [[ "$1 $2" == "run --rm" ]] && echo "1000:1000 770 1 1 1"; return 0; }
+findmnt() { local m="${@: -1}"; [[ "$m" == */existential/foo_data ]] && echo "10.0.0.5:/good"; return 0; }
+DOCKER_CMD=podman; ROOTLESS_PODMAN=true'
+printf 'EXIST_NFS_ADDRESS=10.0.0.5\nEXIST_NFS_PATH_FOO_DATA=/good\n' > "${FAKE_NAS}/.env.shared"
+_rc=0; _out="$(_source_existential "$FAKE_NAS" "${_host_stub}; _check_nas" 2>&1 </dev/null)" || _rc=$?
+assert_eq "rootless podman: a folder the host has mounted passes" "0" "$_rc"
+printf 'services:\n  foo:\n    volumes:\n      - foo_photos_share:/photos:ro\n' > "${FAKE_NAS}/services/foo/docker-compose.exist.yml"
+printf 'EXIST_NFS_ADDRESS=10.0.0.5\nEXIST_NFS_SHARE_FOO_PHOTOS=/photos\n' > "${FAKE_NAS}/.env.shared"
+_rc=0; _out="$(_source_existential "$FAKE_NAS" "${_host_stub}; _check_nas" 2>&1 </dev/null)" || _rc=$?
+assert_eq "...one it has not stops the build" "1" "$_rc"
+assert_eq "...showing the fstab line, read-only for a :ro volume" "1" \
+    "$(grep -c "10.0.0.5:/photos /mnt/existential/foo_photos_share nfs ro,_netdev,nofail 0 0" <<< "$_out")"
+_rc=0; _out="$(_source_existential "$FAKE_NAS" "${_host_stub}; EXIST_HOST_ADDRESS=10.0.0.9; _check_nas" 2>&1 </dev/null)" || _rc=$?
+assert_eq "...but in automation-host, where the host's mounts are out of sight, nothing is checked" "0:" "${_rc}:${_out}"
+
 # ── Section: run_initials ─────────────────────────────────────────────────────
 # An exist.initial.sh that reads stdin (a docker compose run does) must not eat the
 # list of services still to initialize.

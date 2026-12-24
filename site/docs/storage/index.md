@@ -18,7 +18,7 @@ own files in `workspace/`. Two things change that, both optional: a NAS, for the
 Data lives under `<repo>/volumes/<name>`. With a NAS, the volumes marked `nfs: true` (bulk
 files: Nextcloud, photos, media) can live on it instead. Databases never do: NFS breaks their
 locking. Any NFS NAS works, and Docker Compose mounts the export itself, so there is nothing to
-set up on this host.
+set up on this host, except under [rootless Podman](#rootless-podman).
 
 1. On the NAS, export a share over NFS to this host, and make a folder on it for each volume,
    owned by `EXIST_PUID:EXIST_PGID` (your user's uid:gid; `id -u`, `id -g`). Nothing in the
@@ -52,5 +52,15 @@ docker compose up -d
 ```
 
 `docker volume ls` shows the volume's full name.
+
+### Rootless Podman
+
+Rootless Podman cannot mount NFS: Linux allows no NFS mount inside a user namespace. There
+this host mounts each folder instead, at `/mnt/existential/<volume>`, from `/etc/fstab`, and
+the services bind that. Step 3 finds a folder that is not mounted yet, shows the commands
+that mount it now and at every boot (the NFS client package if it is missing: `nfs-common` on
+Ubuntu and Debian, `nfs-utils` on Fedora; the fstab line; `mount`), and runs them on Enter,
+through `sudo`, which asks for your password. A volume every service mounts read-only is
+mounted `ro`. Changing a path there is the fstab line, edited by you.
 
 Moving data between folders, or from `<repo>/volumes/` to the NAS, is yours to do.

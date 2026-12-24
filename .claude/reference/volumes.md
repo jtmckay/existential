@@ -26,7 +26,13 @@ write (removed) and, for a `_data` folder, a no-op `chmod` (NFS allows only the 
 nextcloud's installer chmods its data dir). A volume every template mounts `:ro`
 (`_nas_read_only`) must only list. A failure stops the run with the chown and the
 *Mapall* fix, because otherwise it surfaces minutes later inside one service's first start.
-Nothing on the host mounts the export, and `automation-host` does not see a NAS volume.
+Under rootless podman (no NFS mount in a user namespace) the host mounts each folder instead,
+at `/mnt/existential/<volume>` from an `/etc/fstab` line (`_netdev`, so it is up before the
+user's `podman-restart.service`), and the volume is a bind of that, `rslave`, with no relabel;
+`_check_nas` (`_nas_host_mount`) offers the line and the NFS client, and checks the folder
+through that bind. It is outside the checkout because a read-only mount under it stops every
+container that mounts the repo `:z`. `automation-host` sees no NAS volume, so under
+`pull_existential` the check is the host's last run's.
 
 A relative bind source is for **tracked config only** — a mounted config file, or a directory of
 them (`./hooks/`, `./provisioning/`). It is normalised (`../../<dir>` → `./<dir>`, prepending the

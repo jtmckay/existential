@@ -433,6 +433,13 @@ _install_cmd() {
             elif command -v pacman >/dev/null 2>&1;  then echo "${s:+$s }pacman -S --noconfirm $1"
             elif command -v zypper >/dev/null 2>&1;  then echo "${s:+$s }zypper install -y $1"
             elif command -v apk >/dev/null 2>&1;     then echo "${s:+$s }apk add $1"; fi ;;
+        nfs)
+            # The NFS client, mount.nfs: a NAS folder under rootless podman is the host's mount.
+            if command -v apt-get >/dev/null 2>&1;   then echo "${s:+$s }apt-get install -y nfs-common"
+            elif command -v dnf >/dev/null 2>&1;     then echo "${s:+$s }dnf install -y nfs-utils"
+            elif command -v pacman >/dev/null 2>&1;  then echo "${s:+$s }pacman -S --noconfirm nfs-utils"
+            elif command -v zypper >/dev/null 2>&1;  then echo "${s:+$s }zypper install -y nfs-client"
+            elif command -v apk >/dev/null 2>&1;     then echo "${s:+$s }apk add nfs-utils"; fi ;;
     esac
     return 0
 }
@@ -1077,14 +1084,24 @@ _stage_images() {
 # is not written until all of them pass. A _data folder must also take a chmod,
 # which NFS allows only its owner; a _share (your own files) needs a write; a
 # volume every template mounts `:ro` needs only a read.
+#
+# Rootless podman cannot mount NFS at all (the kernel allows no NFS mount in a user
+# namespace), so there the host mounts each folder at /mnt/existential/<name>, from /etc/fstab,
+# and generate-compose.ts binds that: a folder not mounted yet is offered here.
 _check_nas() {
     local f="${SCRIPT_DIR}/.env.shared" vol=existential-nas-check
-    local addr uid gid key dir out owner mode w c r ro fix bad=0
+    local addr uid gid key dir out owner mode w c r ro fix mnt host_mount=false bad=0
     addr="$(grep -m1 '^EXIST_NFS_ADDRESS=' "$f" 2>/dev/null | cut -d= -f2- | tr -d '[:space:]')"
     [[ -n "$addr" && "$addr" != none ]] || return 0
     uid="$(grep -m1 '^EXIST_PUID=' "$f" | cut -d= -f2- || true)"; uid="${uid:-1000}"
     gid="$(grep -m1 '^EXIST_PGID=' "$f" | cut -d= -f2- || true)"; gid="${gid:-1000}"
     adhoc_detect_runtime
+    if [[ "$DOCKER_CMD" == podman ]] && ${ROOTLESS_PODMAN:-false}; then
+        host_mount=true
+        # In automation-host (pull_existential) the host's mounts are out of sight; the
+        # host's own run checked them.
+        [[ -z "${EXIST_HOST_ADDRESS:-}" ]] || return 0
+    fi
     # The chmod sets the mode the folder already has: it changes nothing, it only
     # asks whether this uid may.
     local probe='t=/d/.existential-check; w=0; c=0
@@ -1096,8 +1113,15 @@ _check_nas() {
     echo "Checking the NAS folders on ${addr} as ${uid}:${gid}..."
     while IFS='=' read -r key dir; do
         [[ "$dir" == /* ]] || continue
-        $DOCKER_CMD volume rm -f "$vol" >/dev/null 2>&1
-        if ! out="$({ $DOCKER_CMD volume create --driver local --opt type=nfs \
+        _nas_read_only "$key" && ro=1 || ro=0
+        if $host_mount; then
+            mnt="/mnt/existential/$(_nas_volume "$key")"
+            _nas_host_mount "$addr" "${dir%/}" "$mnt" "$key" "$ro" || { bad=1; continue; }
+            out="$($DOCKER_CMD run --rm --userns keep-id --user "${uid}:${gid}" --entrypoint "" -v "${mnt}:/d" \
+                    localhost/existential/decree:local sh -c "$probe" 2>&1)" || true
+        fi
+        $host_mount || $DOCKER_CMD volume rm -f "$vol" >/dev/null 2>&1
+        if ! $host_mount && ! out="$({ $DOCKER_CMD volume create --driver local --opt type=nfs \
                         --opt "o=addr=${addr},rw,nfsvers=4" --opt "device=:${dir}" "$vol" >/dev/null &&
                       $DOCKER_CMD run --rm --user "${uid}:${gid}" --entrypoint "" -v "${vol}:/d" \
                         localhost/existential/decree:local sh -c "$probe"; } 2>&1)"; then
@@ -1108,9 +1132,8 @@ _check_nas() {
             echo "      The folder must exist on the NAS and be exported over NFS to this host."
             continue
         fi
-        $DOCKER_CMD volume rm -f "$vol" >/dev/null 2>&1
+        $host_mount || $DOCKER_CMD volume rm -f "$vol" >/dev/null 2>&1
         read -r owner mode w c r <<< "$(printf '%s\n' "$out" | tail -1)"
-        _nas_read_only "$key" && ro=1 || ro=0
         if [[ "$ro" == 1 && "$r" == 1 ]] ||
            [[ "$ro" == 0 && "$w" == 1 && ( "$c" == 1 || "$key" == EXIST_NFS_SHARE_* ) ]]; then
             echo "  ✓ ${key}  ${dir}"
@@ -1139,15 +1162,57 @@ _check_nas() {
     return 1
 }
 
-# _nas_read_only <EXIST_NFS_…key> — true when the key's volume is mounted, and
-# only ever `:ro`, by the service templates (the inverse of generate-compose.ts's nfsKey).
-_nas_read_only() {
-    local v mounts
+# _nas_volume <EXIST_NFS_…key> — the volume it is for (the inverse of generate-compose.ts's nfsKey).
+_nas_volume() {
+    local v
     case "$1" in
         EXIST_NFS_SHARE_*) v="${1#EXIST_NFS_SHARE_}_SHARE" ;;
         *)                 v="${1#EXIST_NFS_PATH_}" ;;
     esac
-    v="$(printf '%s' "$v" | tr 'A-Z' 'a-z')"
+    printf '%s' "$v" | tr 'A-Z' 'a-z'
+}
+
+# _nas_host_mount <addr> <dir> <mountpoint> <key> <ro> — 0 when <addr>:<dir> is mounted at
+# <mountpoint>, as the host mounts it for rootless podman. When it is not: the commands
+# that mount it now and at every boot (an /etc/fstab line, plain `_netdev`, so it is up
+# before the user's podman-restart.service), run on a yes, through sudo, which asks for its
+# own password. Without a terminal, or on n, nothing runs and it is 1. The mountpoint is
+# outside the checkout: a read-only mount under it stops every container that mounts the
+# repo with a relabel (`:z`), which then cannot label it.
+_nas_host_mount() {
+    local addr="$1" dir="$2" mnt="$3" key="$4" ro="$5" a c cmds="" line
+    ls "$mnt" >/dev/null 2>&1   # an automount mounts on the first look
+    findmnt -n -o SOURCE --mountpoint "$mnt" 2>/dev/null | grep -qxF "${addr}:${dir}" && return 0
+    echo "  ✗ ${key}  ${addr}:${dir} is not mounted at ${mnt}"
+    echo "      Rootless podman cannot mount NFS, so this host does, from /etc/fstab."
+    [[ -x /sbin/mount.nfs || -x /usr/sbin/mount.nfs ]] || {
+        c="$(_install_cmd nfs)"
+        [[ -n "$c" ]] || { echo "      Install the NFS client (nfs-common, or nfs-utils) with your package manager first."; return 1; }
+        cmds="${c}"$'\n'
+    }
+    line="${addr}:${dir} ${mnt} nfs $([[ "$ro" == 1 ]] && echo ro,)_netdev,nofail 0 0"
+    grep -qsF " ${mnt} " /etc/fstab || cmds="${cmds}sudo mkdir -p '${mnt}' && echo '${line}' | sudo tee -a /etc/fstab >/dev/null"$'\n'
+    command -v systemctl >/dev/null 2>&1 && cmds="${cmds}sudo systemctl daemon-reload"$'\n'
+    cmds="${cmds}sudo mount '${mnt}'"$'\n'
+    echo "      This mounts it now and at boot:"
+    printf '%s' "$cmds" | sed 's/^/        /'
+    [[ -t 0 ]] || return 1
+    read -r -p "      Mount it [Y/n]: " a || a=n
+    case "$a" in n|N|no|No) return 1 ;; esac
+    while IFS= read -r c; do
+        [[ -n "$c" ]] || continue
+        bash -c "$c" || { echo "      ✗ That failed: $c"; return 1; }
+    done <<< "$cmds"
+    findmnt -n -o SOURCE --mountpoint "$mnt" 2>/dev/null | grep -qxF "${addr}:${dir}" && return 0
+    echo "      ✗ Still not mounted: is ${dir} exported over NFS to this host?"
+    return 1
+}
+
+# _nas_read_only <EXIST_NFS_…key> — true when the key's volume is mounted, and
+# only ever `:ro`, by the service templates.
+_nas_read_only() {
+    local v mounts
+    v="$(_nas_volume "$1")"
     mounts="$(_find_service_dirs | while IFS= read -r d; do
         grep -hE "^[[:space:]]*- ${v}:" "${d}/docker-compose.exist.yml" 2>/dev/null
     done)"

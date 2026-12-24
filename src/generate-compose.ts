@@ -295,9 +295,17 @@ function adjustVolume(vol: VolumeEntry, ctx: VolumeContext): VolumeEntry {
           process.stderr.write(`ERROR: ${ctx.servicePrefix} mounts a subpath of NAS volume '${name}'; mount the whole volume.\n`);
           process.exit(1);
         }
+        const opts = parts.slice(2).join(',').split(',').filter(o => o === 'ro');
+        if (ctx.rootlessPodman) {
+          // Rootless podman cannot mount NFS (no NFS mount in a user namespace): the host
+          // mounts the folder at /mnt/existential/<name> (existential.sh's _check_nas offers
+          // it), bound here without a relabel (NFS takes none), rslave so a mount the host
+          // makes after the container started still reaches it. Never created here: not
+          // mounted, the container stops instead of writing to the local disk.
+          return [`/mnt/existential/${name}`, parts[1], [...opts, 'rslave'].join(',')].join(':');
+        }
         ctx.nfsPaths[name] = nasPath;
         // SELinux relabels are bind options; nocopy keeps the image's files off the NAS.
-        const opts = parts.slice(2).join(',').split(',').filter(o => o === 'ro');
         return [name, parts[1], [...opts, 'nocopy'].join(',')].join(':');
       }
     }
@@ -708,7 +716,8 @@ function mergeEnv(repoRoot: string, enabled: string[]): void {
 // We never use Docker-managed (opaque) volumes. adjustVolume places each named
 // volume by its x-exist-volumes declaration:
 //   • nfs: true + EXIST_NFS_ADDRESS + a path in EXIST_NFS_PATH_<NAME>:
-//       a top-level `local` volume with NFS driver_opts — Compose mounts the export
+//       a top-level `local` volume with NFS driver_opts — Compose mounts the export;
+//       under rootless podman, which cannot, a bind of the host's mount at /mnt/existential/<name>
 //   • everything else: → <hostRepoRoot>/volumes/<name>  (dir created locally)
 
 // ── Archive rotation ───────────────────────────────────────────────────────────
