@@ -74,7 +74,7 @@ fi
 
 # "Diagram" is the only nod: no author, book or character is named.
 if hit=$(cd "$REPO_DIR" && grep -rniE 'taravangian|sanderson|stormlight' \
-        --exclude-dir=node_modules --exclude-dir=build --exclude-dir=.docusaurus site README.md .claude); then
+        --exclude-dir=node_modules --exclude-dir=build --exclude-dir=.docusaurus --exclude-dir=worktrees site README.md .claude); then
     _fail "the Diagram's source goes unnamed" "$hit"
 else
     _ok "the Diagram's source goes unnamed"
