@@ -73,6 +73,19 @@ if [[ -f .decree/lib/pi.sh ]]; then
   ( . .decree/lib/pi.sh && pi_configure ) || echo "[entrypoint] pi not configured" >&2
 fi
 
+# A new decree (the image's) installs once before its daemon starts, as decree's upgrade
+# asks: decree install takes this version's official plugins, which decree-go checks against,
+# and installs each plugin on its new base. Only on a change of version, so a restart leaves
+# what is installed alone.
+v="$(decree --version 2>/dev/null || true)"
+if [[ -n "$v" && -d .decree/plugins && "$v" != "$(cat .decree/cache/installed-version 2>/dev/null || true)" ]]; then
+  if decree install --no-color </dev/null 2>&1 | grep -v '^installed '; [[ ${PIPESTATUS[0]} == 0 ]]; then
+    mkdir -p .decree/cache && echo "$v" > .decree/cache/installed-version
+  else
+    echo "[entrypoint] decree install failed for ${v}; the daemon starts on what was installed" >&2
+  fi
+fi
+
 # The daemon runs each machine's order files at start (decree's `decree_order` plugin),
 # in order, each one waiting on the service it targets in its own wait_for_*
 # state. A plugin is installed by `./existential.sh plugin on`, or `decree install`
