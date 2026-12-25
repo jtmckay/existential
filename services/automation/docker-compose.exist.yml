@@ -7,6 +7,13 @@ services:
     # does not, and its zombies filled the container's 2048 pids.
     init: true
     image: localhost/existential/decree:local  # built from this folder by existential-adhoc
+    # The Dockerfile's HEALTHCHECK, here too: podman drops it from an OCI image (the published one).
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qsx decree /proc/[0-9]*/comm"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     working_dir: /workspace
     pull_policy: never
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
@@ -139,6 +146,13 @@ services:
     # As automation: an init reaps orphaned steps, which decree as PID 1 left as zombies.
     init: true
     image: localhost/existential/decree:local  # built from this folder by existential-adhoc
+    # The Dockerfile's HEALTHCHECK, here too: podman drops it from an OCI image (the published one).
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qsx decree /proc/[0-9]*/comm"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     pull_policy: never
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     # Its reports, leases and notifications name the host, not the container.
