@@ -18,7 +18,7 @@ const QMD_DB = "/cache/qmd/index.sqlite", STATE = "/cache/vectors.sqlite";
 const QDRANT = process.env.QMD_LIBRARY_QDRANT_URL ?? "http://qmd-library-vectors:6333";
 const EMBED = (process.env.QMD_LIBRARY_EMBED_URLS ?? "http://qmd-library-embed:8100,http://qmd-library-embed:8101,http://qmd-library-embed:8102,http://qmd-library-embed:8103").split(",");
 const QMD = "http://qmd-library:8181", QMD_HOST = "qmd-library:8181";
-const COL = "library", DIM = 768, CHUNK = 3000;
+const COL = "library", DIM = 768, CHUNK = 2000;
 const list = (s?: string) => (s ?? "").split(/[,\s]+/).filter(Boolean);
 const collections = () => { const k = new Set(list(process.env.QMD_LIBRARY_KEYWORDS_ONLY)); return list(process.env.QMD_LIBRARY_COLLECTIONS).filter((c) => !k.has(c)); };
 const log = (m: string) => console.error(`[library] ${m}`);
@@ -28,6 +28,13 @@ async function json(method: string, url: string, body?: unknown, headers: Record
   const t = await r.text();
   if (!r.ok) throw new Error(`${method} ${url}: ${r.status} ${t.slice(0, 300)}`);
   return t ? JSON.parse(t) : {};
+}
+
+// A write to Qdrant, tried again on a dropped connection before it fails the run.
+async function retry<T>(f: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await f(); } catch (e) { if (i >= 4) throw e; await new Promise((r) => setTimeout(r, 2000 * (i + 1))); }
+  }
 }
 
 function state(): DatabaseSync {
@@ -91,9 +98,16 @@ async function ensureCollection() {
   for (const field of ["path", "collection"]) await json("PUT", `${QDRANT}/collections/${COL}/index`, { field_name: field, field_schema: "keyword" });
 }
 
+// A chunk the model cannot take whole (over its 2,048 tokens: a dense table) is cut, alone.
 async function embedTexts(server: string, texts: string[]): Promise<number[][]> {
-  const r = await json("POST", `${server}/v1/embeddings`, { input: texts });
-  return r.data.map((d: { embedding: number[] }) => d.embedding);
+  try {
+    const r = await json("POST", `${server}/v1/embeddings`, { input: texts });
+    return r.data.map((d: { embedding: number[] }) => d.embedding);
+  } catch (e) {
+    if (!/larger than the max context/.test((e as Error).message)) throw e;
+    if (texts.length === 1) return embedTexts(server, [texts[0].slice(0, Math.floor(texts[0].length * 0.6))]);
+    return (await Promise.all(texts.map((t) => embedTexts(server, [t])))).flat();
+  }
 }
 
 async function embed(until: number) {
@@ -128,7 +142,7 @@ async function embed(until: number) {
     if (stop) return [];
     if (Date.now() / 1000 >= until) { stop = "time"; return []; }
     if (!page.length) { page = todo(qmd, after, 2000); if (!page.length) { stop = "done"; return []; } }
-    const part = page.splice(0, 8); after = part[part.length - 1].id; return part;
+    const part = page.splice(0, 12); after = part[part.length - 1].id; return part;
   };
   const worker = async (k: number) => {
     for (let part = take(); part.length; part = take()) {
@@ -141,14 +155,14 @@ async function embed(until: number) {
         try { vecs = items.length ? await embedTexts(EMBED[k % EMBED.length], items.map((i) => i.input)) : []; break; }
         catch (e) { if (tries >= 5) { stop = stop || `the embedding servers stopped answering (${(e as Error).message.slice(0, 120)})`; return; } await new Promise((r) => setTimeout(r, 3000)); }
       }
-      if (items.length) await json("PUT", `${QDRANT}/collections/${COL}/points?wait=true`, {
+      if (items.length) await retry(() => json("PUT", `${QDRANT}/collections/${COL}/points?wait=true`, {
         points: items.map((it, i) => ({ id: uuid(`${it.d.collection}/${it.d.path}\0${it.d.hash}\0${it.seq}`), vector: vecs[i],
           payload: { path: `${it.d.collection}/${it.d.path}`, collection: it.d.collection, hash: it.d.hash, title: it.d.title, seq: it.seq, pos: it.pos, len: it.len } })),
-      });
+      }));
       for (const d of part) {
         // A changed article: its old text's points go once the new ones are in.
-        if (d.old) await json("POST", `${QDRANT}/collections/${COL}/points/delete?wait=true`, {
-          filter: { must: [{ key: "path", match: { value: `${d.collection}/${d.path}` } }], must_not: [{ key: "hash", match: { value: d.hash } }] } });
+        if (d.old) await retry(() => json("POST", `${QDRANT}/collections/${COL}/points/delete?wait=true`, {
+          filter: { must: [{ key: "path", match: { value: `${d.collection}/${d.path}` } }], must_not: [{ key: "hash", match: { value: d.hash } }] } }));
         mark.run(`${d.collection}/${d.path}`, d.hash, items.filter((i) => i.d === d).length);
       }
       docs += part.length; n += items.length;
@@ -159,7 +173,7 @@ async function embed(until: number) {
       }
     }
   };
-  await Promise.all(Array.from({ length: 16 }, (_, k) => worker(k)));
+  await Promise.all(Array.from({ length: 32 }, (_, k) => worker(k)));
   const s = (Date.now() - t0) / 1000;
   const line = `${docs} articles, ${n} chunks in ${s.toFixed(0)}s (${s ? (n / s).toFixed(0) : 0} chunks/s); stopped: ${stop || "done"}`;
   log(line); writeFileSync("/cache/vectors.status", `${new Date().toISOString()} ${line}\n`);

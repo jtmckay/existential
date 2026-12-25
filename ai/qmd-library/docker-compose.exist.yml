@@ -143,11 +143,15 @@ services:
         image: ghcr.io/ggml-org/llama.cpp:server-b13186
     restart: unless-stopped
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    x-exist-engine:
+      rootless-podman:
+        userns_mode: keep-id
     init: true
     entrypoint:
       - /bin/sh
       - -c
-      - 'for p in 8100 8101 8102 8103; do /app/llama-server -hf ggml-org/embeddinggemma-300M-GGUF:Q8_0 --embedding --pooling mean -ngl 99 -c 16384 -np 8 -b 8192 -ub 8192 --host 0.0.0.0 --port $$p & done; wait'
+      # The first downloads the model (once, into the cache); the other three start from it.
+      - 's() { /app/llama-server -hf ggml-org/embeddinggemma-300M-GGUF:Q8_0 --embedding --pooling mean -ngl 99 -c 16384 -np 8 -b 8192 -ub 8192 --host 0.0.0.0 --port $$1 & }; s 8100; until curl -sf localhost:8100/health >/dev/null; do kill -0 $$! || exit 1; sleep 2; done; s 8101; s 8102; s 8103; wait'
     # Measured: about 2 GB of VRAM for the four, 144 chunks/s on a 3090.
     deploy:
       resources:

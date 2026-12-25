@@ -48,6 +48,9 @@ scripts:
     while :; do
         case "$(state "$id")" in
             held|granted)
+                # A card already in embed mode is granted without a swap, which is what starts it.
+                [[ -n "$("$engine" ps -q --filter name='^qmd-library-embed$')" ]] \
+                    || "$engine" compose --profile lease up -d --no-deps qmd-library-embed >/dev/null
                 until=$(( $(expires "$id") - 60 ))
                 "$engine" exec qmd-library-search /entrypoint.sh vectors "$until" 2>&1 | tail -n 3 \
                     || echo "qmd_library: the feeder stopped early (${engine##*/} logs qmd-library-embed)"

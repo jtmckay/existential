@@ -33,7 +33,7 @@ On an AI box (`ai/ai-box` on) `qmd-library-embed` is behind compose's `lease` pr
 starts it for an `embed` lease and stops it when another mode takes the card. The
 [`qmd_library`](../plugins/index.md) plugin asks for a 30-minute `embed` lease every ten
 minutes while any article has no vectors, and while it is held feeds the servers with each
-article's chunks (about 3,000 characters each) and writes the vectors into Qdrant. It renews the
+article's chunks (about 2,000 characters each) and writes the vectors into Qdrant. It renews the
 lease while nobody else waits, so ComfyUI and the models wait at most 30 minutes for the card.
 An article is embedded once, again only when its text changes, and a stopped lease goes on from
 what has none yet (`/cache/vectors.sqlite` records which have). Four servers keep a 3090 busy
