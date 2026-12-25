@@ -27,14 +27,9 @@ scripts:
     engine="$(command -v podman || command -v docker || true)"
     [[ -n "$engine" ]] || { echo "qmd_library: no container engine"; exit 0; }
     leases=.decree/machines/lease_gpu/state/status/leases
-    # Documents without vectors: blank when qmd-library does not answer, 0 when its status has
-    # no Pending line (qmd prints one only while some are).
-    pending() {
-        local s n
-        s="$("$engine" exec qmd-library qmd status 2>/dev/null)" && grep -q 'Total:' <<< "$s" || return 0
-        n="$(sed -n 's/^ *Pending: *\([0-9]*\).*/\1/p' <<< "$s")"
-        echo "${n:-0}"
-    }
+    # Documents without vectors, in the collections that get them (none listed in
+    # QMD_LIBRARY_KEYWORDS_ONLY): blank when qmd-library does not answer.
+    pending() { "$engine" exec qmd-library /entrypoint.sh pending 2>/dev/null | grep -x '[0-9]*' || true; }
     state() { jq -r '.state // "waiting"' "${leases}/${1}.json" 2>/dev/null || echo waiting; }
     n="$(pending)"
     [[ "${n:-0}" -gt 0 ]] || { echo "qmd_library: nothing to embed"; exit 0; }

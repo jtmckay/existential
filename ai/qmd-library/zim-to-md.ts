@@ -13,7 +13,7 @@
 // loading the cluster order, so a slice is as long as memory allows.
 import { Archive } from "@openzim/libzim";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync, statSync, statfsSync, utimesSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
@@ -78,9 +78,28 @@ const report = (seen: number, written: number, same: number) => {
 if (fromArg === undefined) {
   // The parent: hand out slices in cluster order (each compressed cluster read once, the fast
   // way through a whole file) until the file or the limit runs out.
+  // A whole run keeps its place in <folder>/.extract.json after each slice: stopped, the next
+  // run of the same file goes on from there, its sweep still dated from the first start.
   const entries = new Archive(zim).entryCount;
-  let from = 0, seen = 0, written = 0, same = 0;
+  const progress = join(out, ".extract.json");
+  const stamp = `${zim} ${statSync(zim).size} ${statSync(zim).mtimeMs}`;
+  let from = 0, seen = 0, written = 0, same = 0, since = start;
+  if (limit === Infinity) {
+    try {
+      const p = JSON.parse(readFileSync(progress, "utf8"));
+      if (p.stamp === stamp) {
+        ({ from, seen, written, same, since } = p);
+        console.log(`going on from entry ${from} (${seen} articles done)`);
+      }
+    } catch { /* a first run */ }
+  }
+  const minFree = Number(process.env.QMD_LIBRARY_MIN_FREE_GB ?? 50);
   while (from < entries && seen < limit) {
+    const free = statfsSync(out).bavail * statfsSync(out).bsize / 2 ** 30;
+    if (free < minFree) {
+      console.error(`stopped at entry ${from}: ${free.toFixed(0)} GB free, under QMD_LIBRARY_MIN_FREE_GB (${minFree}). Free some, then run it again: it goes on from here.`);
+      process.exit(3);
+    }
     const left = limit === Infinity ? "all" : String(limit - seen);
     const child = spawnSync(process.execPath, [process.argv[1], zim, out, left, String(from)],
       { stdio: ["ignore", "pipe", "inherit"], maxBuffer: 1 << 20 });
@@ -92,6 +111,7 @@ if (fromArg === undefined) {
     const r = JSON.parse(last);
     if (r.next <= from) { console.error(`slice from entry ${from} made no progress`); process.exit(1); }
     seen += r.seen; written += r.written; same += r.same; from = r.next;
+    if (limit === Infinity) writeFileSync(progress, JSON.stringify({ stamp, from, seen, written, same, since }));
     report(seen, written, same);
   }
   if (limit === Infinity) {
@@ -100,10 +120,11 @@ if (fromArg === undefined) {
       if (!/^[0-9a-f]{2}$/.test(shard)) continue;
       for (const name of readdirSync(join(out, shard))) {
         const file = join(out, shard, name);
-        if (statSync(file).mtimeMs < start) { rmSync(file); gone++; }
+        if (statSync(file).mtimeMs < since) { rmSync(file); gone++; }
       }
     }
     console.log(`${gone} files of articles no longer in the ZIM deleted`);
+    rmSync(progress, { force: true });
   }
 } else {
   // A child: one slice, then its counts and where the next slice starts, as JSON.

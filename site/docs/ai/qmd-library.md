@@ -41,7 +41,12 @@ A top-level folder of the `qmd_library_data` volume is a collection, named for t
 **only once you opt it in**: add its name to `QMD_LIBRARY_COLLECTIONS` in `ai/qmd-library/.env`
 (comma-separated, e.g. `wikipedia,manuals`), then `docker restart qmd-library`. A folder not
 listed is never indexed. A
-`.context` file in the folder, one line, tells an AI client what the collection is.
+`.context` file in the folder, one line, tells an AI client what the collection is. A collection
+also listed in `QMD_LIBRARY_KEYWORDS_ONLY` is never embedded: it is found by keyword (qmd's
+`search`) alone, and `qmd_library` never asks for the card for it. That is the way for a whole
+Wikipedia, whose vectors would take about six days of a 3090 and make a neural search scan
+hundreds of millions of them; a pass of its keyword index takes about a day, so give it a
+weekly `QMD_LIBRARY_REFRESH_SECONDS` (604800) and restart `qmd-library` after an extract.
 
 A Kiwix file becomes a collection with
 
@@ -54,11 +59,13 @@ The file is read from `kiwix_share` (on a NAS, `EXIST_NFS_SHARE_KIWIX`). Each ar
 Markdown file, its headings kept and the rest plain text (no pictures, footnotes, navigation
 boxes or reference lists). Pages that only link to a section of another article are skipped.
 Run it again on a newer file: only the articles whose text changed are written, and the ones
-gone are deleted, so the next index pass and the next leases redo only those.
+gone are deleted, so the next index pass and the next leases redo only those. Stopped part-way, it goes on from
+where it was when run again on the same file; it runs at the lowest CPU and disk priority, and
+stops when the disk is down to `QMD_LIBRARY_MIN_FREE_GB` (50), where an index pass also waits.
 
 The index (`qmd_library_cache`) is SQLite in WAL mode, so it stays on this host's disk, never
-on NFS. Plan for the text and the index of a whole English Wikipedia to take on the order of
-150 GB.
+on NFS. Plan for the text and keyword index of a whole English Wikipedia (about 10.9 million
+articles) to take on the order of 230 GB: about 77 GB of Markdown and 150 GB of index.
 
 ## Access
 
@@ -68,7 +75,8 @@ on NFS. Plan for the text and the index of a whole English Wikipedia to take on 
 
 ## Settings
 
-`ai/qmd-library/.env`: `QMD_LIBRARY_COLLECTIONS` (the folders searched, none by default), `QMD_LIBRARY_REFRESH_SECONDS`, `QMD_LIBRARY_EMBED_MODEL` (blank:
+`ai/qmd-library/.env`: `QMD_LIBRARY_COLLECTIONS` (the folders searched, none by default), `QMD_LIBRARY_KEYWORDS_ONLY` (those never
+embedded), `QMD_LIBRARY_MIN_FREE_GB` (50), `QMD_LIBRARY_REFRESH_SECONDS`, `QMD_LIBRARY_EMBED_MODEL` (blank:
 embeddinggemma-300M; another model re-embeds the whole library) and
 `QMD_LIBRARY_EMBED_PARALLELISM` (embedding contexts at once on the GPU, 8).
 

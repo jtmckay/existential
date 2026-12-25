@@ -47,6 +47,8 @@ services:
       - QMD_ALLOWED_HOSTS=qmd-library:8181
       - QMD_LIBRARY_REFRESH_SECONDS=${QMD_LIBRARY_REFRESH_SECONDS:-3600}
       - QMD_LIBRARY_COLLECTIONS=${QMD_LIBRARY_COLLECTIONS:-}
+      - QMD_LIBRARY_KEYWORDS_ONLY=${QMD_LIBRARY_KEYWORDS_ONLY:-}
+      - QMD_LIBRARY_MIN_FREE_GB=${QMD_LIBRARY_MIN_FREE_GB:-50}
       - QMD_EMBED_MODEL=${QMD_LIBRARY_EMBED_MODEL:-}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8181/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
@@ -95,6 +97,8 @@ services:
     networks:
       - exist
     environment:
+      - QMD_LIBRARY_COLLECTIONS=${QMD_LIBRARY_COLLECTIONS:-}
+      - QMD_LIBRARY_KEYWORDS_ONLY=${QMD_LIBRARY_KEYWORDS_ONLY:-}
       - QMD_EMBED_MODEL=${QMD_LIBRARY_EMBED_MODEL:-}
       - QMD_EMBED_PARALLELISM=${QMD_LIBRARY_EMBED_PARALLELISM:-8}
     volumes:
