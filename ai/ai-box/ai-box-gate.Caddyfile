@@ -42,3 +42,16 @@
 :8002 {
 	import gate whisperx:8000
 }
+
+# qmd-library answers only the Host it is named by (QMD_ALLOWED_HOSTS).
+:8181 {
+	@key header Authorization "Bearer {$KEY}"
+	handle @key {
+		reverse_proxy qmd-library:8181 {
+			header_up Host qmd-library:8181
+		}
+	}
+	handle {
+		respond 401
+	}
+}

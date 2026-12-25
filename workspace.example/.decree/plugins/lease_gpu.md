@@ -215,6 +215,8 @@ scripts:
             offer comfy "$(gate 8188)" ""
         fi
     fi
+    # qmd-library's search, on the CPU, for the other hosts' agents: no lease, so no lease URL.
+    if ours embed; then echo "{\"service\":\"library\",\"url\":\"$(gate 8181)/mcp\"}"; fi
     # A lease starts these three, so they are offered only where one can be asked for.
     [[ -n "$api" ]] || exit 0
     if ours tts; then offer tts "$(gate 8000)" "$(tts_models)"; fi

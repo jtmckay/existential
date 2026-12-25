@@ -24,6 +24,7 @@ services:
       - "8090:8090"   # GLiNER
       - "8081:8081"   # Strata
       - "8002:8002"   # WhisperX
+      - "8181:8181"   # qmd-library (MCP, for agents on the other hosts)
     environment:
       - KEY=${EXIST_FLEET_SECRET:-}
       # It keeps nothing (admin, autosave and HTTPS off); Caddy still wants somewhere to write.

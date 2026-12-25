@@ -31,6 +31,12 @@ x-exist-lib:
     # models.json, and the MCP servers of every enabled add-on in mcp.json. Both are
     # merged into what is there, so a provider or server a person adds survives; ours
     # are rewritten every boot, so a changed endpoint or a disabled add-on follows.
+    # pi_library_url — the MCP URL of a qmd-library a host offers the fleet, or nothing.
+    pi_library_url() {
+        declare -F fleet_offers >/dev/null && fleet_on || return 0
+        fleet_offers library 2>/dev/null | head -n 1 | jq -r '.url // empty' 2>/dev/null || true
+    }
+
     pi_configure() {
         local dir="${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}" f
         mkdir -p "$dir"
@@ -49,13 +55,18 @@ x-exist-lib:
 
         # direct: each tool declared like a built-in. A local model calls a declared
         # tool far more reliably than it writes a codemode script to find one.
+        # library: the qmd-library another host offers (behind its gate, the fleet secret as
+        # the bearer, which pi reads from the environment at each request).
         jq --arg fc "${EXIST_IS_AI_FIRECRAWL:-false}" \
-           --arg pw "${EXIST_IS_AI_PLAYWRIGHT:-false}" --arg qmd "${EXIST_IS_AI_QMD:-false}" '
+           --arg pw "${EXIST_IS_AI_PLAYWRIGHT:-false}" --arg qmd "${EXIST_IS_AI_QMD:-false}" \
+           --arg lib "$(pi_library_url)" '
             def server(on; s): if on then s + {exposure: "direct"} else null end;
             .mcpServers = ((.mcpServers // {}) + {
                 firecrawl:  server($fc == "true"; {url: "http://firecrawl-mcp:3003/mcp"}),
                 playwright: server($pw == "true"; {url: "http://playwright:8931/mcp"}),
-                qmd:        server($qmd == "true"; {url: "http://qmd:8181/mcp"})
+                qmd:        server($qmd == "true"; {url: "http://qmd:8181/mcp"}),
+                library:    server($lib != ""; {url: $lib, headers: {Authorization: "Bearer ${EXIST_FLEET_SECRET}"},
+                    description: "Reference text (Wikipedia and more), by keyword: query with lex sub-queries only"})
             } | with_entries(select(.value != null)))
             ' "$dir/mcp.json" > "$dir/mcp.json.tmp" && mv "$dir/mcp.json.tmp" "$dir/mcp.json"
 

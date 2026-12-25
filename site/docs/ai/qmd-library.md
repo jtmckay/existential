@@ -71,6 +71,11 @@ articles) to take on the order of 230 GB: about 77 GB of Markdown and 150 GB of 
 
 - MCP: `http://qmd-library:8181/mcp` on the `exist` network, not published. Like qmd, it
   has no authentication and refuses any `Host` header but `qmd-library:8181`.
+- From the other hosts: on an AI box, `ai-box-gate` serves it at port 8181 behind the fleet
+  secret, and the box offers it to the fleet as `library`. code-server's agents (Claude Code,
+  opencode) and pi find that offer at boot (`fleet_offers library`) and get it as the `library`
+  MCP server; restart code-server or `automation` after the box first offers it. For a
+  keyword-only collection, ask with `lex` sub-queries.
 - REST: `POST http://qmd-library:8181/query` and `GET /health`, as [qmd's](qmd.md#access).
 
 ## Settings

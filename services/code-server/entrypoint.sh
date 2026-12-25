@@ -150,6 +150,9 @@ _mcp='{}'
 [[ "${EXIST_IS_AI_QMD:-false}" == true ]] && _mcp="$(jq -c '. + {qmd: "http://qmd:8181/mcp"}' <<<"$_mcp")"
 [[ "${EXIST_IS_AI_FIRECRAWL:-false}" == true ]] && _mcp="$(jq -c '. + {firecrawl: "http://firecrawl-mcp:3003/mcp"}' <<<"$_mcp")"
 [[ "${EXIST_IS_AI_PLAYWRIGHT:-false}" == true ]] && _mcp="$(jq -c '. + {playwright: "http://playwright:8931/mcp"}' <<<"$_mcp")"
+# library: a qmd-library another host offers the fleet (Wikipedia and more), behind its gate.
+_lib="$( . "${_LIB}/fleet.sh" 2>/dev/null && fleet_on && fleet_offers library 2>/dev/null | head -n 1 | jq -r '.url // empty')" || true
+[[ -z "$_lib" ]] || _mcp="$(jq -c --arg u "$_lib" --arg a "Bearer ${EXIST_FLEET_SECRET}" '. + {library: {url: $u, headers: {Authorization: $a}}}' <<<"$_mcp")"
 if [[ "${EXIST_IS_SERVICES_AUTOMATION:-false}" == true && -n "${AUTOMATION_MCP_SECRET:-}" ]] &&
     grep -qs '^mcp:' /workspace/.decree/decree-go.yml; then
     _mcp="$(jq -c --arg a "Bearer ${AUTOMATION_MCP_SECRET}" '. + {decree: {url: "http://automation-api:8801/mcp", headers: {Authorization: $a}}}' <<<"$_mcp")"
@@ -157,13 +160,13 @@ fi
 _claude_settings="${CLAUDE_CONFIG_DIR}/settings.json"
 {
     [[ -s "$_claude_settings" ]] || echo '{}' > "$_claude_settings"
-    for _name in qmd firecrawl playwright decree; do
+    for _name in qmd firecrawl playwright library decree; do
         claude mcp remove "$_name" --scope user >/dev/null 2>&1 || true
         _url="$(jq -r --arg n "$_name" '.[$n] | .url? // . // empty' <<<"$_mcp")"
         _auth="$(jq -r --arg n "$_name" '.[$n].headers?.Authorization // empty' <<<"$_mcp")"
         [[ -z "$_url" ]] || claude mcp add --transport http --scope user "$_name" "$_url" ${_auth:+--header "Authorization: $_auth"} >/dev/null
     done
-    jq --argjson mcp "$_mcp" '.permissions.allow = (((.permissions.allow // []) - ["mcp__qmd", "mcp__firecrawl", "mcp__playwright"]) + ($mcp | keys - ["decree"] | map("mcp__" + .)))' \
+    jq --argjson mcp "$_mcp" '.permissions.allow = (((.permissions.allow // []) - ["mcp__qmd", "mcp__firecrawl", "mcp__playwright", "mcp__library"]) + ($mcp | keys - ["decree"] | map("mcp__" + .)))' \
         "$_claude_settings" > "$_claude_settings.tmp" && mv "$_claude_settings.tmp" "$_claude_settings"
     if [[ "${EXIST_IS_AI_QMD:-false}" == true ]]; then
         mkdir -p /workspace/.claude/skills/recall
@@ -172,7 +175,7 @@ _claude_settings="${CLAUDE_CONFIG_DIR}/settings.json"
     else
         rm -rf /workspace/.claude/skills/recall "$NPM_BIN/search"
     fi
-} || echo "[code-server] WARN: MCP servers (qmd, firecrawl, playwright, decree) not wired into Claude Code"
+} || echo "[code-server] WARN: MCP servers (qmd, firecrawl, playwright, library, decree) not wired into Claude Code"
 if [[ ! -f "${_LIB}/model.sh" ]]; then
     echo "[code-server] WARN: no model lib in the workspace (is automation on?), so opencode is not configured"
 else

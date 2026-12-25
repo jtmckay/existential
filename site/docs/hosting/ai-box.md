@@ -59,9 +59,9 @@ profile, so a plain `docker compose up -d` leaves them alone. `lease_gpu` runs i
 box's engine through its socket.
 
 None of them publishes a port. **`ai-box-gate`**, the `ai/ai-box` service, is a Caddy container
-that publishes each one's port (8188, 8080, 8000, 8090, 8081, 8002) and lets a request through
-only with the fleet secret, `Authorization: Bearer <EXIST_FLEET_SECRET>`. The stack's own calls
-send it. In a browser (ComfyUI's page), sign in as `fleet` with the secret as the password. Turn
+that publishes each one's port (8188, 8080, 8000, 8090, 8081, 8002, and 8181 for
+[qmd-library](../ai/qmd-library.md)'s search) and lets a request through only with the fleet
+secret, `Authorization: Bearer <EXIST_FLEET_SECRET>`. The stack's own calls send it. In a browser (ComfyUI's page), sign in as `fleet` with the secret as the password. Turn
 it on with the services the box runs:
 
 ```bash

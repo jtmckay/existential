@@ -49,6 +49,19 @@ assert_eq "install telemetry is off" "false" "$(jq -r .enableInstallTelemetry "$
 assert_eq "a bare pi starts on the stack's model" "existential/gemma4:e2b-it-qat" \
     "$(jq -r '.defaultProvider + "/" + .defaultModel' "$C")"
 
+# A host that offers a qmd-library: pi gets it as `library`, the secret read at each request.
+fleet_on() { :; }
+fleet_offers() { [[ "$1" == library ]] && echo '{"service":"library","url":"http://10.0.0.7:8181/mcp","host":"box"}'; }
+EXIST_IS_AI_QMD=true pi_configure
+assert_eq "an offered library is an MCP server" "http://10.0.0.7:8181/mcp" "$(jq -r .mcpServers.library.url "$S")"
+# shellcheck disable=SC2016  # the literal pi expands
+assert_eq "...sent the fleet secret by name, not by value" 'Bearer ${EXIST_FLEET_SECRET}' \
+    "$(jq -r .mcpServers.library.headers.Authorization "$S")"
+fleet_offers() { :; }
+EXIST_IS_AI_QMD=true pi_configure
+assert_eq "...and gone once no host offers it" "null" "$(jq -r .mcpServers.library "$S")"
+unset -f fleet_on fleet_offers
+
 # ── run ───────────────────────────────────────────────────────────────────────
 mkdir -p "${TMP}/bin" "${TMP}/depts" "${TMP}/ws"
 printf '#!/bin/sh\nfor a; do printf "%%s\\n" "$a"; done\n' > "${TMP}/bin/pi"
