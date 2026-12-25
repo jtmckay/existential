@@ -261,7 +261,7 @@ services:
   # it is down is sent once it is back.
   automation-host-alloy:
     container_name: automation-host-alloy
-    image: docker.io/grafana/alloy:v1.22.0
+    image: docker.io/grafana/alloy:v1.23.0
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     x-exist-engine:
       rootless-podman:

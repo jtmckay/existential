@@ -2,7 +2,7 @@ services:
   # Prometheus metrics UI at https://prometheus.<domain> (no host port by default)
   prometheus:
     container_name: prometheus
-    image: docker.io/prom/prometheus:v3.16.0
+    image: docker.io/prom/prometheus:v3.17.0
     restart: unless-stopped
     # ~145 MiB measured. The TSDB head holds ~2h of samples, so RAM tracks active
     # series (3 scrape jobs at 15s), not the 90d retention in the flags below —
@@ -70,7 +70,7 @@ services:
 
   prometheus-node-exporter:
     container_name: prometheus-node-exporter
-    image: docker.io/prom/node-exporter:v1.12.1
+    image: docker.io/prom/node-exporter:v1.13.1
     restart: unless-stopped
     # Reads /proc on scrape. ~20 MB and flat.
     deploy:
