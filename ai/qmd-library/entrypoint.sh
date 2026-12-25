@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# qmd-library's entrypoint, in one of two roles, both on the one index in /cache:
+# qmd-library's entrypoint, in one of its roles, all on the one index in /cache:
 #   serve  (qmd-library) keyword-index the library on a loop and serve MCP over HTTP, on
 #          the CPU: it never holds the GPU, so search answers whoever has the card.
-#   embed  (qmd-library-embed) give every chunk its vector on the GPU, then wait for more.
-#          lease_gpu starts it for an `embed` lease and stops it for another mode; stopped
-#          mid-way, the next start goes on from what is still pending.
+#   search (qmd-library-search) the `library` MCP server: qmd's keyword results and Qdrant's
+#          nearest chunks, merged (library.ts); `vectors <until>` and `pending` there are
+#          what qmd_library runs while its lease holds the card, and asks before.
 # A top-level folder of /library is a collection, named for it, only once it is opted in:
 # listed in QMD_LIBRARY_COLLECTIONS (comma-separated). Other folders are left alone.
 # `<folder>/.context`, one line, tells a client what the collection is. A collection also in
@@ -38,29 +38,6 @@ write_config() {
   mv "$tmp" "$CFG"
 }
 
-# The opted-in collections that get vectors: not keyword-only, and in the index.
-embedded() {
-  local names name k
-  IFS=", " read -ra names <<< "${QMD_LIBRARY_COLLECTIONS:-}"
-  for name in "${names[@]}"; do
-    [[ -n "$name" && -d "$LIB/$name" ]] || continue
-    k=",${QMD_LIBRARY_KEYWORDS_ONLY:-},"; k="${k// /}"
-    [[ "$k" == *",${name},"* ]] || echo "$name"
-  done
-}
-
-# Documents of those collections with no vectors yet (qmd status counts every collection).
-pending() {
-  local cols; cols="$(embedded | paste -sd, -)"
-  [[ -n "$cols" ]] || { echo 0; return; }
-  COLS="$cols" node -e '
-    const { DatabaseSync } = require("node:sqlite");
-    const c = process.env.COLS.split(",");
-    const db = new DatabaseSync(`${process.env.XDG_CACHE_HOME}/qmd/index.sqlite`, { readOnly: true });
-    console.log(db.prepare(`select count(*) n from documents d where d.active = 1 and d.collection in (${c.map(() => "?").join()})
-      and not exists (select 1 from content_vectors v where v.hash = d.hash)`).get(...c).n);' 2>/dev/null || echo 0
-}
-
 # Free GB where the index is: a pass that would fill the disk is not started.
 free_gb() { df -Pk /cache | awk 'NR == 2 { print int($4 / 1048576) }'; }
 
@@ -81,20 +58,10 @@ case "${1:-serve}" in
       done ) &
     exec qmd mcp --http --host 0.0.0.0 --port 8181
     ;;
-  embed)
-    while :; do
-      n="$(pending)"
-      if [[ "${n:-0}" != 0 ]]; then
-        log "embedding ${n} pending document(s)"
-        while read -r name; do
-          qmd embed -c "$name" 2>&1 | tr '\r' '\n' | grep -v '^\s*$' | tail -n 3 >&2
-        done < <(embedded)
-      fi
-      echo "$(pending) $(date -u +%FT%TZ)" > /cache/embed.status
-      sleep 60
-    done
-    ;;
-  # What qmd_library asks before it takes the card.
-  pending) pending ;;
-  *) log "unknown role: $1 (serve, embed or pending)"; exit 2 ;;
+  # The library MCP server (library.ts), which merges keyword and vector results.
+  search) export QMD_FORCE_CPU=1; exec node /opt/zim/library.ts serve ;;
+  # What qmd_library runs while its lease holds the card, and asks before it takes one.
+  vectors) exec nice -n 10 node /opt/zim/library.ts embed "${2:-}" ;;
+  pending) exec node /opt/zim/library.ts pending 2>/dev/null ;;
+  *) log "unknown role: $1 (serve, search, vectors or pending)"; exit 2 ;;
 esac

@@ -20,6 +20,6 @@ ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64
 COPY --from=zim /opt/zim /opt/zim
 # Index, config and models live in /cache, for the server and `docker exec` alike.
 ENV HOME=/cache XDG_CACHE_HOME=/cache XDG_CONFIG_HOME=/cache/config
-COPY zim-to-md.ts /opt/zim/zim-to-md.ts
+COPY zim-to-md.ts library.ts /opt/zim/
 COPY --chmod=755 entrypoint.sh /entrypoint.sh
 ENTRYPOINT ["/entrypoint.sh"]

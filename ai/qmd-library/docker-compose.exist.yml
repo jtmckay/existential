@@ -1,5 +1,5 @@
 # Refs:
-#   Upstream: https://github.com/tobi/qmd
+#   Upstream: https://github.com/tobi/qmd, https://github.com/qdrant/qdrant, https://github.com/ggml-org/llama.cpp
 #
 # qmd-library — a second qmd, for reference text too big for the workspace's: Wikipedia from a
 # Kiwix ZIM file, and any other folder of Markdown put beside it. ai/qmd searches the person's
@@ -8,9 +8,11 @@
 # Services:
 #   qmd-library        MCP over Streamable HTTP at http://qmd-library:8181/mcp (no published
 #                      port), on the CPU: keyword index on a loop, search always up.
-#   qmd-library-embed  the vectors, on the GPU. On an AI box lease_gpu starts it for an `embed`
-#                      lease and stops it for another mode (the `lease` profile keeps `up -d`
-#                      from starting it); stopped mid-way, it goes on from what is pending.
+#   qmd-library-search the `library` MCP server, http://qmd-library-search:8182/mcp: keyword
+#                      and vector results merged; the vectors' feeder runs here too.
+#   qmd-library-vectors Qdrant, the vectors (no published port).
+#   qmd-library-embed  four llama.cpp servers of the embedding model, on the GPU, which an
+#                      `embed` lease starts; the feeder goes on from what is pending.
 #
 # Volumes:
 #   qmd_library_data — the library: a top-level folder is a collection, named for it, once
@@ -18,10 +20,13 @@
 #     qmd-library extract`). Nothing is searched until it is listed; restart qmd-library after.
 #   qmd_library_cache (db: true) — the SQLite index (WAL: never on NFS), its config and the
 #     model. Rebuilt from the library if deleted.
+#   qmd_library_vectors_data (db: true) — Qdrant's storage: days of GPU to make again.
 #   kiwix_share (nfs: true), read-only — the Kiwix ZIM files the library is extracted from.
 #
-# Access: the exist network only; qmd's HTTP server has no authentication.
-# Telemetry: qmd has none. Its only outbound connection is the one-time model download.
+# Access: the exist network only, and on an AI box ai-box-gate's port 8181 (qmd-library-search)
+# behind the fleet secret; neither server has authentication of its own.
+# Telemetry: qmd has none; Qdrant's is off (QDRANT__TELEMETRY_DISABLED). The only outbound
+# connections are the one-time model downloads.
 
 services:
   qmd-library:
@@ -61,13 +66,11 @@ services:
       - qmd_library_cache:/cache
       - kiwix_share:/zim:ro
 
-  qmd-library-embed:
-    container_name: qmd-library-embed
-    x-exist-ai-box:
-      on:
-        profiles: [lease]
-        labels:
-          exist.watch: "false"
+  # The `library` MCP server, at http://qmd-library-search:8182/mcp: qmd's keyword results
+  # and Qdrant's nearest chunks, merged. qmd_library runs the vectors' feeder here too (an
+  # exec, while its lease holds the card), so it reads qmd's index and writes vectors.sqlite.
+  qmd-library-search:
+    container_name: qmd-library-search
     image: localhost/existential/qmd-library:local
     restart: unless-stopped
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
@@ -75,16 +78,77 @@ services:
       rootless-podman:
         userns_mode: keep-id
     init: true
-    command: ["embed"]
+    command: ["search"]
+    # The query model (embeddinggemma on the CPU, ~1 GB) and the feeder's batches.
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+    networks:
+      - exist
+    environment:
+      - QMD_LIBRARY_COLLECTIONS=${QMD_LIBRARY_COLLECTIONS:-}
+      - QMD_LIBRARY_KEYWORDS_ONLY=${QMD_LIBRARY_KEYWORDS_ONLY:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8182/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    volumes:
+      - qmd_library_data:/library:ro
+      - qmd_library_cache:/cache
+
+  # Qdrant: every chunk's vector, float16 on disk and an int8 copy in RAM (about 1 GB of RAM
+  # for each million vectors: all of Wikipedia is some 36 million).
+  qmd-library-vectors:
+    container_name: qmd-library-vectors
+    image: docker.io/qdrant/qdrant:v1.16.3
+    restart: unless-stopped
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    x-exist-engine:
+      rootless-podman:
+        userns_mode: keep-id
+    deploy:
+      resources:
+        limits:
+          memory: 40G
+    networks:
+      - exist
+    environment:
+      - QDRANT__TELEMETRY_DISABLED=true
+      - QDRANT__STORAGE__SNAPSHOTS_PATH=/qdrant/storage/snapshots
+    volumes:
+      - qmd_library_vectors_data:/qdrant/storage
+
+  # The vectors, on the GPU: four llama.cpp servers of qmd's embedding model, on ports
+  # 8100-8103, which the feeder spreads its batches over (one server's own thread
+  # tokenizing is what kept the card idle). On an AI box lease_gpu starts it for an `embed`
+  # lease and stops it for another mode (the `lease` profile keeps `up -d` from starting it).
+  qmd-library-embed:
+    container_name: qmd-library-embed
+    x-exist-ai-box:
+      on:
+        profiles: [lease]
+        labels:
+          exist.watch: "false"
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13186
     x-exist-gpu:
       amd:
-        environment:
-          QMD_FORCE_CPU: "1"
+        image: ghcr.io/ggml-org/llama.cpp:server-rocm-b13186
+        devices:
+          - /dev/kfd:/dev/kfd
+          - /dev/dri:/dev/dri
       none:
-        environment:
-          QMD_FORCE_CPU: "1"
-    # Without CUDA (vendor amd or none) node-llama-cpp embeds on the CPU instead: slow, but right.
-    # Measured: 5.8 GiB at the peak of a pass with 8 contexts (the CUDA runtime's host memory).
+        image: ghcr.io/ggml-org/llama.cpp:server-b13186
+    restart: unless-stopped
+    user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
+    init: true
+    entrypoint:
+      - /bin/sh
+      - -c
+      - 'for p in 8100 8101 8102 8103; do /app/llama-server -hf ggml-org/embeddinggemma-300M-GGUF:Q8_0 --embedding --pooling mean -ngl 99 -c 16384 -np 8 -b 8192 -ub 8192 --host 0.0.0.0 --port $$p & done; wait'
+    # Measured: about 2 GB of VRAM for the four, 144 chunks/s on a 3090.
     deploy:
       resources:
         limits:
@@ -97,15 +161,13 @@ services:
     networks:
       - exist
     environment:
-      - QMD_LIBRARY_COLLECTIONS=${QMD_LIBRARY_COLLECTIONS:-}
-      - QMD_LIBRARY_KEYWORDS_ONLY=${QMD_LIBRARY_KEYWORDS_ONLY:-}
-      - QMD_EMBED_MODEL=${QMD_LIBRARY_EMBED_MODEL:-}
-      - QMD_EMBED_PARALLELISM=${QMD_LIBRARY_EMBED_PARALLELISM:-8}
+      - LLAMA_CACHE=/cache/llama
+      - HOME=/cache
     volumes:
-      - qmd_library_data:/library:ro
       - qmd_library_cache:/cache
 
 x-exist-volumes:
   qmd_library_data: {}
   qmd_library_cache: { db: true }
+  qmd_library_vectors_data: { db: true }
   kiwix_share: { nfs: true }

@@ -43,15 +43,7 @@
 	import gate whisperx:8000
 }
 
-# qmd-library answers only the Host it is named by (QMD_ALLOWED_HOSTS).
+# qmd-library's `library` MCP server (keyword and vector results merged).
 :8181 {
-	@key header Authorization "Bearer {$KEY}"
-	handle @key {
-		reverse_proxy qmd-library:8181 {
-			header_up Host qmd-library:8181
-		}
-	}
-	handle {
-		respond 401
-	}
+	import gate qmd-library-search:8182
 }

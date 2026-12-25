@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# exist.test.sh — validate that qmd-library answers, what it holds and how far embedding is.
+# exist.test.sh — validate that qmd-library answers, what it holds, and that the library search finds by keyword and by meaning.
 #
 # See .claude/reference/testing.md for the convention. Read-only: a status call and a search.
 
@@ -22,7 +22,6 @@ STATUS=$(curl -sS --max-time 30 "${URL}/mcp" -H "Host: ${HOST}" \
     -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"status","arguments":{}}}' 2>/dev/null \
     | sed -n 's/^data: //p' | jq -c '.result.structuredContent' 2>/dev/null || true)
 DOCS=$(jq -r '.totalDocuments // empty' <<<"${STATUS:-null}" 2>/dev/null || true)
-PENDING=$(jq -r '.needsEmbedding // empty' <<<"${STATUS:-null}" 2>/dev/null || true)
 
 if [[ -z "${DOCS}" ]]; then
     fail "qmd-library index status" "no status from ${URL}/mcp" "docker logs qmd-library"
@@ -32,12 +31,20 @@ elif [[ "${DOCS}" == 0 ]]; then
 else
     ok "qmd-library has indexed ${DOCS} document(s)"
 fi
-# Embedding a whole Wikipedia takes days of leases: pending is progress, not a failure.
-if [[ -n "${PENDING}" && "${PENDING}" != 0 ]]; then
-    warn "qmd-library neural index ready" "${PENDING} document(s) still to embed: found by keyword only" \
-         "qmd_library asks for an embed lease every half hour (decree status, on the host)"
-elif [[ -n "${PENDING}" ]]; then
-    ok "qmd-library neural index ready (every document has vectors)"
+# The library server, keyword and vector results merged; the vectors are Qdrant's, which a
+# whole Wikipedia takes days of leases to fill: an article without them is found by keyword.
+SEARCH_URL="${QMD_LIBRARY_SEARCH_URL:-http://qmd-library-search:8182}"
+http_probe "qmd-library-search /health" "${SEARCH_URL}/health" 200
+if [[ "${DOCS:-0}" != 0 ]]; then
+    BY=$(curl -sS --max-time 60 "${SEARCH_URL}/search" -H 'Content-Type: application/json' \
+        -d '{"query":"history of science","limit":10}' 2>/dev/null \
+        | jq -r '[.results[].by[]] | unique | join(" and ")' 2>/dev/null || true)
+    case "${BY}" in
+        *keyword*meaning*|*meaning*keyword*) ok "the library search finds by keyword and by meaning" ;;
+        keyword) warn "the library search finds by meaning" "keyword results only: no vectors yet" \
+                 "qmd_library gives the articles vectors in embed leases (decree status, on the host)" ;;
+        *) fail "the library search answers" "no results from ${SEARCH_URL}/search" "docker logs qmd-library-search" ;;
+    esac
 fi
 
 # ── 3. A keyword search answers (lex terms are prefixes: "e" matches nearly anything) ──
