@@ -53,7 +53,18 @@ host_machines() {
     return 0
 }
 
-cmd_run() { cd "$REPO_DIR"; exec decree daemon; }
+# A decree it has not installed under yet (an upgrade) runs decree install once first, as
+# decree's upgrade asks and as the decree image's entrypoint does.
+cmd_run() {
+    cd "$REPO_DIR"
+    local v
+    v="$(decree --version 2>/dev/null || true)"
+    if [ -n "$v" ] && [ -d .decree/plugins ] && [ "$v" != "$(cat .decree/cache/installed-version 2>/dev/null || true)" ]; then
+        if decree install --no-color </dev/null; then mkdir -p .decree/cache && echo "$v" > .decree/cache/installed-version
+        else echo "host-daemon: decree install failed for ${v}; the daemon starts on what was installed" >&2; fi
+    fi
+    exec decree daemon
+}
 
 start_now() {
     if running; then ok "running now (tmux attach -t ${SESSION})"; return 0; fi

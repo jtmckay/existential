@@ -7,9 +7,9 @@ only what existential adds on top. Every daemon runs decree **0.6.4**, pinned in
 `services/automation/Dockerfile` (`DECREE_TAG`), which CI and a host's install steps
 read too. The two APIs, automation-api and automation-host-api, are decree-go 0.6.4, which
 queues through the daemon's socket, so a daemon it fronts runs 0.6.4 (0.6.3 works, without a
-queued run's status and the rest that needs 0.6.4). A daemon's container runs `decree install` once
-when the image's decree is a version it has not installed (`entrypoint.sh`,
-`.decree/cache/installed-version`), as decree's upgrade asks, so `pull_existential` carries a
+queued run's status and the rest that needs 0.6.4). A daemon runs `decree install` once when its
+decree is a version it has not installed (the image's `entrypoint.sh`, and `host-daemon.sh run`
+on a host with no container engine; `.decree/cache/installed-version`), as decree's upgrade asks, so `pull_existential` carries a
 version bump to every host.
 
 ## The catalog, two projects
