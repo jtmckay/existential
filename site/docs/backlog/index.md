@@ -9,5 +9,5 @@ something worth pursuing, kept until it either becomes a plugin or a service wit
 own, or is dropped.
 
 - [Changes wanted in decree](decree-changes.md): what existential has hit in decree and decree-go, with the evidence.
-- [Wikipedia, searched by meaning](./wikipedia.md): Wikipedia and any other corpus searched
-  the way notes are, through qmd.
+- [Wikipedia, searched by meaning](./wikipedia.md): its vectors, measured: Qdrant against qmd's exact search,
+  and the GPU time to embed it all.
