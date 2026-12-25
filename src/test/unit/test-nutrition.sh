@@ -98,6 +98,10 @@ check "frying oil: said so, or a cup or more in a recipe that fries, two in any"
 check "the macro tag" .tag '"macros fiber 4 protein 25 fat 15.3 carbs 30.6 sugar 4 water 82%"'
 check "the Mealie userscript draws that tag" .drawn true
 
+# Self-check canary: TEST_SELFCHECK=1 forces one failure so this suite's own
+# failure path is exercised.
+[[ "${TEST_SELFCHECK:-}" == 1 ]] && { echo "  FAIL  selfcheck canary (deliberate failure)"; FAIL=$((FAIL + 1)); }
+
 echo ""
 echo "  ${PASS} passed, ${FAIL} failed"
 [ "$FAIL" -eq 0 ]
