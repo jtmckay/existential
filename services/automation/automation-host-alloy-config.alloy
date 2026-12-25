@@ -23,6 +23,13 @@ loki.source.file "decree_events" {
 		// A run that resumes after a day is read again from its start.
 		ignore_older_than = "24h"
 	}
+	// ignore_older_than only skips a file it finds old: one it began tailing young is polled
+	// for as long as alloy runs (12,400 files and 16 cores on a host up 5 days). An
+	// unchanged file backs off to one poll in 10s, so the finished runs cost next to nothing.
+	file_watch {
+		min_poll_frequency = "250ms"
+		max_poll_frequency = "10s"
+	}
 }
 
 loki.process "decree_events" {
@@ -62,6 +69,13 @@ loki.source.file "decree_script_output" {
 		// second, and a month of finished runs is ~30k files: a core, for nothing.
 		// A run that resumes after a day is read again from its start.
 		ignore_older_than = "24h"
+	}
+	// ignore_older_than only skips a file it finds old: one it began tailing young is polled
+	// for as long as alloy runs (12,400 files and 16 cores on a host up 5 days). An
+	// unchanged file backs off to one poll in 10s, so the finished runs cost next to nothing.
+	file_watch {
+		min_poll_frequency = "250ms"
+		max_poll_frequency = "10s"
 	}
 }
 
