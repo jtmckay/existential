@@ -31,7 +31,7 @@ services:
   # Needs root — Chromium sandbox requires CAP_SYS_ADMIN inside the container.
   firecrawl-playwright:
     container_name: firecrawl-playwright
-    image: ghcr.io/firecrawl/playwright-service:latest@sha256:227ce3d8059173925a5a0697c63a1e947662cca934a609151651f578774edd5d
+    image: ghcr.io/firecrawl/playwright-service:latest@sha256:937fd57c1f093a2117d40ce0493bee4c9743ecc37f79564653b67425750903d6
     restart: unless-stopped
     deploy:
       resources:
@@ -53,7 +53,7 @@ services:
 
   firecrawl:
     container_name: firecrawl
-    image: ghcr.io/firecrawl/firecrawl:latest@sha256:b766b18a162a08e28d37ff58e83c830232ac6f39b2eb621eb588cbe755a9c5ef
+    image: ghcr.io/firecrawl/firecrawl:latest@sha256:5ea949a60c33ac44b646cb620c8a28ba8a24262b2afc86abce5c81cbe81bce1c
     restart: unless-stopped
     deploy:
       resources:
@@ -127,7 +127,7 @@ services:
 
   firecrawl-redis:
     container_name: firecrawl-redis
-    image: docker.io/library/redis:8.10.3-alpine3.23
+    image: docker.io/library/redis:8.12.2-alpine3.23
     restart: unless-stopped
     # No volume, so nothing to chown — same as nas/redis.
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
@@ -152,7 +152,7 @@ services:
 
   firecrawl-rabbitmq:
     container_name: firecrawl-rabbitmq
-    image: docker.io/library/rabbitmq:4.4.0-management
+    image: docker.io/library/rabbitmq:4.4.2-management
     restart: unless-stopped
     # Erlang broker; ~94 MiB idle. A backed-up crawl queue is what grows it.
     deploy:

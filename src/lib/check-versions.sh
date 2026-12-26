@@ -29,7 +29,8 @@ UPDATE=false
 # ── Fetch helpers ─────────────────────────────────────────────────────────────
 
 # latest_github <owner/repo>
-# Latest stable (non-pre-release, non-draft) release tag, v-prefix stripped.
+# Highest stable (non-pre-release, non-draft) release tag, v-prefix stripped.
+# Highest, not newest: a backport can come out after it (loki 3.6.24 after 3.7.11).
 # Scans up to 20 releases and skips both the prerelease API flag and common
 # RC/alpha/beta patterns in the tag name itself.
 latest_github() {
@@ -41,10 +42,11 @@ latest_github() {
             [.[]
              | select(.prerelease == false and .draft == false)
              | select(.tag_name | test("rc|alpha|beta|pre\\.?[0-9]"; "i") | not)
-             | .tag_name
-            ][0] // ""
+             | .tag_name][]
           ' \
-        | sed 's/^v//'
+        | sed 's/^v//' \
+        | grep -E '^[0-9]+\.[0-9]+' \
+        | sort -V | tail -1
 }
 
 # latest_hub <org/image>
@@ -233,8 +235,8 @@ declare -a CHECKS=(
     "home-assistant	services/homeassistant/docker-compose.exist.yml	ghcr.io/home-assistant/home-assistant	github	home-assistant/core	bare"
     "it-tools	services/it-tools/docker-compose.exist.yml	corentinth/it-tools	github	CorentinTh/it-tools	bare"
     # github, not hub*: Docker Hub carries pre-release tags (3.0.0) that look
-    # like releases. The three images are one release and move together.
-    "loki	hosting/loki/docker-compose.exist.yml	grafana/loki	hub_clean	grafana/loki	bare"
+    # like releases, and backports push the current line off its first page.
+    "loki	hosting/loki/docker-compose.exist.yml	grafana/loki	github	grafana/loki	bare"
     # github, not hub*: every alloy tag is v-prefixed (hub_clean matches none)
     # and hub sorts the -distroless flavour above the plain tag.
     "loki-alloy	hosting/loki/docker-compose.exist.yml	grafana/alloy	github	grafana/alloy	v"
