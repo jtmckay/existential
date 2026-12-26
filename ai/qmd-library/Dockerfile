@@ -16,6 +16,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && apt-get update && apt-get install -y --no-install-recommends cuda-cudart-12-8 libcublas-12-8 \
     && rm -rf /var/lib/apt/lists/* \
     && npm install -g @tobilu/qmd@2.8.3 && npm cache clean --force
+# `qmd update` never yields to the event loop, so Node never frees its SQLite statements: 40 KB
+# leak per file, 380 GB for Wikipedia. A pause every 200 files frees them; the build fails if
+# a new qmd version has moved the loop.
+RUN f=/usr/local/lib/node_modules/@tobilu/qmd/dist/store.js \
+    && sed -i 's|^    for (const relativeFile of files) {$|&\n        if (processed % 200 === 0) await new Promise((r) => setImmediate(r));|' "$f" \
+    && [ "$(grep -c 'processed % 200 === 0' "$f")" = 1 ]
 ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64
 COPY --from=zim /opt/zim /opt/zim
 # Index, config and models live in /cache, for the server and `docker exec` alike.

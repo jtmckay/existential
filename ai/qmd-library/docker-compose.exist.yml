@@ -41,15 +41,17 @@ services:
     # The refresh loop runs beside the server; tini reaps what it starts.
     init: true
     command: ["serve"]
-    # A whole Wikipedia index is tens of GB of SQLite: read through the page cache, not this limit.
+    # The index is read through the page cache; the limit is for `qmd update`, which lists every
+    # file of a collection in memory first (9.5 million for Wikipedia), in NODE_OPTIONS' heap.
     deploy:
       resources:
         limits:
-          memory: 4G
+          memory: 12G
     networks:
       - exist
     environment:
       - QMD_ALLOWED_HOSTS=qmd-library:8181
+      - NODE_OPTIONS=--max-old-space-size=10240
       - QMD_LIBRARY_REFRESH_SECONDS=${QMD_LIBRARY_REFRESH_SECONDS:-3600}
       - QMD_LIBRARY_COLLECTIONS=${QMD_LIBRARY_COLLECTIONS:-}
       - QMD_LIBRARY_KEYWORDS_ONLY=${QMD_LIBRARY_KEYWORDS_ONLY:-}

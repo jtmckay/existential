@@ -99,9 +99,10 @@ async function ensureCollection() {
 }
 
 // A chunk the model cannot take whole (over its 2,048 tokens: a dense table) is cut, alone.
+// A cut can fall inside a character (a surrogate pair), which the server refuses: made well-formed.
 async function embedTexts(server: string, texts: string[]): Promise<number[][]> {
   try {
-    const r = await json("POST", `${server}/v1/embeddings`, { input: texts });
+    const r = await json("POST", `${server}/v1/embeddings`, { input: texts.map((t) => t.toWellFormed()) });
     return r.data.map((d: { embedding: number[] }) => d.embedding);
   } catch (e) {
     if (!/larger than the max context/.test((e as Error).message)) throw e;
@@ -159,12 +160,13 @@ async function embed(until: number) {
         points: items.map((it, i) => ({ id: uuid(`${it.d.collection}/${it.d.path}\0${it.d.hash}\0${it.seq}`), vector: vecs[i],
           payload: { path: `${it.d.collection}/${it.d.path}`, collection: it.d.collection, hash: it.d.hash, title: it.d.title, seq: it.seq, pos: it.pos, len: it.len } })),
       }));
-      for (const d of part) {
-        // A changed article: its old text's points go once the new ones are in.
-        if (d.old) await retry(() => json("POST", `${QDRANT}/collections/${COL}/points/delete?wait=true`, {
-          filter: { must: [{ key: "path", match: { value: `${d.collection}/${d.path}` } }], must_not: [{ key: "hash", match: { value: d.hash } }] } }));
-        mark.run(`${d.collection}/${d.path}`, d.hash, items.filter((i) => i.d === d).length);
-      }
+      // A changed article: its old text's points go once the new ones are in.
+      for (const d of part) if (d.old) await retry(() => json("POST", `${QDRANT}/collections/${COL}/points/delete?wait=true`, {
+        filter: { must: [{ key: "path", match: { value: `${d.collection}/${d.path}` } }], must_not: [{ key: "hash", match: { value: d.hash } }] } }));
+      // One transaction, so one wait for the disk; no await inside: the workers share it.
+      st.exec("begin");
+      for (const d of part) mark.run(`${d.collection}/${d.path}`, d.hash, items.filter((i) => i.d === d).length);
+      st.exec("commit");
       docs += part.length; n += items.length;
       if (docs % 4000 < part.length) {
         const s = (Date.now() - t0) / 1000;
