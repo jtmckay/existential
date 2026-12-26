@@ -9,6 +9,7 @@
 // index. /cache/vectors.sqlite records which article (path, hash) has its vectors: an article
 // is embedded once, again only when its text changes, and a stopped run goes on from there.
 // A point's id comes from its article's path, hash and chunk number, so a repeat overwrites.
+/// <reference lib="es2024.string" />
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
