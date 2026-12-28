@@ -53,6 +53,7 @@ scripts:
     model_backoff   # a retried attempt waits first
     mealie_ready
     model_ready || { echo "plan: no model yet (EXIST_MODEL_URL in .env.shared)" >&2; exit 1; }
+    export MODEL_TIMEOUT=600   # every recipe goes to the model, on a card it may have to load onto first
 
     start="$(date -d "${DECREE_DATA_MEAL_PLAN_START:-next sunday}" +%F)"
     end="$(date -d "${start} +$((DECREE_DATA_MEAL_PLAN_DAYS - 1)) day" +%F)"

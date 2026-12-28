@@ -204,13 +204,13 @@ scripts:
             [ -n "$_broke" ] && _title="${_broke% } stopped working"
             [ -n "$_fixed" ] && _title="${_title:+${_title} · }${_fixed% } recovered"
             if [ -n "$_broke" ]; then
-                _priority="high";    _tags="warning"
+                _tags="warning"
             else
-                _priority="default"; _tags="white_check_mark"
+                _tags="white_check_mark"
             fi
 
             decree emit --machine notify --param ntfy_topic=host --param ntfy_title="$_title" \
-                --param ntfy_priority="$_priority" --param ntfy_tags="$_tags" >/dev/null << NOTIFY
+                --param ntfy_tags="$_tags" >/dev/null << NOTIFY
     ${_broke:+Not working: ${_broke% }
     }${_fixed:+Recovered: ${_fixed% }
     }

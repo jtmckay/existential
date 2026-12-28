@@ -4,7 +4,8 @@
   A form for every machine the API can start, built from its /openapi.json, under what
   the machine does (its description, from the top of its plugin file, /about/). A machine's
   endpoints are one form: a field per path parameter they take (a list when its pattern is
-  words, a|b|c, split in two when every word is <group>-<rest>; a date when it is a date), a
+  words, a|b|c, split in two when every word is <group>-<rest>; a checkbox when it is
+  true|false; a date when it is a date), a
   text box when one takes a body, and the endpoint run is the one whose parameters are the
   fields filled in. A plugin's x-exist-endpoints put it here; nothing on this page names a machine.
 -->
@@ -30,6 +31,8 @@
   .about { margin: 0 0 .75rem; padding: .6rem .75rem; border-radius: 10px; background: var(--chip); border-left: 4px solid var(--acc); font-size: .9rem; }
   form { display: grid; gap: .6rem; }
   label { display: grid; gap: .25rem; font-size: .85rem; color: var(--mute); font-weight: 600; }
+  .check { display: flex; align-items: center; gap: .6rem; font-size: 1rem; color: var(--fg); font-weight: 400; padding: .3rem 0; }
+  .check input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--acc); }
   .pair { display: grid; grid-template-columns: 1fr 2fr; gap: .5rem; }
   input, select, textarea { font: inherit; padding: .75rem .9rem; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); width: 100%; }
   textarea { min-height: 5rem; resize: vertical; }
@@ -74,10 +77,10 @@ function toast(msg, err) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = err ? 'err' : ''; }, 4000);
 }
 
-// A path parameter, from its pattern: words (a|b|c) are a list, a date is a date, else text.
+// A path parameter, from its pattern: words (a|b|c) are a list, true|false a checkbox, a date is a date, else text.
 function param(p) {
   const re = (p.schema && p.schema.pattern || '').replace(/^\^\(\?:/, '').replace(/\)\$$/, '');
-  return { name: p.name, re, opts: /^[\w-]+(\|[\w-]+)*$/.test(re) ? re.split('|') : null, date: re === '\\d{4}-\\d{2}-\\d{2}' };
+  return { name: p.name, re, opts: /^[\w-]+(\|[\w-]+)*$/.test(re) ? re.split('|') : null, check: re === 'true|false', date: re === '\\d{4}-\\d{2}-\\d{2}' };
 }
 
 // The endpoints a form can still reach: each list chosen, one that takes that choice.
@@ -89,6 +92,7 @@ function field(m, name, eps) {
   const all = eps.filter(v => v.params.some(p => p.name === name));
   const ps = all.map(v => v.params.find(p => p.name === name)), p = ps[0];
   const need = all.length === eps.length, val = vals[m][name] || '', n = esc(name), lab = esc(words(name)) + (need ? '' : ' (optional)');
+  if (p.check) return '<label class="check"><input data-p="' + n + '" type="checkbox"' + (val === 'true' ? ' checked' : '') + '>' + esc(words(name)) + '</label>';
   if (p.opts) {
     const opts = [...new Set([].concat(...machines[m].map(v => (v.params.find(q => q.name === name) || {}).opts || [])))];
     const groups = [...new Set(opts.map(o => o.split('-')[0]))];
@@ -111,14 +115,18 @@ function card(m) {
   // A list that must be chosen starts on its first word, so the fields that follow are right.
   for (const v of machines[m]) for (const p of v.params) if (p.opts && !vals[m][p.name] && machines[m].every(o => o.params.some(q => q.name === p.name)))
     vals[m][p.name] = [].concat(...machines[m].map(o => o.params.find(q => q.name === p.name).opts))[0];
+  // A checkbox is always answered: not ticked is false.
+  for (const v of machines[m]) for (const p of v.params) if (p.check) vals[m][p.name] = vals[m][p.name] || 'false';
   const eps = machines[m].filter(v => fits(m, v));
+  const isCheck = n => eps.some(v => v.params.some(p => p.name === n && p.check));
   const names = [...new Set([].concat(...eps.map(v => v.params.map(p => p.name))))];
   const body = eps.filter(v => v.body);
   return '<section class="card" aria-label="' + id + '"><h2>' + esc(words(m)) + '</h2>'
     + (about[m] ? '<p class="about">' + esc(about[m]) + '</p>' : '')
-    + '<form data-m="' + id + '">' + names.map(n => field(m, n, eps)).join('')
+    + '<form data-m="' + id + '">' + names.filter(n => !isCheck(n)).map(n => field(m, n, eps)).join('')
     + (body.length ? '<label>Message' + (body.length === eps.length && body.every(v => v.body === 'required') ? '' : ' (optional)')
         + '<textarea name="body">' + esc(vals[m].body || '') + '</textarea></label>' : '')
+    + names.filter(isCheck).map(n => field(m, n, eps)).join('')
     + '<button class="primary">Run</button></form>'
     + (d ? '<p class="done">Queued at ' + esc(d.at) + ' · <a href="' + GRAFANA + '/d/decree-run-detail/decree-run-detail?var-run_id=' + encodeURIComponent(d.id) + '">see the run</a></p>' : '')
     + '</section>';
@@ -165,7 +173,7 @@ async function load() {
 // What is typed is kept, so a redraw (a list changing which fields show) loses nothing.
 app.addEventListener('input', ev => {
   const f = ev.target.closest('form'), t = ev.target; if (!f || !f.dataset.m) return;
-  if (t.dataset.p) vals[f.dataset.m][t.dataset.p] = t.value;
+  if (t.dataset.p) vals[f.dataset.m][t.dataset.p] = t.type === 'checkbox' ? String(t.checked) : t.value;
   if (t.name === 'body') vals[f.dataset.m].body = t.value;
 });
 app.addEventListener('change', ev => {

@@ -76,7 +76,7 @@ Every unit of work is one markdown file with YAML frontmatter, in one queue.
 machine: notify
 params:
   ntfy_title: Backup done
-  ntfy_priority: high
+  ntfy_priority: default
 ---
 
 disk 3 is full

@@ -27,7 +27,7 @@ The endpoints are `workspace/.decree/decree-go.yml`, copied once from
 | `/recipe-find`, `/meal-plan`, `/meal-plan/{start}/{days}`, `/grocery-list`, `/grocery-list/{start}/{days}` | `recipe_find`, `meal_plan`, `grocery_list`: [dinner](../flows/home.md#dinner) |
 | `/nutrition`, `/nutrition/{slug}` | `nutrition`: [a dry run](../flows/home.md#nutrition-for-each-recipe) of every recipe's nutrition, or one recipe's |
 | `/health/ingest` (POST, its own secret), `/health/recent`, `/health/day/{date}` (GET) | `health_ingest`: [the phone's health data](../services/health.md) in, the summaries out |
-| `/notify`, `/notify/{title}`, `/notify/{priority}/{title}` | `notify`: an ntfy push, high priority unless one is named (`min`, `low`, `default`, `high`, `urgent`) |
+| `/notify`, `/notify/{title}`, `/notify/{priority}/{title}` | `notify`: an ntfy push, normal priority unless one is named (`min`, `low`, `default`, `high`, `urgent`) |
 
 Every request carries `Authorization: Bearer <secret>`. The default secret is
 `AUTOMATION_API_SECRET` in `services/automation/.env`.
@@ -47,7 +47,7 @@ where every [Grafana](../hosting/grafana.md) dashboard's Run link goes) is a for
 machine the API can start: finding a recipe, planning meals, a look back. It is built from
 `/openapi.json`, so a plugin's endpoints appear there when it is on: one form per machine, under
 the machine's own description (the top of its plugin file, which Caddy serves read-only at
-`/about/`), with a field per path parameter (a list when its pattern is words, `a|b|c`, split in
+`/about/`), with a field per path parameter (a checkbox when its pattern is `true|false`, a list when it is words, `a|b|c`, split in
 two when each is `<group>-<rest>`, like comfy's `image-…` and `video-…`), and it runs the
 endpoint whose parameters are the fields filled in. It asks for `AUTOMATION_API_SECRET` once
 and keeps it in the browser.

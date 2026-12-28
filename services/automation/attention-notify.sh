@@ -53,7 +53,7 @@ for f in "$ATTENTION_DIR"/*.md; do
         | grep -v '^# Run ' | sed '/./,$!d' \
         | sed -E 's/^    decree /    docker exec automation decree /' \
         | decree emit --machine notify --param ntfy_topic="$topic" --param ntfy_title="$title" \
-            --param ntfy_priority=high --param ntfy_tags=warning >/dev/null
+            --param ntfy_tags=warning >/dev/null
     echo "$key" >> "$ATTENTION_SEEN"
 done
 
