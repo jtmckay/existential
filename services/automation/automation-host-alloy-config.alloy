@@ -10,26 +10,22 @@
 // These labels are a contract: grafana's decree dashboards and the decree
 // alerts query them. Low cardinality only: run_id is metadata, never a label.
 
-loki.source.file "decree_events" {
-	targets = [
+// A run's files change only while it runs, and a host makes ~1,000 runs a day. local.file_match
+// lists only the files written in the last hour, and loki.source.file stops tailing a file when
+// it leaves the list. Its own file_match never stops one: every file it began tailing was held
+// for as long as alloy ran (5,500 files a day; the heap filled the 256 MB limit and the GC took
+// 15 cores). A file written again after an hour is picked up from its saved position.
+local.file_match "decree_events" {
+	path_targets = [
 		{ __path__ = sys.env("EXIST_REPO") + "/workspace/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "automation" },
 		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "host" },
 	]
+	ignore_older_than = "1h"
+}
+
+loki.source.file "decree_events" {
+	targets    = local.file_match.decree_events.targets
 	forward_to = [loki.process.decree_events.receiver]
-	file_match {
-		enabled = true
-		// A run's files change only while it runs. Each tailed file polls 4 times a
-		// second, and a month of finished runs is ~30k files: a core, for nothing.
-		// A run that resumes after a day is read again from its start.
-		ignore_older_than = "24h"
-	}
-	// ignore_older_than only skips a file it finds old: one it began tailing young is polled
-	// for as long as alloy runs (12,400 files and 16 cores on a host up 5 days). An
-	// unchanged file backs off to one poll in 10s, so the finished runs cost next to nothing.
-	file_watch {
-		min_poll_frequency = "250ms"
-		max_poll_frequency = "10s"
-	}
 }
 
 loki.process "decree_events" {
@@ -56,27 +52,18 @@ loki.process "decree_events" {
 
 // Each script's stdout+stderr, as <NNNN>-<state>-<script>.log, or
 // <NNNN>-<state>.log when the script is the state's own. Neither name can
-// contain "-", so the path regex is unambiguous.
-loki.source.file "decree_script_output" {
-	targets = [
+// contain "-", so the path regex is unambiguous. Listed as decree_events is.
+local.file_match "decree_script_output" {
+	path_targets = [
 		{ __path__ = sys.env("EXIST_REPO") + "/workspace/.decree/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "automation" },
 		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "host" },
 	]
+	ignore_older_than = "1h"
+}
+
+loki.source.file "decree_script_output" {
+	targets    = local.file_match.decree_script_output.targets
 	forward_to = [loki.process.decree_script_output.receiver]
-	file_match {
-		enabled = true
-		// A run's files change only while it runs. Each tailed file polls 4 times a
-		// second, and a month of finished runs is ~30k files: a core, for nothing.
-		// A run that resumes after a day is read again from its start.
-		ignore_older_than = "24h"
-	}
-	// ignore_older_than only skips a file it finds old: one it began tailing young is polled
-	// for as long as alloy runs (12,400 files and 16 cores on a host up 5 days). An
-	// unchanged file backs off to one poll in 10s, so the finished runs cost next to nothing.
-	file_watch {
-		min_poll_frequency = "250ms"
-		max_poll_frequency = "10s"
-	}
 }
 
 loki.process "decree_script_output" {

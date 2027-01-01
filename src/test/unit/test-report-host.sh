@@ -140,6 +140,10 @@ assert_has "it says so" "$out" "runs shipped live by alloy"
 if command -v alloy >/dev/null 2>&1 && [[ "$(command -v alloy)" != "${TMP}/bin/alloy" ]]; then
     assert_eq "the config is one alloy reads" "0" "$(alloy fmt "${REPO_DIR}/services/automation/automation-host-alloy-config.alloy" >/dev/null 2>&1; echo $?)"
 fi
+# loki.source.file's own file_match never stops tailing a file; a run's files must age out.
+cfg="${REPO_DIR}/services/automation/automation-host-alloy-config.alloy"
+assert_eq "alloy stops tailing a finished run: every file list ages out" \
+    "$(grep -c '^local.file_match' "$cfg") 0" "$(grep -c 'ignore_older_than' "$cfg") $(grep -c 'file_match {' "$cfg")"
 
 echo ""; echo "=== again ==="
 report >/dev/null
