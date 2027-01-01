@@ -36,7 +36,8 @@ minutes while any article has no vectors, and while it is held feeds the servers
 article's chunks (about 2,000 characters each) and writes the vectors into Qdrant. It renews the
 lease while nobody else waits, so ComfyUI and the models wait at most 30 minutes for the card.
 An article is embedded once, again only when its text changes, and a stopped lease goes on from
-what has none yet (`/cache/vectors.sqlite` records which have). Four servers keep a 3090 busy
+what has none yet (`/cache/vectors.sqlite` records which have). A feeder that fails having
+embedded nothing fails the run, with its error, so the failed-run alert says so. Four servers keep a 3090 busy
 where one could not (its own thread tokenizes): 144 chunks a second, about 71 hours for all of
 Wikipedia.
 

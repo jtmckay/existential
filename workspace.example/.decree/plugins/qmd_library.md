@@ -52,9 +52,24 @@ scripts:
                 [[ -n "$("$engine" ps -q --filter name='^qmd-library-embed$')" ]] \
                     || "$engine" compose --profile lease up -d --no-deps qmd-library-embed >/dev/null
                 until=$(( $(expires "$id") - 60 ))
-                "$engine" exec qmd-library-search /entrypoint.sh vectors "$until" 2>&1 | tail -n 3 \
-                    || echo "qmd_library: the feeder stopped early (${engine##*/} logs qmd-library-embed)"
-                n="$(pending)"
+                was="$n"
+                if out="$("$engine" exec qmd-library-search /entrypoint.sh vectors "$until" 2>&1)"; then
+                    tail -n 3 <<<"$out"
+                    n="$(pending)"
+                else
+                    n="$(pending)"
+                    # A feeder that fails having embedded nothing fails again at once: the run
+                    # fails (Grafana's failed-run alert), with the error's first lines, where
+                    # node puts the message.
+                    if [[ -n "$was" && "${n:-$was}" -ge "$was" ]]; then
+                        decree reply "$id" release >/dev/null 2>&1 || true
+                        echo "qmd_library: the feeder failed with nothing embedded; lease ${id} given back"
+                        sed -n 1,40p <<<"$out"
+                        exit 1
+                    fi
+                    echo "qmd_library: the feeder stopped early (${engine##*/} logs qmd-library-embed)"
+                    tail -n 20 <<<"$out"
+                fi
                 if [[ "${n:-1}" == 0 ]]; then
                     decree reply "$id" release >/dev/null
                     echo "qmd_library: every article has vectors; lease ${id} given back"
