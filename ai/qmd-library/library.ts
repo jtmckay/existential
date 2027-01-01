@@ -126,8 +126,12 @@ async function embed(until: number) {
   const text = qmd.prepare("select doc from content where hash = ?");
   // Articles gone from the index lose their vectors.
   const live = qmd.prepare("select 1 from documents where path = ? and collection = ? and active = 1");
-  const gone = st.prepare("select path from done").all().map((r) => (r as { path: string }).path)
-    .filter((p) => { const i = p.indexOf("/"); return !live.get(p.slice(i + 1), p.slice(0, i)); });
+  // One row at a time: all of Wikipedia's paths at once is more than node's heap.
+  const gone: string[] = [];
+  for (const r of st.prepare("select path from done").iterate() as Iterable<{ path: string }>) {
+    const i = r.path.indexOf("/");
+    if (!live.get(r.path.slice(i + 1), r.path.slice(0, i))) gone.push(r.path);
+  }
   for (let i = 0; i < gone.length; i += 500) {
     const part = gone.slice(i, i + 500);
     await json("POST", `${QDRANT}/collections/${COL}/points/delete?wait=true`, { filter: { must: [{ key: "path", match: { any: part } }] } });
