@@ -10,6 +10,7 @@
  *   tsx /src/generate-compose.ts /repo [output-filename]
  */
 
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'js-yaml';
@@ -540,6 +541,23 @@ function repoDir(svc: Record<string, unknown>, hostRepoRoot: string): Record<str
   return out;
 }
 
+/**
+ * Alloy reads its config only when it starts, and `up -d` makes a container again only when its
+ * definition changes, so a pulled config left the old one running. The config's hash is a label:
+ * a changed config is a changed definition. Here and not in a template, because a rendered
+ * compose file never takes a template's later changes.
+ */
+function labelAlloyConfig(svc: Record<string, unknown>, repoRoot: string): void {
+  if (!/(^|\/)grafana\/alloy:/.test(String(svc['image'] ?? '')) || !Array.isArray(svc['volumes'])) return;
+  const hash = createHash('sha256');
+  for (const vol of svc['volumes'] as VolumeEntry[]) {
+    if (typeof vol !== 'string' || !vol.startsWith('./')) continue;
+    const file = path.join(repoRoot, vol.split(':')[0]);
+    if (fs.existsSync(file) && fs.statSync(file).isFile()) hash.update(fs.readFileSync(file));
+  }
+  svc['labels'] = { ...toEnvMap(svc['labels']), 'exist.config': hash.digest('hex').slice(0, 12) };
+}
+
 function adjustServicePaths(svc: Record<string, unknown>, ctx: VolumeContext): Record<string, unknown> {
   // nvidia is the templates' own default, so it is a pure no-op beyond dropping
   // the overlay key. Anything else cannot satisfy a `driver: nvidia`
@@ -558,6 +576,7 @@ function adjustServicePaths(svc: Record<string, unknown>, ctx: VolumeContext): R
   if ('env_file' in out) {
     out['env_file'] = adjustEnvFile(out['env_file'] as string | string[], ctx.servicePrefix);
   }
+  labelAlloyConfig(out, ctx.repoRoot);
   return out;
 }
 

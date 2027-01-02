@@ -1219,12 +1219,24 @@ _nas_read_only() {
     [[ -n "$mounts" ]] && ! grep -qvE ':ro([,[:space:]]|$)' <<< "$mounts"
 }
 
+# _stale_host_alloy — with no container engine, report_host runs alloy on the host, and restarts
+# it when the address it started alloy with (this file) is not the one it reads now. Alloy reads
+# its config only when it starts, so a config newer than that start forgets the address, and the
+# next report restarts it. In a container, generate-compose.ts does this with a label.
+_stale_host_alloy() {
+    local started="${SCRIPT_DIR}/.decree/machines/report_host/state/alloy-loki"
+    [[ -z "${EXIST_HOST_ADDRESS:-}" && -f "$started" && "${SCRIPT_DIR}/services/automation/automation-host-alloy-config.alloy" -nt "$started" ]] || return 0
+    rm -f "$started"
+    echo "  alloy's settings changed: the next report (within 5 minutes) restarts it"
+}
+
 # Everything after rendering: ids, Tailscale, the compose file, setup scripts.
 _build() {
     _offer_image_updates
     _ensure_host_ids
     # First: turning automation-host on here belongs in this run's compose file.
     _host_plugins
+    _stale_host_alloy
     if ! grep -qE '^EXIST_IS_[A-Z0-9_]+=true' "${SCRIPT_DIR}/.env.shared" 2>/dev/null; then
         echo ""
         if _is_worker; then

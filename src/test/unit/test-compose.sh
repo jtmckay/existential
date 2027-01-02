@@ -195,6 +195,27 @@ tsx "$GC" "$repo" docker-compose.yml >/dev/null 2>&1 || true
 compose="$(cat "$repo/docker-compose.yml" 2>/dev/null || true)"
 assert_not_contains "the exist network is never external" "external: true" "$compose"
 
+# ── Alloy is made again when its config changes ───────────────────────────────
+# It reads its config only at start; the hash in its definition is what `up -d` acts on.
+repo="$(new_repo)"
+printf 'EXIST_IS_SERVICES_FOO=true\n' > "$repo/.env.shared"
+cat > "$repo/services/foo/docker-compose.yml" <<'YAML'
+services:
+  foo:
+    image: foo:1
+    volumes: [./foo.conf:/etc/foo.conf:ro]
+  foo-alloy:
+    image: docker.io/grafana/alloy:v1
+    volumes: [./foo.alloy:/etc/alloy/config.alloy:ro, ../../:/repo:ro]
+YAML
+_label() { tsx "$GC" "$repo" docker-compose.yml /host/realrepo >/dev/null 2>&1; grep 'exist.config:' "$repo/docker-compose.yml"; }
+echo a > "$repo/services/foo/foo.alloy"; echo a > "$repo/services/foo/foo.conf"
+one="$(_label)"; again="$(_label)"
+echo b > "$repo/services/foo/foo.alloy"; two="$(_label)"
+assert_eq "alloy, and only alloy, carries its config's hash" "1" "$(grep -c . <<<"$one")"
+assert_eq "...the same while the config is" "$one" "$again"
+assert_eq "...another when it changes" "changed" "$([[ "$one" != "$two" ]] && echo changed || echo same)"
+
 # ── No services enabled ───────────────────────────────────────────────────────
 
 repo="$(new_repo)"

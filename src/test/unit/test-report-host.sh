@@ -222,6 +222,23 @@ report >/dev/null
 assert_has "the controller with ntfy starts notify-relay" "$(cat "${TMP}/tmux")" "-s notify-relay"
 assert_has "...with the relay the plugin ships" "$(cat "${TMP}/tmux")" "'.decree/lib/reporting/relay.sh'"
 
+echo ""; echo "=== alloy's settings changed ==="
+# ./existential.sh (each pull runs it) forgets the address a stale alloy started with.
+eval "$(sed -n '/^_stale_host_alloy()/,/^}/p' "${REPO_DIR}/existential.sh")"
+addr="${I}/.decree/machines/report_host/state/alloy-loki" conf="${I}/services/automation/automation-host-alloy-config.alloy"
+n="$(started)"
+touch -t 202601010000 "$conf"
+SCRIPT_DIR="$I" _stale_host_alloy >/dev/null; report >/dev/null
+assert_eq "settings older than alloy's start: left alone" "$n" "$(started)"
+touch -t 202601010000 "$addr"; touch "$conf"
+EXIST_HOST_ADDRESS=x SCRIPT_DIR="$I" _stale_host_alloy
+assert_eq "in automation-host it is the compose label's work" "yes" "$([[ -f "$addr" ]] && echo yes || echo no)"
+assert_has "newer: it says so" "$(SCRIPT_DIR="$I" _stale_host_alloy)" "the next report"
+report >/dev/null
+assert_eq "...and the next report restarts alloy" "$((n + 1))" "$(started)"
+SCRIPT_DIR="$I" _stale_host_alloy >/dev/null; report >/dev/null
+assert_eq "...once" "$((n + 1))" "$(started)"
+
 echo ""; echo "=== no alloy ==="
 rm -f "${TMP}/bin/alloy"
 out="$(report "${TMP}/bin:/usr/bin:/bin")"; rc=$?

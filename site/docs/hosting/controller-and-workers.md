@@ -302,6 +302,10 @@ output, as `{job="decree_script"}`, labelled with `host` and `project` ([Loki](.
 keeps its place in each run's files, so a run that ends while it is down, or while the Loki is
 away, is sent once it is back, within the 7 days Loki accepts.
 
+Alloy reads its settings only when it starts, so an update that changes them restarts it:
+`docker compose up -d` makes its container again, and on a host without an engine the next report
+after `./existential.sh` does.
+
 When the controller can't be reached, the report fails and the next one tries again; alloy
 sends the runs it missed once it is back. With no controller named, nothing is sent and nothing
 fails.
