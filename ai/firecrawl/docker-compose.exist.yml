@@ -53,7 +53,7 @@ services:
 
   firecrawl:
     container_name: firecrawl
-    image: ghcr.io/firecrawl/firecrawl:latest@sha256:5ea949a60c33ac44b646cb620c8a28ba8a24262b2afc86abce5c81cbe81bce1c
+    image: ghcr.io/firecrawl/firecrawl:latest@sha256:7230a10f67b89ddd6455c2495b152c82eb77d19d9133a315379f77996a2018b6
     restart: unless-stopped
     deploy:
       resources:
@@ -178,7 +178,7 @@ services:
   # it has no telemetry.
   firecrawl-searxng:
     container_name: firecrawl-searxng
-    image: docker.io/searxng/searxng:2026.12.22-3d7dbb6a3
+    image: docker.io/searxng/searxng:2027.1.1-d2cb973ba
     restart: unless-stopped
     user: "${EXIST_PUID:-1000}:${EXIST_PGID:-1000}"
     deploy:
@@ -205,7 +205,7 @@ services:
   # pi connects here (streamable HTTP at /mcp), not to the REST API directly.
   firecrawl-mcp:
     container_name: firecrawl-mcp
-    image: docker.io/library/node:24.22.1-bookworm-slim
+    image: docker.io/library/node:24.24.0-bookworm-slim
     restart: unless-stopped
     # Node MCP bridge; ~173 MiB idle.
     deploy:
