@@ -71,6 +71,8 @@ assert_has "a feeder that embedded some does not fail the run" "$out" "rc=0"
 assert_has "...it says it stopped early" "$out" "the feeder stopped early"
 assert_has "...and goes on to the renew" "$out" "90 article(s) pending; another lease waits"
 
+[[ "${TEST_SELFCHECK:-}" == 1 ]] && _fail "selfcheck canary (deliberate failure)"
+
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed ==="
 [[ ${FAIL} -eq 0 ]] || { printf '  - %s\n' "${FAIL_NAMES[@]}"; exit 1; }
