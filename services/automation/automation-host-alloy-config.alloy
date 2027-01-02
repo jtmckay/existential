@@ -15,12 +15,15 @@
 // it leaves the list. Its own file_match never stops one: every file it began tailing was held
 // for as long as alloy ran (5,500 files a day; the heap filled the 256 MB limit and the GC took
 // 15 cores). A file written again after an hour is picked up from its saved position.
+// Each listing walks every saved run (90,000 files on the controller), so once a minute, not
+// every 10 seconds: less than half the CPU, and a run's lines arrive up to a minute later.
 local.file_match "decree_events" {
 	path_targets = [
 		{ __path__ = sys.env("EXIST_REPO") + "/workspace/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "automation" },
 		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/events.jsonl", job = "decree", host = sys.env("EXIST_HOST"), project = "host" },
 	]
 	ignore_older_than = "1h"
+	sync_period       = "1m"
 }
 
 loki.source.file "decree_events" {
@@ -59,6 +62,7 @@ local.file_match "decree_script_output" {
 		{ __path__ = sys.env("EXIST_REPO") + "/.decree/runs/*/[0-9]*.log", job = "decree_script", host = sys.env("EXIST_HOST"), project = "host" },
 	]
 	ignore_older_than = "1h"
+	sync_period       = "1m"
 }
 
 loki.source.file "decree_script_output" {
